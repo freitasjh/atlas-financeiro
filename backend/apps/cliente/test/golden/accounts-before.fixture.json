@@ -1,0 +1,75 @@
+{
+  "fixtureVersion": "1.0",
+  "status": "frozen",
+  "escopo": "Golden da promoção `set_default_account` (RF-05). Cobre SOMENTE a promoção: createAccount inteiro está fora. O \"antes\" é o outcome do SDK legado (`supabase.rpc('set_default_account')`) mapeado para os status/corpo decididos; o \"depois\" é `POST /accounts/set-default`.",
+  "normalizacao": {
+    "comparados": ["status", "body"],
+    "normalizados": ["host", "path"],
+    "excluidos": {
+      "headers": "fora do conjunto decidido (DECISAO-RF-02 §0); não são eixos de divergência",
+      "host": "host do SDK legado e do endpoint diferem por construção; não é eixo de divergência",
+      "path": "path do RPC legado e da borda diferem; não é eixo de divergência",
+      "createAccount": "fora do escopo: o golden cobre somente a promoção set_default_account"
+    }
+  },
+  "aprovacao": {
+    "aprovado_por": "humano",
+    "data": "2026-12-03",
+    "artefato": "backend/apps/cliente/test/golden/accounts-before.fixture.json",
+    "observacao": "Aprovação humana registrada em 2026-12-03; casos, normalização e escopo congelados sem alteração."
+  },
+  "placeholders": {
+    "USER_A": "dono do token (sub uuid)",
+    "A_DEFAULT": "conta principal atual do dono",
+    "A_SECOND": "conta do dono promovida no caso de sucesso",
+    "FOREIGN_USER": "dono de outra conta",
+    "FOREIGN_ACCOUNT": "conta de outro dono (account-not-found)"
+  },
+  "casos": {
+    "sucesso": {
+      "request": {
+        "method": "POST",
+        "path": "/accounts/set-default",
+        "token": "owner",
+        "body": { "accountId": "<A_SECOND>" }
+      },
+      "legacy": {
+        "rpc": "set_default_account",
+        "outcome": "void",
+        "host": "https://projeto-supabase.test",
+        "path": "/rest/v1/rpc/set_default_account"
+      },
+      "antes": { "status": 204, "body": {} }
+    },
+    "sem token": {
+      "request": {
+        "method": "POST",
+        "path": "/accounts/set-default",
+        "token": null,
+        "body": { "accountId": "<A_SECOND>" }
+      },
+      "legacy": {
+        "rpc": "set_default_account",
+        "outcome": "unauthenticated",
+        "host": "https://projeto-supabase.test",
+        "path": "/rest/v1/rpc/set_default_account"
+      },
+      "antes": { "status": 401, "body": { "message": "Unauthorized", "statusCode": 401 } }
+    },
+    "conta estrangeira": {
+      "request": {
+        "method": "POST",
+        "path": "/accounts/set-default",
+        "token": "owner",
+        "body": { "accountId": "<FOREIGN_ACCOUNT>" }
+      },
+      "legacy": {
+        "rpc": "set_default_account",
+        "outcome": "account-not-found",
+        "host": "https://projeto-supabase.test",
+        "path": "/rest/v1/rpc/set_default_account"
+      },
+      "antes": { "status": 404, "body": { "message": "account-not-found", "error": "Not Found", "statusCode": 404 } }
+    }
+  }
+}

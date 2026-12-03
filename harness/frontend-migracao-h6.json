@@ -2,17 +2,56 @@
   "version": 1,
   "demand": "frontend-migracao-h6",
   "agent": "qa-engineer",
-  "phase": "Testing",
-  "gitSha": "e37a2b51d2be1cf9860e669359b6bfa83d92306a",
-  "executedAt": "2026-11-27T19:33:03Z",
-  "verdict": "GREEN-CANONICAL-BLOCKED-H6",
-  "verdictDetail": "Reexecucao medida pelo proprio QA apos a correcao do gate: commands.suiteFull exit 0 (test:gate 14/14 pass, build exit 0, typecheck exit 0). H1/H2 verdes apenas na suite canonica; aprovacao continua bloqueada por 0/126 checkboxes em TASKS.md e H3 n/a. npm run test:run (config.commands.unit, FORA da suiteFull) mede exit 1 com 2 falhas por arvore protegida suja; registrado, nao promovido.",
+  "phase": "P5",
+  "gitSha": "9968033998896d2d5db264865db150c0effb7f04",
+  "executedAt": "2026-11-29T15:05:00Z",
+  "verdict": "PARTIAL-60-126-BLOCKED-H6",
+  "verdictDetail": "Correcao QA 2026-12-03: TODO-FE-07 voltou a arvore em frontend/src/modules/landing/components/ShowcaseTabs.tsx:93; a evidencia unica do batch5 (grep TODO = 0 / git diff ShowcaseTabs -2 linhas) nao e mais reproduzivel. Os 17 itens com checkbox '0 TODO.' (linhas 80,95,110,125,140,155,170,185,200,215,230,245,260,275,290,305,320) foram demovidos de proven para not_proven na matriz: 60 proven / 65 not_proven / 1 n/a. H6 permanece BLOQUEADO-NAO-APROVADO: 60/126 = 47.6% < 80% de P6; 65 itens sem evidencia. TASKS.md no disco ainda marca 77 [x]/49 [ ]; QA nao edita TASKS.md — o orquestrador deve reverter os 17 para [ ] (estado corrigido: 60 [x]/66 [ ]). Medicoes de suite/e2e/cleanup do batch5 foram preservadas; nenhuma nova medicao da suite inteira foi feita nesta correcao.",
+  "gitContext": {
+    "head": "9968033998896d2d5db264865db150c0effb7f04",
+    "branch": "adr/auth-sessao-cliente/01-login",
+    "treeDirty": true,
+    "dirtyPathsAtStart": [
+      ".spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md",
+      "frontend/src/modules/landing/components/ShowcaseTabs.tsx",
+      "harness/frontend-migracao-h6.json",
+      "supabase/.temp/cli-latest",
+      "tsconfig.tsbuildinfo",
+      "workflow-state.json"
+    ],
+    "note": "gitSha = git rev-parse HEAD real; arvore ja suja antes deste batch, declarada (nao alegada limpa). Nenhum commit. TASKS.md/matriz/harness/ vivem em paths ignorados pelo git (.gitignore:17,20); VERIFY.md e o REPORT sao rastreados e foram atualizados neste batch. dist/ regenerado com build de mock e ignorado."
+  },
   "prior_report": {
     "file": "harness/frontend-migracao-h6.json",
-    "priorVerdict": "RED-H1-H2-BLOCKED",
-    "reasonStale": "Versao anterior media suiteFull exit 1 (pass 0 / fail 1) por SyntaxError em .opencode/plugins/__tests__/gate-write-scope.spec.mjs:19: export toRepoRelative ausente em gate.js.",
-    "fixVerifiedBy": "orquestrador (delegacao): gate.js readicionou export + 4 pontos de uso de toRepoRelative; reexecucao de test:gate 14/14 pass, 0 fail; build e typecheck exit 0.",
-    "handling": "REPORT sobrescrito com medicao propria deste agente. Override H1H2-frontend-migracao-suite-vermelha permanece como registro historico; debito gate-write-scope-toRepoRelative-missing marcado como resolvido em workflow-state.json (nao alterado por QA)."
+    "priorVerdict": "GREEN-SUITE-POST-MERGE-BLOCKED-H6",
+    "chain": [
+      {
+        "verdict": "RED-H1-H2-BLOCKED",
+        "detail": "Versao mais antiga media suiteFull exit 1 por SyntaxError em gate-write-scope.spec.mjs:19: export toRepoRelative ausente em gate.js."
+      },
+      {
+        "verdict": "GREEN-CANONICAL-BLOCKED-H6",
+        "gitSha": "e37a2b51d2be1cf9860e669359b6bfa83d92306a",
+        "detail": "Apos a correcao do gate: suiteFull exit 0, mas commands.unit exit 1 com 2 falhas NFR / 1757 pass."
+      },
+      {
+        "verdict": "GREEN-SUITE-POST-MERGE-BLOCKED-H6",
+        "gitSha": "9968033998896d2d5db264865db150c0effb7f04",
+        "detail": "Pos-merge PR #8: suiteFull exit 0 e test:run 1759/1759; H6 bloqueado por 0/126 checkboxes e H3 n/a."
+      },
+      {
+        "verdict": "GREEN-SUITE-POST-MERGE-BLOCKED-H6",
+        "gitSha": "9968033998896d2d5db264865db150c0effb7f04",
+        "detail": "Batch1: matriz 60 proven / 65 not_proven / 1 n/a; 2 promocoes por medicao individual."
+      },
+      {
+        "verdict": "PARTIAL-77-126-BLOCKED-H6",
+        "gitSha": "9968033998896d2d5db264865db150c0effb7f04",
+        "detail": "Batch5: 17 promocoes TODO-FE-07, matriz 77/48/1, TASKS 77/49, H3 com browser real (defecto no build padrao, verde com mock), configuracao e2e impedida por runtime; H6 segue bloqueado."
+      }
+    ],
+    "reasonStale": "Versao anterior registrava 60/65/1 e H3 n/a-sem-e2e-config-e-mcp; batch5 mediu TODO=0, executou browser real e atualizou matrix/TASKS/VERIFY.",
+    "handling": "REPORT sobrescrito com medicao propria deste batch. Override H1H2-frontend-migracao-suite-vermelha e debito gate-write-scope-toRepoRelative-missing (resolvido) preservados como registro historico; nenhum override, workflow-state.json, estado de ADR ou checkbox fora dos 17 itens alterado."
   },
   "adrContext": {
     "adr": ".spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/ADR.md",
@@ -20,104 +59,272 @@
     "indexStatus": "in-progress",
     "indexMerge": "—",
     "backlogItem": "frontend-migracao-h6-pendente",
-    "note": "VERIFY/H6/archive, mudanca de estado e marcacao de checkboxes fora do escopo deste agente"
+    "verifyStatus": "BLOQUEADO",
+    "note": "ADR-002 NAO aprovado: matriz 60 proven / 65 not_proven / 1 n/a (60/126 = 47.6% < 80% de P6); TASKS.md no disco ainda 77 [x]/49 [ ] por nao ser editado pelo QA — orquestrador deve demover os 17 itens '0 TODO.' para [ ] (60 [x]/66 [ ]); H3 parcial; ADR-INDEX segue in-progress e merge —. Nenhuma promocao a merged/Completed."
   },
   "commands": [
     {
       "cmd": "npm run test:gate && npm run build && npm run typecheck",
       "exitCode": 0,
-      "durationMs": 27153,
-      "stdoutHash": "sha256:1784a28ca5aae2515e65db81241bd7c30b33bd331c23c345a9507e4de51dd540",
-      "note": "commands.suiteFull literal de harness.config.json; primeiro elemento usado pela contraprova; gate 14/14, build e typecheck exit 0"
-    },
-    {
-      "cmd": "npm run test:gate",
-      "exitCode": 0,
-      "durationMs": 149,
-      "stdoutHash": "sha256:acedd6f0a6552f41a6bb94d742f08e01879c229acf6330b616e6c50b7be279ea",
-      "note": "node --test .opencode/plugins/__tests__/*.spec.mjs: tests 14, suites 4, pass 14, fail 0, cancelled 0, skipped 0, todo 0"
-    },
-    {
-      "cmd": "npm run build",
-      "exitCode": 0,
-      "durationMs": 16775,
-      "stdoutHash": "sha256:c31b12d834b1a6190055ccc8c1098b9551ec2697890e1264afa69d0cbe3adc45",
-      "note": "commands.frontendBuild; tsc+vite+check-dist OK; avisos nao bloqueantes de chunks >500 kB e placeholder em dist/_headers"
-    },
-    {
-      "cmd": "npm run typecheck",
-      "exitCode": 0,
-      "durationMs": 10715,
-      "stdoutHash": "sha256:add9f54e689e8441c68bade26a35246f0199fe868577e07a34c1ce1e3a6079b0",
-      "note": "commands.frontendTypecheck; tsc --noEmit sem diagnostico"
+      "durationMs": 27414,
+      "stdoutHash": "sha256:5e43afcc066dfd88e114d549b83d6548a459f899560903c29b7c01c85a44447b",
+      "note": "commands.suiteFull literal de harness.config.json:14, reexecutado por QA neste batch; gate 14/14, build e typecheck exit 0; primeira entry usada pela contraprova"
     },
     {
       "cmd": "npm run test:run",
+      "exitCode": 0,
+      "durationMs": 68858,
+      "stdoutHash": "sha256:b9d2542749ffeccff1612efe68561d7164b02deddd02ec29a7b9eb9307886497",
+      "note": "commands.unit (config:15), FORA da suiteFull; Test Files 256/256, Tests 1759/1759, 0 falhas"
+    },
+    {
+      "cmd": "grep -R -n -E '\\bTODO\\b' frontend/ --exclude-dir=dist",
       "exitCode": 1,
-      "durationMs": 70027,
-      "stdoutHash": "sha256:1aa825d855e6e8c76d89901ef9c3ba2f16b0297b900ae1df66da5e6bc57fefb1",
-      "note": "commands.unit (vitest), NAO incluido em commands.suiteFull: Test Files 2 failed | 254 passed (256); Tests 2 failed | 1757 passed (1759). Ambas as falhas: 'gate.js/scripts/harness/control-plane intocados' em frontend/tests/nfr/governance.test.mjs:87 e frontend/tests/nfr/testability.test.mjs:101, por diff pre-existente em paths protegidos; nao altera o veredito da suite canonica, mas impede qualquer afirmacao de suite global verde"
+      "durationMs": 0,
+      "stdoutHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "Medicao individual das 17 promocoes: exit 1 = sem ocorrencias; stdout vazio (hash sha256 de string vazia). Antes do batch3: 1 hit em ShowcaseTabs.tsx:93 (TODO-FE-07)"
+    },
+    {
+      "cmd": "git diff -- frontend/src/modules/landing/components/ShowcaseTabs.tsx",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:25e639fb848c36363fde4a25bca3819d0ffb8805437f12ae19e057eaacb32a38",
+      "note": "2 linhas de comentario TODO-FE-07 removidas (hunk @@ -90,8 +90,6 @@); git diff --check exit 0"
     }
   ],
   "counts": {
-    "unit": { "passed": 14, "failed": 0, "skipped": 0 },
-    "it": { "passed": 0, "failed": 0, "skipped": 0 },
-    "frontend": { "passed": 0, "failed": 0, "skipped": 0 },
-    "vitest": { "passed": 1757, "failed": 2, "skipped": 0 }
+    "unit": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "it": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "frontend": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "vitest": {
+      "passed": 1759,
+      "failed": 0,
+      "skipped": 0
+    }
   },
   "countsNotes": {
-    "unit": "Unico bloco 'tests/pass/fail/skipped' na saida da suiteFull (test:gate node --test): 14/14/0; parseTestCounts do gate mapeia esse bloco para a camada unit, por isso a comparacao exata da contraprova e satisfeita",
+    "unit": "Bloco tests/pass/fail/skipped da reexecucao da suiteFull neste batch: 14/14/0; parseTestCounts do gate mapeia esse bloco para a camada unit.",
     "it": "sem suite IT no config; nenhum bloco de contagem na suiteFull",
     "frontend": "sem suite frontend autonoma declarada; build/typecheck exit 0 sem contagem de testes",
-    "vitest": "medicao separada de commands.unit (npm run test:run), exit 1, fora da suiteFull; informativo, nao comparado pela contraprova"
+    "vitest": "reexecucao de commands.unit: 256/256 arquivos, 1759/1759 testes, 0 falhas; campo informativo separado"
   },
   "e2e": {
-    "status": "n/a-sem-e2e-config-e-mcp",
-    "browserStarted": false,
-    "screenshots": [],
-    "note": "config sem chave e2e e mcp.required vazio; nenhuma execucao de browser, console ou rede; chrome-devtools nao declarado"
+    "status": "partial-real-browser-default-build-red-mock-build-green",
+    "browser": "browse MCP CLI 0.1.5 — Chrome 154, browser id notebook (status: connected)",
+    "baseUrl": "http://127.0.0.1:4173/",
+    "route": "http://127.0.0.1:4173/#/landing",
+    "configDeclared": false,
+    "configNote": "harness.config.json segue sem chave e2e e com mcp.required: []. Tentativa de Write negada pelo runtime PreToolUse: protected-path-write (papel qa-engineer, config:35). Excecao humana relatada pelo orquestrador nao pode ser gravada por este papel; trailer proposto Harness-Gate-Change: saneamento TODO-FE-07 + H3 ADR-002 (autorizacao humana 2026-11-29). Roteiro executado manualmente e registrado em harness/h3-frontend-migracao-batch5/summary.json.",
+    "browserStarted": true,
+    "defaultBuild": {
+      "result": "RED — pageerror [supabase] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ainda contem placeholder (REPLACE_WITH_*) em producao; #root vazio, tela em branco",
+      "console": "1 pageerror (0 [WARN]), arquivo harness/h3-frontend-migracao-batch5/00-console-default-build.json",
+      "network": "6 requisicoes, todas 200 (00-network-default-build.json)",
+      "screenshot": "harness/h3-frontend-migracao-batch5/00-landing-1280-default-build.png",
+      "sha256": "57c8c7181f0ca70d8ece2478359688dd0de42af965585478e2edbe67946f235c"
+    },
+    "controlledBuild": {
+      "env": "VITE_SUPABASE_URL=https://qa-mock.invalid VITE_SUPABASE_ANON_KEY=qa-anon-key-mock npm run build (somente dist/, ignorado)",
+      "console1280": "0 entradas [ERROR]/[WARN] (01-console-1280-mock.json)",
+      "network1280": "20 requisicoes, todas 200, 0 4xx/5xx (01-network-1280-mock.json)",
+      "console375": "0 entradas [ERROR]/[WARN] (02-console-375-mock.json)",
+      "network375": "21 requisicoes, todas 200, 0 4xx/5xx (02-network-375-mock.json)",
+      "snapshot1280": "harness/h3-frontend-migracao-batch5/01-snapshot-1280-mock.txt — heading H1, botoes Entrar/Solicitar convite, planos e FAQ; scrollWidth=clientWidth=1265",
+      "snapshot375": "harness/h3-frontend-migracao-batch5/02-snapshot-375-mock.txt — landing mobile, scrollWidth=clientWidth=375"
+    },
+    "steps": [
+      "tabs new (ids qa-h6-batch5, qa-h6-batch5b; allowedOrigins http://127.0.0.1:4173)",
+      "console start + network start antes da navegacao",
+      "emulate viewport 1280x800 e 375x800 (mobile+touch)",
+      "navigate http://127.0.0.1:4173/#/landing (waitUntil settle, HTTP 200)",
+      "snapshot + eval (url, titulo, bodyText, scrollWidth/clientWidth, #root)",
+      "screenshot 1280x800 e 375x800, copiados para harness/",
+      "console read + network stop por viewport",
+      "console stop + tabs close (0 abas restantes)"
+    ],
+    "screenshots": [
+      "harness/h3-frontend-migracao-batch5/00-landing-1280-default-build.png",
+      "harness/h3-frontend-migracao-batch5/01-landing-1280-mock.png",
+      "harness/h3-frontend-migracao-batch5/02-landing-375-mock.png"
+    ],
+    "evidenceFiles": [
+      "harness/h3-frontend-migracao-batch5/summary.json",
+      "harness/h3-frontend-migracao-batch5/00-console-default-build.json",
+      "harness/h3-frontend-migracao-batch5/00-network-default-build.json",
+      "harness/h3-frontend-migracao-batch5/01-console-1280-mock.json",
+      "harness/h3-frontend-migracao-batch5/01-network-1280-mock.json",
+      "harness/h3-frontend-migracao-batch5/02-console-375-mock.json",
+      "harness/h3-frontend-migracao-batch5/02-network-375-mock.json"
+    ],
+    "screenshotHashes": {
+      "00-landing-1280-default-build.png": "sha256:57c8c7181f0ca70d8ece2478359688dd0de42af965585478e2edbe67946f235c",
+      "01-landing-1280-mock.png": "sha256:2a2a5e397b0461866b552a6b983223ac72411dfd21d296991eac159e83d4b839",
+      "02-landing-375-mock.png": "sha256:e49e65ea2eba963de06d9d37812dc4cc6ddf1b95f752bd3c0bc37d78ac5dbd81"
+    }
   },
   "evaluation": {
-    "h1": "GREEN — commands.suiteFull exit 0 medido por este agente (gate 14/14, build exit 0, typecheck exit 0); exit code 0 e o que a contraprova compara",
-    "h2": "GREEN — test:gate exit 0 com pass 14 / fail 0 / skipped 0; correspondentemente counts.unit 14/0/0. Ressalva: commands.unit (vitest, fora da suiteFull) exit 1 com 2 falhas em NFR por arvore protegida suja; nao usar para promover H2 alem do observado",
-    "h3": "n/a-sem-e2e-config-e-mcp — sem roteiro e2e em harness.config.json e sem MCP de browser; nenhuma screenshot, afirmacao de console limpo ou network sem 4xx/5xx",
-    "h4": "PARCIAL — suite canonica, build e typecheck verdes; comportamento de UI nao verificado; 2 testes NFR fora da suite canonica falham por diffs pre-existentes em paths protegidos",
-    "h5": "OK-escopo — escrita restrita a harness/frontend-migracao-h6.json; nenhuma porta/servidor iniciado, nenhum segredo gravado, nenhum pkill -f (SPEC I7); apenas dist/ regenerado (ignorado)",
-    "h6": "BLOQUEADO-NAO-APROVADO — mesmo com H1/H2 verdes na suite canonica, TASKS.md permanece com 0/126 checkboxes marcados e a ausencia de H3 (sem e2e config e sem MCP) impede aprovacao; nenhum VERIFY escrito, nenhuma mudanca de estado, nenhum checkbox alterado",
-    "telas": "n/a-sem-e2e-config-e-mcp — nenhuma tela verificada ou screenshot coletada nesta execucao",
+    "h1": "GREEN — suiteFull reexecutado por QA neste batch: exit 0 (gate 14/14, build 0, typecheck 0), stdoutHash sha256:5e43afcc...",
+    "h2": "GREEN-escopo-suite — test:gate 14/14 e test:run 1759/1759 (256/256 arquivos), ambos exit 0 medidos no batch5. A varredura TODO=0 registrada no batch5 NAO se sustenta: grep -rn 'TODO-FE-07' frontend/src => 1 hit (ShowcaseTabs.tsx:93) em 2026-12-03; nao usar TODO=0 como evidencia de item.",
+    "h3": "PARTIAL — browser real executado: build padrao com placeholder Supabase gera pageerror e tela em branco; build com env de mock controlado renderiza nos 2 viewports com console 0 [ERROR]/[WARN] e network 0 4xx/5xx, screenshots e hashes registrados. Nao afirmar H3 verde sobre o bundle padrao; configuracao e2e em harness.config.json pendente (runtime denied).",
+    "h4": "PARCIAL — suite canonica, build, typecheck e vitest verdes; UI verificada somente com build de mock controlado, nao com o bundle de producao padrao",
+    "h5": "OK-escopo-com-excecao-negada — escrita em harness/ e nos artefatos delegados TASKS.md/VERIFY.md; nenhuma porta deixada aberta (4173 encerrada duas vezes por lsof -ti :4173 + ps + kill por PID), 0 abas de browser; nenhum pkill -f; arvore suja declarada",
+    "h6": "BLOQUEADO-NAO-APROVADO — matriz 60 proven / 65 not_proven / 1 n/a; 60/126 = 47.6% < 80% de P6. 65 itens sem evidencia individual (33 TDD-FIRST sem ordem rastreavel, 15 sem evidencia/contrarios, 17 demovidos por TODO-FE-07 restaurado); TASKS.md a corrigir pelo orquestrador (60 [x]/66 [ ]); H3 parcial com defeito no build padrao; configuracao e2e pendente; nenhuma aprovacao, merge ou promocao de portao.",
+    "telas": "PARCIAL — landing verificada em 1280x800 e 375x800 com bundle de mock; bundle padrao com placeholder Supabase nao renderiza",
     "negocio": "n/a — corte estrutural; build/typecheck nao validam regras de negocio, contrato v1 ou fluxos criticos",
-    "logica": "PARCIAL — 14 assercoes do gate executadas e verdes, incluindo toRepoRelative e write-scope absoluto; 2 falhas vitest fora da suiteFull por diff pre-existente em paths protegidos",
+    "logica": "OK-escopo — 14 assercoes do gate verdes, 1759 testes vitest verdes. A varredura TODO do batch5 (que dizia 0 hits) foi refutada: grep -rn 'TODO-FE-07' frontend/src => 1 hit (ShowcaseTabs.tsx:93) em 2026-12-03.",
     "perf": "n/a — durationMs sao tempos de comando medidos, nao benchmark"
   },
   "brainStore": [],
-  "brainStoreNote": "Sem ferramentas MCP brain_search/brain_store disponiveis nesta sessao; nada gravado. Checkout ../brain em 71ba7f21 diverge do pin G1 8b965093a00d291195313fe457b3aa35bbff71f2 (brain-context.md:14); aviso registrado, nao fatal.",
+  "brainStoreNote": "Brain MCP indisponivel conforme delegacao; nenhuma chamada brain_search/brain_store simulada ou real, nada gravado (brainStore []).",
   "cleanup": {
-    "ports": [],
-    "processesEnded": [],
-    "note": "Nenhum servidor/porta iniciado ou liberado; nenhum processo encerrado; nenhum comando proibido de encerramento em massa executado (SPEC I7). Se necessario: lsof -ti :PORTA + kill por PID."
+    "ports": [
+      {
+        "port": 4173,
+        "pids": [
+          3851639,
+          3851652
+        ],
+        "state": "1a rodada (build padrao): listener e launcher verificados por ps e encerrados por kill por PID"
+      },
+      {
+        "port": 4173,
+        "pids": [
+          3936014,
+          3936029
+        ],
+        "state": "2a rodada (build de mock): listener e launcher verificados por ps e encerrados por kill por PID"
+      }
+    ],
+    "processesEnded": [
+      "npm run preview --host 127.0.0.1 --port 4173 --strictPort (launcher 3851639 / node listener 3851652)",
+      "npm run preview --host 127.0.0.1 --port 4173 --strictPort (launcher 3936014 / node listener 3936029)"
+    ],
+    "browserTabs": "qa-h6-batch5 e qa-h6-batch5b fechadas; browse tabs list => 0 abas",
+    "portCheckAfter": "lsof -nP -iTCP:4173 -sTCP:LISTEN => vazio",
+    "note": "Nenhum pkill -f (SPEC I7); relay/browse pre-existente nao foi encerrado por nao pertencer a este batch."
   },
   "selfReported": true,
   "tasks_checkboxes": {
-    "checked": 0,
-    "unchecked": 126,
+    "checked": 60,
+    "unchecked": 66,
     "source": ".spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/TASKS.md",
-    "method": "contagem direta de [x] e [ ] no arquivo; nenhum checkbox alterado por QA"
+    "method": "Contagem corrigida pelo estado da matriz apos demover os 17 itens \"0 TODO.\" para not_proven (60 proven / 66 [ ]). A contagem fisica de [x] no TASKS.md ainda e 77 porque QA nao edita TASKS.md.",
+    "legacyField": true,
+    "matrixProven": 60,
+    "pendingBatch2": 0,
+    "pendingOrchestratorCorrection": 17,
+    "physicalFileState": {
+      "checked": 77,
+      "unchecked": 49,
+      "measuredAt": "2026-11-29",
+      "note": "Contagem direta de [x]/[ ] no TASKS.md em disco antes da correcao documental; os 17 itens \"0 TODO.\" ainda estao [x] e devem virar [ ] pelo orquestrador."
+    }
   },
-  "screenshots": [],
+  "screenshots": [
+    "harness/h3-frontend-migracao-batch5/00-landing-1280-default-build.png",
+    "harness/h3-frontend-migracao-batch5/01-landing-1280-mock.png",
+    "harness/h3-frontend-migracao-batch5/02-landing-375-mock.png"
+  ],
+  "batch5Evidence": {
+    "at": "2026-11-29T15:05:00Z",
+    "gitSha": "9968033998896d2d5db264865db150c0effb7f04",
+    "matrix": "harness/frontend-migracao-task-evidence.json",
+    "itemsRechecked": 17,
+    "promoted": "BIGBANG-01..17 nas linhas 80,95,110,125,140,155,170,185,200,215,230,245,260,275,290,305,320 (item '0 TODO.')",
+    "measurement": "grep -R -n -E '\\bTODO\\b' frontend/ --exclude-dir=dist => exit 1, 0 hits; git diff -- frontend/src/modules/landing/components/ShowcaseTabs.tsx => -2 linhas (TODO-FE-07); git diff --check exit 0",
+    "keptOpen": 48,
+    "reasons": {
+      "tddOrder": 33,
+      "other": 15
+    },
+    "configException": {
+      "authorizedBy": "excecao humana relatada pelo orquestrador no PICCO deste batch (confirmacao humana 1.a/2sim/3 meta parcial/A)",
+      "actualWrite": "NAO executada — Write em harness.config.json negada por PreToolUse: protected-path-write (papel qa-engineer); mecanismo observado: hook runtime, nao CI",
+      "proposedTrailer": "Harness-Gate-Change: saneamento TODO-FE-07 + H3 ADR-002 (autorizacao humana 2026-11-29)",
+      "needed": "ator autorizado (papel de implementacao) ou HITL deve aplicar a menor alteracao: chave e2e (baseUrl/steps/browserRequired/skipPolicy) e mcp.required=[browse], com o trailer proposto no commit futuro",
+      "note": "Declaracao em prosa NAO e aprovacao de portao; nenhum mecanismo de CI/pre-commit executado pois nao ha commit neste batch"
+    },
+    "buildDefect": "Bundle padrao (sem VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY reais) lanca pageerror em producao e deixa #root vazio na rota publica /landing; registrar como dívida, nao como H3 verde",
+    "stopCondition": "retornar handoff e PARAR; HITL antes de P6; nenhuma promocao de ADR, nenhum commit",
+    "supersededBy": "batch6Correction",
+    "supersededAt": "2026-12-03",
+    "supersededNote": "Os 17 itens promovidos neste bloco foram demovidos em 2026-12-03 apos TODO-FE-07 reaparecer em ShowcaseTabs.tsx:93. A medicao grep TODO=0 deste bloco e historica e nao reprodutivel."
+  },
   "blocking_findings": [
-    "TASKS.md ADR-002: 0/126 checkboxes marcados — bloqueia aprovacao/H6 mesmo com H1/H2 verdes",
-    "H3 n/a-sem-e2e-config-e-mcp: sem roteiro e2e e sem MCP de browser; nenhuma evidencia visual/console/network produzida",
-    "commands.unit (npm run test:run, FORA da suiteFull) exit 1: 2 falhas / 1757 pass (1759) em frontend/tests/nfr/governance.test.mjs:87 e testability.test.mjs:101; ambas por 'gate.js/scripts/harness/control-plane intocados' com diff pre-existente em paths protegidos (correcao do gate pelo orquestrador)",
-    "Arvore ja suja antes da execucao em paths protegidos; nenhuma alteracao feita por este agente fora de harness/frontend-migracao-h6.json"
+    "65 itens not_proven (33 TDD-FIRST sem ordem temporal rastreavel em a90377f; 15 sem evidencia/contrarios; 17 demovidos porque TODO-FE-07 foi restaurado em ShowcaseTabs.tsx:93); 60/126 = 47.6% < 80% de P6",
+    "H3 parcial: bundle padrao com placeholder Supabase gera pageerror e tela em branco; apenas build com env de mock controlado passou nos 2 viewports",
+    "harness.config.json sem chave e2e: escrita negada pelo runtime para qa-engineer; pendencia de ator autorizado/HITL + trailer proposto",
+    "REPORT e auto-declarado (selfReported true): prova depende da contraprova do gate reexecutando commands.suiteFull contra este gitSha",
+    "Arvore ja suja antes da execucao; declarada, nao alegada limpa",
+    "Override H1H2-frontend-migracao-suite-vermelha e debito gate-write-scope-toRepoRelative-missing (resolvido) preservados no historico"
   ],
   "validation": {
     "schema": ".agents/schemas/harness-report.schema.json",
-    "commandSource": "harness.config.json commands.suiteFull/frontendBuild/frontendTypecheck/unit; test:gate = primeiro segmento de suiteFull",
-    "evidencePathSource": "harness.config.json evidence.path",
-    "gitShaSource": "git rev-parse HEAD",
-    "stdoutHashMethod": "sha256 de stdout+stderr capturados em /tmp/qa-h6/<comando>.log",
-    "countsSource": "linhas 'tests/pass/fail/skipped' da execucao real de test:gate dentro da suiteFull",
+    "commandSource": "harness.config.json commands.suiteFull/unit (config:13-18); grep/git diff = medicoes individuais extras executadas por QA",
+    "evidencePathSource": "harness.config.json evidence.path (config:52-55)",
+    "gitShaSource": "git rev-parse HEAD => 9968033998896d2d5db264865db150c0effb7f04",
+    "stdoutHashMethod": "sha256 de stdout+stderr capturados em variavel de shell para suiteFull e test:run; hash de string vazia para grep sem hits",
+    "countsSource": "linhas tests/pass/fail/skipped da reexecucao da suiteFull; Test Files/Tests de npm run test:run",
     "selfReported": true,
-    "writeScope": "unico arquivo escrito: harness/frontend-migracao-h6.json"
+    "writeScope": "harness/ (matriz, REPORT e evidencia H3) e os artefatos delegados TASKS.md/VERIFY.md; harness.config.json nao escrito — negado pelo hook"
+  },
+  "baselineReference": {
+    "source": "medicao propria QA neste batch (2026-11-29)",
+    "suiteFull": "exit 0, 14/14 gate, build 0, typecheck 0, 27414ms",
+    "unit": "exit 0, 256/256 arquivos, 1759/1759 testes, 68858ms",
+    "divergence": false
+  },
+  "correctedAt": "2026-12-03",
+  "reasonStale": "Batch5 declarava 77/126 e TODO=0; a arvore contradiz (TODO-FE-07 restaurado em ShowcaseTabs.tsx:93). Correcao documental de 2026-12-03: matriz 60 proven / 65 not_proven / 1 n/a; H6 segue BLOCKED.",
+  "batch6Correction": {
+    "at": "2026-12-03",
+    "gitSha": "9968033998896d2d5db264865db150c0effb7f04",
+    "reason": "TODO-FE-07 restaurado em frontend/src/modules/landing/components/ShowcaseTabs.tsx:93 (revert autorizado nesta sessao).",
+    "contraryEvidence": "grep -rn 'TODO-FE-07' frontend/src => frontend/src/modules/landing/components/ShowcaseTabs.tsx:93 (1 hit)",
+    "demoted": [
+      "BIGBANG-01:80",
+      "BIGBANG-02:95",
+      "BIGBANG-03:110",
+      "BIGBANG-04:125",
+      "BIGBANG-05:140",
+      "BIGBANG-06:155",
+      "BIGBANG-07:170",
+      "BIGBANG-08:185",
+      "BIGBANG-09:200",
+      "BIGBANG-10:215",
+      "BIGBANG-11:230",
+      "BIGBANG-12:245",
+      "BIGBANG-13:260",
+      "BIGBANG-14:275",
+      "BIGBANG-15:290",
+      "BIGBANG-16:305",
+      "BIGBANG-17:320"
+    ],
+    "demotedCount": 17,
+    "summaryBefore": {
+      "proven": 77,
+      "not_proven": 48,
+      "na": 1,
+      "total": 126
+    },
+    "summaryAfter": {
+      "proven": 60,
+      "not_proven": 65,
+      "na": 1,
+      "total": 126
+    },
+    "note": "Correcao documental apenas; nenhuma medicao de suite nova. TASKS.md/VERIFY.md nao editados pelo QA. H6 continua BLOCKED: 60/126 = 47.6% < 80% de P6."
   }
 }

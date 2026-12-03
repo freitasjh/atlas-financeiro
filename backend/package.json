@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:run": "vitest --run",
     "test:gate": "node --test scripts/__tests__/*.spec.mjs && node scripts/check-boundaries.mjs && eslint apps libs scripts/check-boundaries.mjs",
+    "drizzle:generate": "drizzle-kit generate --config=migrations/drizzle.config.ts",
+    "drizzle:check": "drizzle-kit check --config=migrations/drizzle.config.ts",
     "start:cliente": "nest start cliente",
     "start:control-plane": "nest start control-plane",
     "start:dev:cliente": "nest start cliente --watch",

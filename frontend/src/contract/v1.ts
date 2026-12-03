@@ -9,6 +9,8 @@ export {
   loginResponse,
   refreshRequest,
   refreshResponse,
+  setDefaultAccountRequest,
+  setDefaultAccountResponse,
   type CheckResponse,
   type FieldErrorEnvelope,
   type HealthEnvelope,
@@ -17,4 +19,6 @@ export {
   type LoginResponse,
   type RefreshRequest,
   type RefreshResponse,
+  type SetDefaultAccountRequest,
+  type SetDefaultAccountResponse,
 } from '../../../backend/libs/shared-contracts/src/v1'
