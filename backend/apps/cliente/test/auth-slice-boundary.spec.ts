@@ -55,12 +55,28 @@ function protectedPathsDiffArgs(): string[] {
 }
 
 const isCodePath = (path: string): boolean => /^(backend|frontend)\//.test(path);
-const isHarnessPath = (path: string): boolean =>
-  path.startsWith('.agents/') ||
-  path === 'workflow-state.json' ||
-  path === 'tsconfig.tsbuildinfo' ||
-  path.startsWith('supabase/.temp/') ||
-  path === 'nohup.out';
+
+/** Manifests de dependência: autorizados pela decisão RF-10 nesta fatia. */
+const ALLOWED_DEPENDENCY_FILES = new Set([
+  'backend/package.json',
+  'backend/package-lock.json',
+]);
+
+/**
+ * Dirt de harness/sessão que já existia antes desta fatia (outros PRDs),
+ * liberado por ARQUIVO EXATO. Nunca por prefixo: `.spec/`, `.claude/`,
+ * `.codex/`, `harness/` inteiros e `CLAUDE.md` continuam barrados — qualquer
+ * outro path que entre no diff da fatia cai em `unexpectedPaths` e reprova.
+ */
+const PREEXISTING_HARNESS_FILES = new Set([
+  '.spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md',
+  'harness/frontend-migracao-h6.json',
+  'workflow-state.json',
+  'tsconfig.tsbuildinfo',
+  'supabase/.temp/cli-latest',
+]);
+
+const isHarnessPath = (path: string): boolean => PREEXISTING_HARNESS_FILES.has(path);
 
 /** Puro: plantio em memória, sem gravar fixture em disco. */
 function unexpectedPathsFrom(all: string[]): string[] {
@@ -69,20 +85,39 @@ function unexpectedPathsFrom(all: string[]): string[] {
   );
 }
 
+/**
+ * Paths que a checagem de fronteira inspeciona: TODO path do diff que não
+ * seja dirt de harness pré-existente, inclusive protected paths (`.spec/`,
+ * `.claude/`, `.codex/`, `harness/`, `CLAUDE.md`). Assim a regra
+ * `protected path` continua alcançável, em vez de o verificador receber
+ * apenas `codePaths`.
+ */
+function boundaryScanPaths(all: string[]): string[] {
+  return all.filter((path) => !isHarnessPath(path) && path !== SIGNATURE_ARTIFACT);
+}
+
 /** Slice ADR-001 = working tree vs HEAD (base 9e35751). */
 function collectSlicePaths(): {
   codePaths: string[];
   harnessPaths: string[];
   unexpectedPaths: string[];
+  scanPaths: string[];
 } {
+  const untracked = gitLines(['ls-files', '--others', '--exclude-standard']).filter(
+    // Artefatos locais de instalação do harness (`.claude/`, `.codex/`,
+    // `CLAUDE.md`, `nohup.out`) não são conteúdo versionável da fatia; só
+    // entram untracked dentro do escopo do ADR-001.
+    (path) => isCodePath(path) || ALLOWED_DEPENDENCY_FILES.has(path),
+  );
   const all = [...new Set([
     ...gitLines(['diff', 'HEAD', '--name-only']),
-    ...gitLines(['ls-files', '--others', '--exclude-standard']),
+    ...untracked,
   ])];
   return {
     codePaths: all.filter(isCodePath),
     harnessPaths: all.filter(isHarnessPath),
     unexpectedPaths: unexpectedPathsFrom(all),
+    scanPaths: boundaryScanPaths(all),
   };
 }
 
@@ -106,7 +141,9 @@ function boundaryViolations(paths: string[]): Array<{ path: string; reason: stri
       reason: 'protected path / scripts fora da fatia',
     },
     {
-      test: (path: string) => !ALLOWED_CODE_ROOTS.some((root) => path.startsWith(root)),
+      test: (path: string) =>
+        !ALLOWED_DEPENDENCY_FILES.has(path) &&
+        !ALLOWED_CODE_ROOTS.some((root) => path.startsWith(root)),
       reason: 'path fora dos paths ADR-001 §3',
     },
   ];
@@ -254,7 +291,11 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     const slice = collectSlicePaths();
     expect(slice.codePaths.length).toBeGreaterThan(0);
     expect(slice.unexpectedPaths).toEqual([]);
-    expect(boundaryViolations(slice.codePaths)).toEqual([]);
+    // A checagem recebe code + unexpected, não só codePaths: o protected check
+    // permanece alcançável (nenhum path não-harness escapa da regra).
+    expect(slice.scanPaths).toEqual(expect.arrayContaining(slice.codePaths));
+    expect(slice.scanPaths).toEqual(expect.arrayContaining(slice.unexpectedPaths));
+    expect(boundaryViolations(slice.scanPaths)).toEqual([]);
     expect(contentViolations(slice.codePaths)).toEqual([]);
 
     // Achados de harness/sessão são listados, nunca chamados de "limpo".
@@ -298,7 +339,60 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
 
     expect(violations.map((item) => item.path)).toContain('backend/apps/control-plane/src/app.module.ts');
     expect(violations.some((item) => item.reason.includes('control-plane'))).toBe(true);
-    expect(boundaryViolations(collectSlicePaths().codePaths)).toEqual([]);
+    expect(boundaryViolations(collectSlicePaths().scanPaths)).toEqual([]);
+  });
+
+  it('whenProtectedPathOutsideNarrowAllowlist_thenBoundaryCheckFails', () => {
+    // Dirt pré-existente só passa por arquivo EXATO. Diretórios inteiros
+    // (`.spec/`, `.claude/`, `.codex/`, `harness/`) e `CLAUDE.md` reprovam.
+    const planted = [
+      '.spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md',
+      'harness/frontend-migracao-h6.json',
+      '.spec/prd/outro/VERIFY.md',
+      '.claude/settings.json',
+      '.codex/config.toml',
+      'harness/outro.json',
+      '.agents/rules/novo.md',
+      'CLAUDE.md',
+    ];
+
+    expect(unexpectedPathsFrom(planted)).toEqual([
+      '.spec/prd/outro/VERIFY.md',
+      '.claude/settings.json',
+      '.codex/config.toml',
+      'harness/outro.json',
+      '.agents/rules/novo.md',
+      'CLAUDE.md',
+    ]);
+
+    const violations = boundaryViolations(boundaryScanPaths(planted));
+    const protectedReason = 'protected path / scripts fora da fatia';
+    const outsideReason = 'path fora dos paths ADR-001 §3';
+    expect(violations).toEqual(
+      expect.arrayContaining([
+        { path: '.spec/prd/outro/VERIFY.md', reason: protectedReason },
+        { path: '.agents/rules/novo.md', reason: protectedReason },
+        { path: '.claude/settings.json', reason: outsideReason },
+        { path: '.codex/config.toml', reason: outsideReason },
+        { path: 'harness/outro.json', reason: outsideReason },
+        { path: 'CLAUDE.md', reason: outsideReason },
+      ]),
+    );
+    // Os arquivos exatos pré-existentes continuam fora da checagem da fatia.
+    const flagged = new Set(violations.map((item) => item.path));
+    expect(flagged.has('.spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md')).toBe(false);
+    expect(flagged.has('harness/frontend-migracao-h6.json')).toBe(false);
+  });
+
+  it('whenDependencyManifestsChanged_thenRf10AllowsOnlyPackageAndLock', () => {
+    const planted = ['backend/package.json', 'backend/package-lock.json'];
+
+    expect(unexpectedPathsFrom(planted)).toEqual([]);
+    expect(boundaryViolations(planted)).toEqual([]);
+    // Outro manifest fora dos roots permanece barrado: RF-10 libera só os dois.
+    expect(boundaryViolations(['backend/tsconfig.json'])).toEqual([
+      { path: 'backend/tsconfig.json', reason: 'path fora dos paths ADR-001 §3' },
+    ]);
   });
 
   it('whenBackendHasPrivateKeyPem_thenFails', () => {

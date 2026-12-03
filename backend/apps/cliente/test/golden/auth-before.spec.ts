@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { INestApplication } from '@nestjs/common';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { AppModule } from '../../src/app.module';
 import { SESSION_STORE, createInMemorySessionStore } from '../../src/auth/session-store';
 import { CLIENTE_DB } from '../../src/database/database.tokens';
@@ -113,6 +114,8 @@ describe('golden "antes" — comportamento atual congelado (AUTH-01)', () => {
         token: CLIENTE_DB,
         schema: 'cliente',
         role: 'cliente_app_role',
+        // Contrato NamedDatabase: `db` obrigatório; este app só usa /auth/check.
+        db: drizzle({} as never),
         probe: vi.fn(async () => true),
       },
       [{ token: SESSION_STORE, value: createInMemorySessionStore() }],

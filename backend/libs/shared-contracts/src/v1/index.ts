@@ -60,8 +60,18 @@ export const checkResponse = z.strictObject({
   role: z.string().min(1),
 });
 
+// ACCOUNTS (ADR-001 RF-02/RF-03): acréscimo aditivo ao v1. O dono NUNCA vem
+// do payload — só accountId é aceito. Sucesso = 204 sem corpo (z.void()).
+export const setDefaultAccountRequest = z.strictObject({
+  accountId: z.uuid(),
+});
+
+export const setDefaultAccountResponse = z.void();
+
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type RefreshRequest = z.infer<typeof refreshRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;
 export type RefreshResponse = z.infer<typeof refreshResponse>;
 export type CheckResponse = z.infer<typeof checkResponse>;
+export type SetDefaultAccountRequest = z.infer<typeof setDefaultAccountRequest>;
+export type SetDefaultAccountResponse = z.infer<typeof setDefaultAccountResponse>;

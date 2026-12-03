@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { INestApplication } from '@nestjs/common';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { AppModule } from '../src/app.module';
 import { CLIENTE_DB } from '../src/database/database.tokens';
 import { configureEnv, createTestApp } from './support/setup';
@@ -14,7 +15,8 @@ describe('GET /health no app cliente', () => {
     app = await createTestApp(
       AppModule,
       CLIENTE_DB,
-      { token: CLIENTE_DB, schema: 'cliente', role: 'cliente_app_role', probe },
+      // Contrato NamedDatabase: `db` obrigatório; /health só exercita `probe`.
+      { token: CLIENTE_DB, schema: 'cliente', role: 'cliente_app_role', db: drizzle({} as never), probe },
     );
   });
 
