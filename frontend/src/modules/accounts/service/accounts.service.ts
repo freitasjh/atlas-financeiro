@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/supabase'
+import { setDefaultAccountRequest, setDefaultAccountResponse } from '@/contract/v1'
+import { authorizationHeader, onUnauthorized } from '@/session/session'
 import {
   accountSchema,
   accountUpdateSchema,
@@ -22,6 +24,45 @@ export interface AccountCreate {
   account_digit?: string | null
   is_default?: boolean
   connection_status?: string
+}
+
+// ADR-001 RF-03 — a promoção migrada fala com o endpoint Nest do app dono.
+// `session.ts` expõe `authorizationHeader`/`onUnauthorized`, mas mantém
+// `API_BASE` privado; espelhamos a mesma resolução (env → dev :3001 →
+// same-origin) até existir um helper compartilhado fora desta fatia.
+const API_BASE =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
+  (import.meta.env.DEV ? 'http://localhost:3001' : '')
+const SET_DEFAULT_ACCOUNT_URL = `${API_BASE}/accounts/set-default`
+
+/**
+ * Promoção de conta principal via `POST /accounts/set-default` (contrato v1).
+ * Sucesso = 204 sem corpo; 401 limpa a sessão em memória; 404 = account-not-found.
+ */
+async function setDefaultAccount(accountId: string): Promise<void> {
+  const request = setDefaultAccountRequest.safeParse({ accountId })
+  if (!request.success) throw new Error('invalid-account-id')
+
+  const authorization = authorizationHeader()
+  const response = await fetch(SET_DEFAULT_ACCOUNT_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authorization ? { Authorization: authorization } : {}),
+    },
+    credentials: 'omit',
+    body: JSON.stringify(request.data),
+  })
+
+  if (response.status === 401) {
+    onUnauthorized()
+    throw new Error('unauthenticated')
+  }
+  if (response.status === 404) throw new Error('account-not-found')
+  if (!response.ok) throw new Error(`set-default-failed:${response.status}`)
+
+  // 204 sem corpo: valida o contrato vazio sem tentar ler `response.json()`.
+  setDefaultAccountResponse.parse(undefined)
 }
 
 // FE-20 — service contas via supabase-js (único client).
@@ -80,10 +121,7 @@ export async function createAccount(input: AccountCreate): Promise<AccountRow> {
   if (!parsed.is_default) return row
 
   // Erro da promoção não é engolido: a UI informa e nada fica ambíguo.
-  const { error: defaultError } = await supabase.rpc('set_default_account', {
-    p_account_id: row.id,
-  })
-  if (defaultError) throw defaultError
+  await setDefaultAccount(row.id)
   return { ...row, is_default: true }
 }
 

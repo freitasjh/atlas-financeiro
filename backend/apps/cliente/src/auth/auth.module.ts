@@ -28,6 +28,9 @@ import { SESSION_STORE } from './session-store';
         new RefreshService(db.pool, security),
     },
   ],
-  exports: [AuthGuard, RolesGuard, SESSION_STORE],
+  // Exporta as dependências do AuthGuard que ele resolve no módulo que usa
+  // `@UseGuards(AuthGuard)` (ex.: AccountsModule). Fonte única — não duplicar
+  // ConfigModule/SecurityLogger nos módulos consumidores.
+  exports: [AuthGuard, RolesGuard, SESSION_STORE, SecurityLogger, ConfigModule],
 })
 export class AuthModule {}

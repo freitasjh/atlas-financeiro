@@ -4,10 +4,15 @@ import { DEBT_MARKER, debtHits, gitDiff, sectionOf, sourceFiles, specText } from
 
 // ADR-001 §3: allow-list da fatia. `src/database` entra por §4/F-5 (tokens e providers nomeados).
 const ALLOWED_AUTH_PATHS = [
+  'backend/apps/cliente/src/accounts',
+  'backend/apps/cliente/src/app.module.ts',
   'backend/apps/cliente/src/auth',
   'backend/apps/cliente/src/database',
   'backend/apps/cliente/test',
   'backend/libs/shared-contracts/src/v1',
+  'backend/migrations',
+  'backend/package-lock.json',
+  'backend/package.json',
   'frontend/src',
   'frontend/docs',
   'frontend/tests',

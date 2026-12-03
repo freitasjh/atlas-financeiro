@@ -1,10 +1,10 @@
 {
-  "current_feature": "auth-sessao-cliente",
-  "current_phase": "Completed",
+  "current_feature": "migracao-supabase-nestjs",
+  "current_phase": "Testing",
   "previous_phase": "Execution",
   "next_phase": "Completed",
   "type": "feature",
-  "last_update": "2026-11-27T17:15:27Z",
+  "last_update": "2026-12-03T21:20:32Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -409,7 +409,18 @@
     "verifyAuth": ".spec/archive/20261125-prd-auth-sessao-cliente/ADRs/ADR-001-emissao-sessao-cliente/VERIFY.md",
     "archiveAuth": ".spec/archive/20261125-prd-auth-sessao-cliente",
     "verifyFrontendMigracao": ".spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md",
-    "h6ReportFrontendMigracao": "harness/frontend-migracao-h6.json"
+    "h6ReportFrontendMigracao": "harness/frontend-migracao-h6.json",
+    "mergeCommitFrontendMigracaoGate": "develop@750105b (PR #8)",
+    "taskEvidenceFrontendMigracao": "harness/frontend-migracao-task-evidence.json",
+    "adr001_adr": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/ADR.md",
+    "adr001_spec": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPEC.md",
+    "adr001_tasks": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/TASKS.md",
+    "adr001_verify": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/VERIFY.md",
+    "adr001_decisao_rf02": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-02.md",
+    "adr001_decisao_rf10": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-10.md",
+    "adr001_spike_rf10": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPIKE-RF-10.md",
+    "adr001_qa_report": "harness/adr-001-accounts-verify.json",
+    "adr001_decisao_p6": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md"
   },
   "features": [
     {
@@ -1096,6 +1107,17 @@
       "motivo": "Usuario escolheu 2026-11-27 seguir para VERIFY/H6 do frontend-migracao com test:gate exit 1. Causa: .opencode/plugins/gate.js (atualizacao intencional do harness) removeu export toRepoRelative; gate-write-scope.spec.mjs falha na importacao. build e typecheck exit 0. Edicao de .opencode/** bloqueada por regra em .claude/settings.json; nada do harness foi revertido. harness_status=passed refere-se ao ciclo auth anterior, nao a este.",
       "data": "2026-11-27",
       "resolucao": "2026-11-27: causa corrigida; suíte reexecutada 14/14 pass. Override permanece como registro historico da falha, nao como estado atual."
+    },
+    {
+      "portao": "loop-correcao-3-iteracoes",
+      "motivo": "Usuario autorizou 4a iteracao (version-guard SHA-256 em migrations de teste) em 2026-12-03; deadlock credenciais<->refresh_tokens exigia correcao de causa raiz (H1 zero-tolerancia).",
+      "data": "2026-12-03T20:41:27Z"
+    },
+    {
+      "portao": "P5_P6",
+      "motivo": "Decisao humana 2026-12-03 (\"Esta autorizado a executar\"): reclassificar 10 condicoes batch-scoped cumpridas no batch + NFR-05:196 como [x]; P6 aprovado em 67/75 (89,3%). Sem evidencia nova; limitacoes do VERIFY sec.6 permanecem.",
+      "data": "2026-12-03T21:20:32Z",
+      "artefato": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md"
     }
   ],
   "p0_p1_gate": {
@@ -1211,11 +1233,60 @@
     "frontend_migracao_verdict": {
       "verdict": "BLOCKED_BY_PREEXISTING_DEBT",
       "can_promote_to_merged": false,
-      "verify_rewrite_needed": true,
-      "findings_count": 7,
-      "critical_issues_count": 2,
-      "scope": "ADR-002/frontend-migracao — reavaliacao apos correcao do gate; parecer somente leitura",
+      "verify_rewrite_needed": false,
+      "approval_status": "CHANGES_REQUIRED",
+      "findings_count": 6,
+      "critical_issues_count": 1,
+      "scope": "ADR-002 — parecer final pos-merge (commit 9968033, develop@750105b)",
       "at": "2026-11-27"
+    },
+    "checkbox_marking_verdict": {
+      "verdict": "APPROVED_WITH_CARRYOVERS",
+      "can_promote_to_merged": false,
+      "counts_verified": {
+        "x": 60,
+        "open": 66,
+        "proven": 60,
+        "not_proven": 65,
+        "na": 1
+      },
+      "at": "2026-12-03",
+      "superseded": {
+        "prior": {
+          "verdict": "APPROVED_WITH_CARRYOVERS",
+          "can_promote_to_merged": false,
+          "counts_verified": {
+            "x": 58,
+            "open": 68,
+            "proven": 58,
+            "not_proven": 67,
+            "na": 1
+          },
+          "at": "2026-11-27"
+        },
+        "reason": "17 promocoes por grep TODO demovidas apos restauracao de TODO-FE-07 em ShowcaseTabs.tsx:93"
+      }
+    },
+    "adr001_verdict": {
+      "verdict": "APPROVED_WITH_RECHECK",
+      "critical": 0,
+      "high": 0,
+      "loops": [
+        "1o APPROVED",
+        "2o CHANGES_REQUIRED (1 critico allow-list NFR; 1 medio ADR-002)",
+        "fixes aplicados; reconfirmacao final"
+      ],
+      "at": "2026-12-03",
+      "note": "1o APPROVED; 2o CHANGES_REQUIRED (1 critico/1 medio); must-fix corrigidos; recheck mecanico do orquestrador (contagens 60/66 e 56/19; 0 \"[x] 0 TODO\"; 0 numeros stale) passou; sem 3o parecer formal.",
+      "recheck": {
+        "at": "2026-12-03",
+        "checks": [
+          "ADR-002 60/66/126",
+          "ADR-001 56/19/75",
+          "0 stale 61%/49",
+          "0 [x] 0 TODO"
+        ]
+      }
     }
   },
   "harness_status": "passed",
@@ -1231,7 +1302,7 @@
     "tenant_quota": ".spec/backend/tenant-quota/VERIFY.md",
     "internal_control_plane": ".spec/frontend/internal-control-plane/VERIFY.md",
     "auth": "APPROVED 2026-11-25; 3 dimensoes; 31/31; 77/77; H3 nao executada (carry-over azul)",
-    "frontendMigracao": "BLOQUEADO (NAO APPROVED) — suiteFull exit 0 (gate 14/14, build/typecheck 0); commands.unit exit 1 (2/1759 NFR); 0/126 checkboxes; H3 n/a. VERIFY reescrito em .spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md"
+    "frontendMigracao": "BLOQUEADO (NAO APPROVED) — 58/126 checkboxes com evidencia; 68 abertos (67 not_proven + 1 n/a); H3 n/a. Matriz: harness/frontend-migracao-task-evidence.json. VERIFY reescrito."
   },
   "verify2": {
     "status": "approved_with_notes",
@@ -2991,7 +3062,10 @@
       "detail": "Nenhuma task BIGBANG-01..17, nenhum item de Coverage Validation e nenhuma asserção inline de DoD foi marcada. Parecer do code-reviewer: nao coberto pelo override da suite vermelha. Nao marcar retroativamente sem evidencia.",
       "origem": "VERIFY/H6 2026-11-27",
       "created_at": "2026-11-27",
-      "severity": "P1"
+      "severity": "P1",
+      "status": "parcial",
+      "resolvido_em": null,
+      "resolucao_parcial": "58 de 126 checkboxes marcados com evidencia individual (harness/frontend-migracao-task-evidence.json). Restam 67 not_proven (34 TDD-FIRST sem ordem temporal, 17 TODO-FE-07, 16 evidencia ausente/contraria) e 1 n/a dependente de H3. Entrada TASKS.md:125 reconciliada de proven para not_proven e desmarcada."
     },
     {
       "id": "frontend-migracao-nfr-protected-tree-dirty",
@@ -2999,7 +3073,10 @@
       "detail": "frontend/tests/nfr/governance.test.mjs:87 e frontend/tests/nfr/testability.test.mjs:101 exigem gitDiff(PROTECTED_PATHS) vazio; correcao aditiva do gate.js gera diff. Fora da suiteFull, mas integra RF-12/gate P3 #9. Nao enfraquecer asserção.",
       "origem": "reavaliacao H6 2026-11-27",
       "created_at": "2026-11-27",
-      "severity": "P1"
+      "severity": "P1",
+      "status": "resolvido",
+      "resolvido_em": "2026-11-27",
+      "resolucao": "Commit 9968033 + merge PR #8 em develop@750105b; git diff de protected paths vazio; npm run test:run exit 0, 1759/1759, 256/256. Assercoes NFR nao enfraquecidas."
     }
   ],
   "audit_contas_template": {
@@ -4218,24 +4295,109 @@
         "at": "2026-11-27T17:15:27Z"
       },
       "main_merge": "postergado por decisao humana 2026-11-27; main em e4c981c"
+    },
+    {
+      "prd_id": "migracao-supabase-nestjs",
+      "prd_status": "approved",
+      "active_adr": "ADR-001",
+      "adr_order": [
+        "ADR-001"
+      ],
+      "branch": "adr/migracao-supabase-nestjs/01-accounts-borda-v1",
+      "base": "develop@750105b",
+      "at": "2026-11-29",
+      "batch": {
+        "scope": "RF-01..RF-10 + NFR-01..NFR-05",
+        "status": "p6_approved_archive_pending",
+        "at": "2026-12-03"
+      },
+      "harness": {
+        "status": "P5_PASS_P6_BLOCKED",
+        "report": "harness/adr-001-accounts-verify.json",
+        "suite": "backend 176 passed/2 skipped; root 1762; 12/12 runs deterministicos; build/typecheck/gate 0",
+        "at": "2026-12-03"
+      },
+      "code_review": {
+        "status": "APPROVED_WITH_RECHECK",
+        "critical": 0,
+        "high": 0,
+        "loops": 3,
+        "note": "1o APPROVED; 2o CHANGES_REQUIRED corrigido; recheck mecanico ok.",
+        "at": "2026-12-03"
+      },
+      "traceability": "checkboxes 67/75 = 89,3%; requisitos 14/15 proven + 1 n/a_por_fase",
+      "gaps": [
+        "Q4 role/DB/RLS declarado-aberto",
+        "golden antes = fixture aprovada, nao captura executada do SDK",
+        "RF-09 usa adaptador proxy da 0046",
+        "guarda de aprovacao do golden auto-referente",
+        "flake pre-existente security-logs (timeout CPU, 1/24 runs)"
+      ],
+      "p6": {
+        "status": "approved",
+        "at": "2026-12-03",
+        "decision": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md",
+        "archive_pending": true
+      }
     }
   ],
   "prompt_assumptions": [],
   "gates": {
     "P1_P2": {
       "status": "not_evidenced",
-      "note": "Aprovacao SPEC nao localizada; nao afirmada."
+      "note": "Aprovacao de SPEC nao localizada; nao afirmada."
     },
     "P2_P3": {
-      "status": "not_evidenced",
-      "note": "Aprovacao TASKS nao localizada; nao afirmada."
+      "status": "approved",
+      "at": "2026-12-03",
+      "evidence": "tasks-gate PASS 9/9 (TASKS.md sec.6)"
+    },
+    "P5": {
+      "status": "approved",
+      "at": "2026-12-03",
+      "evidence": "QA independente: 14/15 requisitos proven + 1 n/a_por_fase; H1/H2/H4 verdes; code review 0 critico/0 alto."
     },
     "P5_P6": {
       "status": "approved",
-      "at": "2026-11-27T17:15:27Z",
-      "evidence": "VERIFY APPROVED 31/31 77/77; PR #7 merged em develop@bef9664; decisao humana 2026-11-27 de nao levar a main."
-    }
+      "at": "2026-12-03",
+      "evidence": "Rastreabilidade de checkboxes 67/75 = 89,3% apos decisao humana registrada em DECISAO-P6-RECONCILIACAO.md (10 batch-scoped + NFR-05:196); 8 abertos sao artefatos de planejamento inexistentes. Archive pendente."
+    },
+    "history": [
+      {
+        "cycle": "auth-sessao-cliente",
+        "gates": {
+          "P1_P2": {
+            "status": "not_evidenced",
+            "note": "Aprovacao SPEC nao localizada; nao afirmada."
+          },
+          "P2_P3": {
+            "status": "not_evidenced",
+            "note": "Aprovacao TASKS nao localizada; nao afirmada."
+          },
+          "P5_P6": {
+            "status": "approved",
+            "at": "2026-11-27T17:15:27Z",
+            "evidence": "VERIFY APPROVED 31/31 77/77; PR #7 merged em develop@bef9664; decisao humana 2026-11-27 de nao levar a main."
+          }
+        }
+      }
+    ]
   },
-  "harness_status_scope": "auth-sessao-cliente (ciclo anterior) — NAO evidencia de frontend-migracao",
-  "code_review_status_scope": "auth-sessao-cliente (ciclo anterior) — NAO evidencia de frontend-migracao"
+  "harness_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
+  "code_review_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
+  "harness_status_adr001": "P6_APPROVED_ARCHIVE_PENDING",
+  "code_review_status_adr001": "APPROVED",
+  "verify_adr001": {
+    "status": "P5 aprovado; P6 aprovado (archive pendente)",
+    "path": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/VERIFY.md",
+    "traceability": "67/75 checkboxes (89,3%); requisitos 14/15 proven + 1 n/a_por_fase",
+    "limitations": [
+      "golden antes nao e captura executada",
+      "RF-09 adaptador proxy",
+      "guarda de aprovacao auto-referente",
+      "Q4 aberto",
+      "flake security-logs pre-existente"
+    ],
+    "at": "2026-12-03"
+  }
 }

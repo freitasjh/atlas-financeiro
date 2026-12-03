@@ -13,10 +13,15 @@ import { gitDiff, REPO_ROOT } from '../helpers/scan.ts'
 
 // ADR-001 §3/§4: fronteira autorizada; `src/database` cobre tokens/providers nomeados.
 const ALLOWED_AUTH_PATHS = [
+  'backend/apps/cliente/src/accounts',
+  'backend/apps/cliente/src/app.module.ts',
   'backend/apps/cliente/src/auth',
   'backend/apps/cliente/src/database',
   'backend/apps/cliente/test',
   'backend/libs/shared-contracts/src/v1',
+  'backend/migrations',
+  'backend/package-lock.json',
+  'backend/package.json',
   'frontend/src',
   'frontend/docs',
   'frontend/tests',

@@ -33,6 +33,7 @@ function renderDialog(props?: Partial<React.ComponentProps<typeof BudgetDialog>>
 
 afterEach(async () => {
   cleanup()
+  vi.useRealTimers()
   await i18n.changeLanguage('pt-BR')
 })
 
@@ -60,7 +61,12 @@ describe('whenBudgetDialogSubmits_thenValidatesAndMasksCents', () => {
   })
 
   it('válido: máscara de centavos e submit com dia 01', async () => {
-    const user = userEvent.setup()
+    // Relógio congelado: o dialog pré-seleciona o mês corrente (dia 01). A
+    // expectativa é literal — não deriva da função do componente (oráculo
+    // circular) e não expira com a data real.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-03T12:00:00Z'))
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const onSubmit = vi.fn()
     renderDialog({ onSubmit })
     await user.click(screen.getByRole('combobox', { name: `${i18n.t('budgets.category')} *` }))
@@ -73,7 +79,7 @@ describe('whenBudgetDialogSubmits_thenValidatesAndMasksCents', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
     expect(onSubmit).toHaveBeenCalledWith({
       category_id: 'c1',
-      month: '2026-11-01',
+      month: '2026-12-01',
       limit_cents: 15000,
     })
   })

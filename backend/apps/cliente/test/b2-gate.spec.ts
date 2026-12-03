@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { databaseProvider as clienteDatabaseProvider } from '../src/database/database.providers';
 import {
@@ -13,6 +15,20 @@ const CLIENTE_ENV = 'CLIENTE_DATABASE_URL';
 const CONTROL_PLANE_ENV = 'CONTROL_PLANE_DATABASE_URL';
 // Nome montado em partes: o literal env genérico é proibido pelo gate G1.
 const GENERIC_ENV = ['DATABASE', '_URL'].join('');
+
+const PACKAGE_JSON = JSON.parse(
+  readFileSync(resolve(__dirname, '../../../package.json'), 'utf8'),
+) as {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+};
+
+/** RF-10 §9.4 — pins exatos, sem `^`/`~` (instalação não pode flutuar). */
+const EXPECTED_PINS = [
+  { name: '@nestjs/drizzle', version: '0.0.2', section: 'dependencies' },
+  { name: 'drizzle-orm', version: '0.45.4', section: 'dependencies' },
+  { name: 'drizzle-kit', version: '0.31.11', section: 'devDependencies' },
+] as const;
 
 /**
  * Provider do control-plane é carregado por specifier computado SOMENTE neste
@@ -34,6 +50,16 @@ async function realProbes(env: Record<string, string | undefined>): Promise<B2Ou
 }
 
 describe('AUTH-02 — gate B2: BLOCKED ≠ Done, PASS só com probe real 2/2', () => {
+  it('whenPackageJsonRead_thenDependencyPinsAreExact', () => {
+    for (const pin of EXPECTED_PINS) {
+      const section = PACKAGE_JSON[pin.section] ?? {};
+      const declared = section[pin.name];
+      expect(declared, `${pin.name} sem pin exato`).toBe(pin.version);
+      expect(declared, `${pin.name} com range ^/~`).not.toMatch(/^[\^~]/);
+      expect(declared).toMatch(/^\d+\.\d+\.\d+$/);
+    }
+  });
+
   it('whenTwoProbesReturnTrue_thenGatePasses', async () => {
     const env = loadB2Env();
     const outcomes = await realProbes(env);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { INestApplication } from '@nestjs/common';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import { AppModule } from '../../src/app.module';
 import { LOGIN_THROTTLE, createLoginThrottle } from '../../src/auth/login-throttle';
@@ -140,6 +141,9 @@ describe('golden "depois" — AUTH-11 (comparação antes/depois caso a caso)', 
       schema: 'cliente',
       role: 'cliente_app_role',
       probe: vi.fn(async () => true),
+      // Contrato NamedDatabase: `db` obrigatório (AccountsModule falha no boot
+      // sem ele). Este suite só exercita /auth/check e /contracts/validate.
+      db: drizzle({} as unknown as Pool),
     } as unknown as NamedDatabase;
     app = await createTestApp(AppModule, CLIENTE_DB, db, [
       { token: SESSION_STORE, value: createInMemorySessionStore() },
@@ -263,12 +267,15 @@ describe('golden "depois" — rotas novas contra expected aprovado (AUTH-11)', (
       },
       release: () => undefined,
     };
+    const pool = { connect: async () => client } as unknown as Pool;
     return {
       token: CLIENTE_DB,
       schema: 'cliente',
       role: 'cliente_app_role',
       probe: vi.fn(async () => true),
-      pool: { connect: async () => client } as unknown as Pool,
+      pool,
+      // Contrato NamedDatabase: `db` obrigatório; sem fallback `db ?? {}`.
+      db: drizzle(pool),
     } as unknown as NamedDatabase;
   }
 

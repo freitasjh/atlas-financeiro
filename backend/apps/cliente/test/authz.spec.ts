@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { INestApplication } from '@nestjs/common';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
 import { DatabaseSessionStore } from '../src/auth/database-session-store';
@@ -25,6 +26,8 @@ describe('autorização no app cliente', () => {
         token: CLIENTE_DB,
         schema: 'cliente',
         role: 'cliente_app_role',
+        // Contrato NamedDatabase: `db` obrigatório; este app só usa /auth/check.
+        db: drizzle({} as never),
         probe: vi.fn(async () => true),
       },
       [{ token: SESSION_STORE, value: createInMemorySessionStore() }],
@@ -119,6 +122,9 @@ describe('autorização no app cliente', () => {
         role: 'cliente_app_role',
         url: '',
         pool: dbPool,
+        // Contrato NamedDatabase: `db` obrigatório (AccountsModule falha no
+        // boot sem ele); sem fallback `db ?? {}`.
+        db: drizzle(dbPool),
         probe: vi.fn(async () => true),
       } as unknown as NamedDatabase;
       const store = new DatabaseSessionStore(named);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { INestApplication } from '@nestjs/common';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
 import { withClienteAppRole } from '../src/auth/cliente-app-role';
@@ -66,6 +67,9 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
       role: 'cliente_app_role',
       url: '',
       pool,
+      // Contrato NamedDatabase: `db` obrigatório (AccountsModule falha no boot
+      // sem ele); sem fallback `db ?? {}`.
+      db: drizzle(pool),
       probe: vi.fn(async () => true),
     } as unknown as NamedDatabase;
     app = await createTestApp(AppModule, CLIENTE_DB, named, [

@@ -2,10 +2,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
 import { loadB2Env } from './support/b2-gate';
-import { applyClienteMigration } from './support/migrate';
+import { applyClienteMigration, withClienteMigrationLock } from './support/migrate';
 
 // AUTH-09: DDL versionada aplicada em CLIENTE_DB real (B2 PASS). Nenhum skip,
 // nenhum mock de store, nenhuma URL/senha no arquivo — env vem de .env.local.
+//
+// RÓTULO HONESTO (G4): isto é prova LOCAL de negação via `SET LOCAL ROLE` no
+// banco de teste. NÃO é validação de RLS de produção. Q4 (role/DB/RLS) segue
+// aberto e nenhum isolamento multi-tenant é afirmado além desta execução local.
 const env = loadB2Env();
 const TABLES = ['credenciais', 'refresh_tokens', 'revogacoes', 'mfa'] as const;
 
@@ -16,15 +20,19 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: env.CLIENTE_DATABASE_URL });
   await applyClienteMigration(pool);
   // Role sem grant: usada somente para provar negação por privilégio (sem senha).
-  await pool.query(
-    [
-      'DO $$ BEGIN',
-      "  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cliente_unauth_role') THEN",
-      '    CREATE ROLE cliente_unauth_role NOLOGIN;',
-      '  END IF;',
-      'END $$;',
-    ].join('\n'),
-  );
+  // `CREATE ROLE` grava `pg_authid`; precisa do mesmo lock da migration, que
+  // também cria role sob transação — fora do lock causava `deadlock detected`.
+  await withClienteMigrationLock(pool, async (client) => {
+    await client.query(
+      [
+        'DO $$ BEGIN',
+        "  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cliente_unauth_role') THEN",
+        '    CREATE ROLE cliente_unauth_role NOLOGIN;',
+        '  END IF;',
+        'END $$;',
+      ].join('\n'),
+    );
+  });
 });
 
 afterAll(async () => {
