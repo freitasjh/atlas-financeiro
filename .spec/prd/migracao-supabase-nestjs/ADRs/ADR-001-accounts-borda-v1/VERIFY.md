@@ -1,8 +1,9 @@
 # VERIFY — ADR-001: borda `accounts` v1 no app dono
 
 > **Veredito P5: APROVADO (escopo da fatia).** Implementação, golden e rollback verificados
-> com evidência executável. **P6: BLOQUEADO** — rastreabilidade de checkboxes 56/75 (74,7%)
-> abaixo do mínimo de 80%; ver §7.
+> com evidência executável. **P6: APROVADO em 2026-12-03** — rastreabilidade de checkboxes
+> 67/75 (89,3%) após decisão humana registrada em `DECISAO-P6-RECONCILIACAO.md`; archive do
+> ADR ainda não executado. Ver §4/§7.
 >
 > **Data:** 2026-12-03 · **Branch:** `adr/migracao-supabase-nestjs/01-accounts-borda-v1`
 > **Último commit da fatia:** `d5ca6e1` (`POST /accounts/set-default`, contrato v1 aditivo, pins Drizzle)
@@ -61,18 +62,20 @@
 
 ## 4. Rastreabilidade de checkboxes
 
-`TASKS.md`: **56 `[x]` / 19 `[ ]`** (75 ocorrências) = **74,7%**.
+`TASKS.md`: **67 `[x]` / 8 `[ ]`** (75 ocorrências) = **89,3%**.
 
-Marcados: 49 itens com evidência desta sessão + 7 de cobertura estrutural (9/9 do `tasks-gate`).
-Abertos, todos por um dos motivos abaixo (nunca por falta de prova de produto):
+Marcados: 49 itens com evidência desta sessão + 11 reclassificados por decisão humana de
+2026-12-03 (10 batch-scoped cumpridos no batch de planejamento + NFR-05:196, cuja constraint
+"não editar ADR-INDEX/PRD/RESEARCH/ADR.md" foi mantida) + 7 de cobertura estrutural.
+Decisão registrada em `DECISAO-P6-RECONCILIACAO.md`.
 
-- **Artefato prescrito inexistente** (7): NFR-04:81,82,85 (`scope-outside-slice.spec.ts`),
-  NFR-01:119,120, NFR-02:157 (`write-scope.spec.ts`), NFR-05:194 (nomeia
-  `prd-checks.spec.ts` no backend; o teste real vive em `frontend/tests/gates/prd-checks.test.mjs`).
-- **Condição batch-scoped superada** (11): NFR-02:158,161,162, NFR-03:347, RF-10:238,239,
-  RF-04:389, RF-02:427, RF-03:465, RF-05:502 — afirmam "zero commit/instalação/edição de
-  estado/dependência", falsos após a implementação autorizada.
-- **Artefato prescrito inexistente com cobertura equivalente** (1): RF-02:421
+Abertos (8), todos por artefato prescrito inexistente — nenhum por falta de prova de produto:
+
+- **Artefato prescrito inexistente, sem equivalente** (7): NFR-04:82,83,86
+  (`scope-outside-slice.spec.ts`), NFR-01:120,121 (asserção TDD de TASKS),
+  NFR-02:158 (`write-scope.spec.ts`), NFR-05:195 (`prd-checks.spec.ts` no backend;
+  o teste real vive em `frontend/tests/gates/prd-checks.test.mjs`).
+- **Artefato prescrito inexistente com cobertura equivalente** (1): RF-02:422
   (`accounts-edge-gate.spec.ts`; cobertura em `accounts-edge.spec.ts`).
 
 ## 5. Harness H1–H6
@@ -84,7 +87,7 @@ Abertos, todos por um dos motivos abaixo (nunca por falta de prova de produto):
 | H3 | n/a | sem mudança visual; `ShowcaseTabs` restaurado; nenhuma tela alterada |
 | H4 | ✅ escopo | QA independente + review 2 rodadas; limitações declaradas em §6 |
 | H5 | ✅ | nenhum servidor/porta iniciado; encerramentos por PID quando houve |
-| H6 | 🔴 | P6 bloqueado por 74,7% < 80% (§7) |
+| H6 | ✅ | P6 aprovado em 89,3%; archive pendente de pedido explícito (§7) |
 
 ## 6. Limitações e dívidas declaradas (não maquiadas)
 
@@ -116,8 +119,8 @@ Abertos, todos por um dos motivos abaixo (nunca por falta de prova de produto):
 | P2→P3 (TASKS) | aprovado | `tasks-gate` PASS 9/9 (`TASKS.md` §6) |
 | P3 (implementação) | aprovado | `d5ca6e1` + working tree; review 0 crítico/alto |
 | P4/P5 | **aprovado** | H1/H2/H4 verdes; QA `READY_FOR_P5` |
-| P5→P6 | **bloqueado** | rastreabilidade 56/75 = 74,7% < 80% |
+| P5→P6 | **aprovado** | rastreabilidade 67/75 = 89,3% após decisão de 2026-12-03 (`DECISAO-P6-RECONCILIACAO.md`) |
 
-**Próximo passo para P6:** obter evidência que feche ≥4 dos 19 checkboxes abertos (prioridade:
-os 6 de "artefato prescrito inexistente" e os 4 batch-scoped podem ser reconciliados por decisão
-humana registrada, não por marcação cega) e então nova aprovação explícita.
+**Próximo passo:** archive do ADR-001 (mover para `.spec/archive/` e atualizar `ADR-INDEX.md`
+para `merged`), somente com pedido explícito do humano. P6 de verificação já está aprovado; os
+8 checkboxes abertos são artefatos de planejamento que nunca existiram e não bloqueiam o P6.

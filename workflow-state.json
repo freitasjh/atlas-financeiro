@@ -4,7 +4,7 @@
   "previous_phase": "Execution",
   "next_phase": "Completed",
   "type": "feature",
-  "last_update": "2026-12-03T20:41:27Z",
+  "last_update": "2026-12-03T21:20:32Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -419,7 +419,8 @@
     "adr001_decisao_rf02": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-02.md",
     "adr001_decisao_rf10": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-10.md",
     "adr001_spike_rf10": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPIKE-RF-10.md",
-    "adr001_qa_report": "harness/adr-001-accounts-verify.json"
+    "adr001_qa_report": "harness/adr-001-accounts-verify.json",
+    "adr001_decisao_p6": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md"
   },
   "features": [
     {
@@ -1111,6 +1112,12 @@
       "portao": "loop-correcao-3-iteracoes",
       "motivo": "Usuario autorizou 4a iteracao (version-guard SHA-256 em migrations de teste) em 2026-12-03; deadlock credenciais<->refresh_tokens exigia correcao de causa raiz (H1 zero-tolerancia).",
       "data": "2026-12-03T20:41:27Z"
+    },
+    {
+      "portao": "P5_P6",
+      "motivo": "Decisao humana 2026-12-03 (\"Esta autorizado a executar\"): reclassificar 10 condicoes batch-scoped cumpridas no batch + NFR-05:196 como [x]; P6 aprovado em 67/75 (89,3%). Sem evidencia nova; limitacoes do VERIFY sec.6 permanecem.",
+      "data": "2026-12-03T21:20:32Z",
+      "artefato": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md"
     }
   ],
   "p0_p1_gate": {
@@ -4301,7 +4308,7 @@
       "at": "2026-11-29",
       "batch": {
         "scope": "RF-01..RF-10 + NFR-01..NFR-05",
-        "status": "verify_approved_p6_blocked",
+        "status": "p6_approved_archive_pending",
         "at": "2026-12-03"
       },
       "harness": {
@@ -4318,15 +4325,20 @@
         "note": "1o APPROVED; 2o CHANGES_REQUIRED corrigido; recheck mecanico ok.",
         "at": "2026-12-03"
       },
-      "traceability": "checkboxes 56/75 = 74,7%; requisitos 14/15 proven + 1 n/a_por_fase",
+      "traceability": "checkboxes 67/75 = 89,3%; requisitos 14/15 proven + 1 n/a_por_fase",
       "gaps": [
-        "P6 bloqueado por rastreabilidade <80%",
         "Q4 role/DB/RLS declarado-aberto",
         "golden antes = fixture aprovada, nao captura executada do SDK",
         "RF-09 usa adaptador proxy da 0046",
         "guarda de aprovacao do golden auto-referente",
         "flake pre-existente security-logs (timeout CPU, 1/24 runs)"
-      ]
+      ],
+      "p6": {
+        "status": "approved",
+        "at": "2026-12-03",
+        "decision": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md",
+        "archive_pending": true
+      }
     }
   ],
   "prompt_assumptions": [],
@@ -4346,9 +4358,9 @@
       "evidence": "QA independente: 14/15 requisitos proven + 1 n/a_por_fase; H1/H2/H4 verdes; code review 0 critico/0 alto."
     },
     "P5_P6": {
-      "status": "blocked",
+      "status": "approved",
       "at": "2026-12-03",
-      "evidence": "Rastreabilidade de checkboxes 56/75 = 74,7% < 80% exigido para P6; 19 abertos documentados em VERIFY sec.4."
+      "evidence": "Rastreabilidade de checkboxes 67/75 = 89,3% apos decisao humana registrada em DECISAO-P6-RECONCILIACAO.md (10 batch-scoped + NFR-05:196); 8 abertos sao artefatos de planejamento inexistentes. Archive pendente."
     },
     "history": [
       {
@@ -4373,12 +4385,12 @@
   },
   "harness_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
   "code_review_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
-  "harness_status_adr001": "P5_PASS_P6_BLOCKED",
+  "harness_status_adr001": "P6_APPROVED_ARCHIVE_PENDING",
   "code_review_status_adr001": "APPROVED",
   "verify_adr001": {
-    "status": "P5 aprovado; P6 bloqueado",
+    "status": "P5 aprovado; P6 aprovado (archive pendente)",
     "path": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/VERIFY.md",
-    "traceability": "56/75 checkboxes (74,7%); requisitos 14/15 proven + 1 n/a_por_fase",
+    "traceability": "67/75 checkboxes (89,3%); requisitos 14/15 proven + 1 n/a_por_fase",
     "limitations": [
       "golden antes nao e captura executada",
       "RF-09 adaptador proxy",
