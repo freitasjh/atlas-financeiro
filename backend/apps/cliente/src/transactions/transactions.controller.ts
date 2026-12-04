@@ -1,11 +1,31 @@
-import { Controller, Get, Query, Req, UseFilters, UseGuards } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  createTransactionRequest,
   listTransactionsQuery,
+  setTransactionReconciledRequest,
   transactionsUsageQuery,
+  updateTransactionRequest,
+  type CreateTransactionRequest,
   type ListTransactionsQuery,
+  type SetTransactionReconciledRequest,
+  type TransactionEnvelope,
   type TransactionListEnvelope,
   type TransactionUsageEnvelope,
   type TransactionsUsageQuery,
+  type UpdateTransactionRequest,
 } from '@shared/v1';
 import { AuthGuard } from '../auth/auth.guard';
 import type { Principal } from '../auth/token-verifier';
@@ -13,9 +33,10 @@ import { TransactionsFieldErrorFilter } from './transactions-error.filter';
 import { TransactionsService } from './transactions.service';
 
 /**
- * RF-02/RF-03/RF-05 — rotas SOMENTE `GET` (SPEC §5.4). Dono sempre de
- * `Principal.sub` (AuthGuard); nenhum payload aceita `user_id`. Nenhum verbo de
- * escrita existe neste controller.
+ * RF-01..RF-08 — rotas congeladas na SPEC §5.4. Dono sempre de `Principal.sub`
+ * (AuthGuard); nenhum payload aceita `user_id`. 404 é fixo sem PII; 409 é o
+ * envelope de conflito; `DELETE` responde 204 sem corpo. As rotas `GET` da
+ * fatia de leitura permanecem inalteradas (RF-08).
  */
 @Controller('transactions')
 @UseGuards(AuthGuard)
@@ -43,5 +64,50 @@ export class TransactionsController {
       version: 'v1',
       data: await this.transactions.usage(request.principal.sub, query.categoryIds),
     };
+  }
+
+  @Post()
+  @HttpCode(201)
+  async create(
+    @Body({ schema: createTransactionRequest }) body: CreateTransactionRequest,
+    @Req() request: { principal: Principal },
+  ): Promise<TransactionEnvelope> {
+    return {
+      version: 'v1',
+      data: await this.transactions.create(request.principal.sub, body),
+    };
+  }
+
+  @Patch(':id/reconciled')
+  async setReconciled(
+    @Param('id') id: string,
+    @Body({ schema: setTransactionReconciledRequest }) body: SetTransactionReconciledRequest,
+    @Req() request: { principal: Principal },
+  ): Promise<TransactionEnvelope> {
+    return {
+      version: 'v1',
+      data: await this.transactions.setReconciled(request.principal.sub, id, body),
+    };
+  }
+
+  @Patch(':id')
+  async update(
+    @Param('id') id: string,
+    @Body({ schema: updateTransactionRequest }) patch: UpdateTransactionRequest,
+    @Req() request: { principal: Principal },
+  ): Promise<TransactionEnvelope> {
+    return {
+      version: 'v1',
+      data: await this.transactions.update(request.principal.sub, id, patch),
+    };
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(
+    @Param('id') id: string,
+    @Req() request: { principal: Principal },
+  ): Promise<void> {
+    await this.transactions.remove(request.principal.sub, id);
   }
 }

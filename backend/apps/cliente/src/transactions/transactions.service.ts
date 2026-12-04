@@ -1,24 +1,38 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, desc, eq, gte, ilike, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
+import { transactionWriteConflictEnvelope } from '@shared/v1';
 import type {
+  CreateTransactionRequest,
   ListTransactionsQuery,
+  SetTransactionReconciledRequest,
   TransactionItem,
   TransactionStatus,
+  TransactionType,
   TransactionUsageEnvelope,
+  UpdateTransactionRequest,
 } from '@shared/v1';
+import { accounts } from '../accounts/accounts.schema';
+import { categories } from '../categories/categories.schema';
 import { transactions } from './transactions.schema';
 
 const UUID = z.uuid();
 
 /** Rótulo fixo de falha — sem id, sem PII, sem eco (padrão categories). */
 export const TRANSACTION_NOT_FOUND = 'transaction-not-found';
+/** Rótulos fixos de vínculo (RF-09); nunca 403 (revelaria existência). */
+export const ACCOUNT_NOT_FOUND = 'account-not-found';
+export const CATEGORY_NOT_FOUND = 'category-not-found';
+
+/** `40P01` deadlock / `40001` serialização ⇒ 409 sem retry (ADR-001 §5). */
+const WRITE_CONFLICT_CODES = new Set(['40P01', '40001']);
 
 type Tx = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
@@ -34,6 +48,19 @@ interface TransactionRowShape {
   isTransfer: boolean;
   reconciled: boolean;
 }
+
+const ROW_COLUMNS = {
+  id: transactions.id,
+  accountId: transactions.accountId,
+  categoryId: transactions.categoryId,
+  installmentPlanId: transactions.installmentPlanId,
+  amountCents: transactions.amountCents,
+  type: transactions.type,
+  description: transactions.description,
+  date: transactions.date,
+  isTransfer: transactions.isTransfer,
+  reconciled: transactions.reconciled,
+} as const;
 
 export function utcToday(): string {
   return new Date().toISOString().slice(0, 10);
@@ -72,13 +99,35 @@ function toItem(row: TransactionRowShape, today: string): TransactionItem {
   };
 }
 
+/** `SUM(bigint)` volta como `numeric`/string; fora de 2^53 falha alto. */
+function toSafeInteger(value: string | number | null): number {
+  const parsed = typeof value === 'number' ? value : Number(value ?? 0);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error('transactions: saldo fora da faixa inteira segura');
+  }
+  return parsed;
+}
+
+function isWriteConflict(error: unknown): boolean {
+  // Drizzle embrulha o erro do driver em `DrizzleQueryError.cause`.
+  const direct = (error as { code?: string } | undefined)?.code;
+  const cause = (error as { cause?: { code?: string } } | undefined)?.cause?.code;
+  const code = direct ?? cause;
+  return code !== undefined && WRITE_CONFLICT_CODES.has(code);
+}
+
+function conflict(error: 'account-negative-balance' | 'transaction-conflict'): ConflictException {
+  return new ConflictException(transactionWriteConflictEnvelope.parse({ version: 'v1', error }));
+}
+
 /**
- * Borda `transactions` SOMENTE LEITURA (ADR-001 §3/§5). Toda operação:
+ * Borda `transactions` (ADR-001 §3/§5). Toda operação:
  * - deriva o dono EXCLUSIVAMENTE de `Principal.sub` (UUID; não-UUID ⇒ 404 fixo);
- * - abre transação e define `app.cliente_sub` nela (C2, sem `SET ROLE`);
+ * - abre UMA transação e define `app.cliente_sub` nela (C2, sem `SET ROLE`);
  * - filtra explicitamente `user_id = <dono>` em toda query (defesa em
  *   profundidade; RLS não é a única barreira).
- * Nenhum INSERT/UPDATE/DELETE existe aqui (RF-05).
+ * Escrita: lock da linha da transação (quando existe) → contas `ORDER BY id`
+ * → posse da categoria → escrita → recalc agregado → saldo, no mesmo commit.
  */
 @Injectable()
 export class TransactionsService {
@@ -104,18 +153,7 @@ export class TransactionsService {
         .where(where);
 
       const rows = await tx
-        .select({
-          id: transactions.id,
-          accountId: transactions.accountId,
-          categoryId: transactions.categoryId,
-          installmentPlanId: transactions.installmentPlanId,
-          amountCents: transactions.amountCents,
-          type: transactions.type,
-          description: transactions.description,
-          date: transactions.date,
-          isTransfer: transactions.isTransfer,
-          reconciled: transactions.reconciled,
-        })
+        .select(ROW_COLUMNS)
         .from(transactions)
         .where(where)
         .orderBy(desc(transactions.date), desc(transactions.createdAt))
@@ -168,6 +206,239 @@ export class TransactionsService {
     });
   }
 
+  /** RF-01 — create atômico: dono do token, conta/categoria do dono, saldo no commit. */
+  async create(
+    ownerSub: string,
+    input: CreateTransactionRequest,
+    asOf: string = utcToday(),
+  ): Promise<TransactionItem> {
+    return this.write(ownerSub, async (tx, userId) => {
+      const initial = await this.lockAccounts(tx, userId, [input.accountId]);
+      if (input.categoryId) await this.assertCategory(tx, userId, input.categoryId);
+
+      const inserted = await tx
+        .insert(transactions)
+        .values({
+          userId,
+          accountId: input.accountId,
+          categoryId: input.categoryId ?? null,
+          installmentPlanId: null,
+          amountCents: input.amountCents,
+          type: input.type,
+          description: input.description ?? '',
+          date: input.date,
+          isTransfer: false,
+          reconciled: false,
+        })
+        .returning(ROW_COLUMNS);
+
+      const row = inserted[0] as TransactionRowShape;
+      await this.recalcBalances(tx, userId, [input.accountId], asOf, initial);
+      return toItem(row, asOf);
+    });
+  }
+
+  /** RF-02 — patch parcial; muda de conta ⇒ recalcula a união ordenada por id. */
+  async update(
+    ownerSub: string,
+    transactionId: string,
+    patch: UpdateTransactionRequest,
+    asOf: string = utcToday(),
+  ): Promise<TransactionItem> {
+    return this.write(ownerSub, async (tx, userId) => {
+      const id = this.requireUuid(transactionId);
+      const current = await this.lockTransaction(tx, userId, id);
+      const accountIds =
+        patch.accountId === undefined
+          ? [current.accountId]
+          : [current.accountId, patch.accountId];
+      const initial = await this.lockAccounts(tx, userId, accountIds);
+      if (patch.categoryId != null) await this.assertCategory(tx, userId, patch.categoryId);
+
+      const values: {
+        accountId?: string;
+        categoryId?: string | null;
+        amountCents?: number;
+        type?: TransactionType;
+        description?: string;
+        date?: string;
+      } = {};
+      if (patch.accountId !== undefined) values.accountId = patch.accountId;
+      if (patch.categoryId !== undefined) values.categoryId = patch.categoryId ?? null;
+      if (patch.amountCents !== undefined) values.amountCents = patch.amountCents;
+      if (patch.type !== undefined) values.type = patch.type;
+      if (patch.description !== undefined) values.description = patch.description;
+      if (patch.date !== undefined) values.date = patch.date;
+
+      const updated = await tx
+        .update(transactions)
+        .set(values)
+        .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+        .returning(ROW_COLUMNS);
+      if (updated.length === 0) throw new NotFoundException(TRANSACTION_NOT_FOUND);
+
+      await this.recalcBalances(tx, userId, accountIds, asOf, initial);
+      return toItem(updated[0] as TransactionRowShape, asOf);
+    });
+  }
+
+  /**
+   * RF-03 — delete do dono; ausente/estrangeira ⇒ 404, nunca sucesso silencioso.
+   * Resíduo declarado (sem FK em `account_id`): se a conta já não existir, o
+   * lock da conta falha com 404 `account-not-found` ANTES do `DELETE` e a linha
+   * permanece — não há remoção silenciosa. Limpar órfãos é fatia própria.
+   */
+  async remove(
+    ownerSub: string,
+    transactionId: string,
+    asOf: string = utcToday(),
+  ): Promise<void> {
+    await this.write(ownerSub, async (tx, userId) => {
+      const id = this.requireUuid(transactionId);
+      const current = await this.lockTransaction(tx, userId, id);
+      const initial = await this.lockAccounts(tx, userId, [current.accountId]);
+
+      const removed = await tx
+        .delete(transactions)
+        .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+        .returning({ id: transactions.id });
+      if (removed.length === 0) throw new NotFoundException(TRANSACTION_NOT_FOUND);
+
+      await this.recalcBalances(tx, userId, [current.accountId], asOf, initial);
+    });
+  }
+
+  /** RF-04 — caminho único do flag; recalc só quando o lançamento afeta saldo. */
+  async setReconciled(
+    ownerSub: string,
+    transactionId: string,
+    input: SetTransactionReconciledRequest,
+    asOf: string = utcToday(),
+  ): Promise<TransactionItem> {
+    return this.write(ownerSub, async (tx, userId) => {
+      const id = this.requireUuid(transactionId);
+      const current = await this.lockTransaction(tx, userId, id);
+      const affectsBalance = current.date <= asOf && current.amountCents > 0;
+      const initial = affectsBalance
+        ? await this.lockAccounts(tx, userId, [current.accountId])
+        : new Map<string, number>();
+
+      const updated = await tx
+        .update(transactions)
+        .set({ reconciled: input.reconciled })
+        .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+        .returning(ROW_COLUMNS);
+      if (updated.length === 0) throw new NotFoundException(TRANSACTION_NOT_FOUND);
+
+      if (affectsBalance) {
+        await this.recalcBalances(tx, userId, [current.accountId], asOf, initial);
+      }
+      return toItem(updated[0] as TransactionRowShape, asOf);
+    });
+  }
+
+  private async write<T>(
+    ownerSub: string,
+    work: (tx: Tx, userId: string) => Promise<T>,
+  ): Promise<T> {
+    const userId = this.owner(ownerSub);
+    try {
+      return await this.db.transaction(async (tx) => {
+        await this.setOwner(tx, userId);
+        return work(tx, userId);
+      });
+    } catch (error) {
+      // Sem retry: deadlock/serialização vira 409 tipado, nunca 500 com detalhe.
+      if (isWriteConflict(error)) throw conflict('transaction-conflict');
+      throw error;
+    }
+  }
+
+  /** Lock determinístico das contas em `id ASC`; contagem ≠ ids ⇒ 404. */
+  private async lockAccounts(
+    tx: Tx,
+    userId: string,
+    accountIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    const ids = [...new Set(accountIds)].sort();
+    if (ids.length === 0) throw new NotFoundException(ACCOUNT_NOT_FOUND);
+    const rows = await tx
+      .select({ id: accounts.id, initialBalanceCents: accounts.initialBalanceCents })
+      .from(accounts)
+      .where(and(eq(accounts.userId, userId), inArray(accounts.id, ids)))
+      .orderBy(asc(accounts.id))
+      .for('update');
+    if (rows.length !== ids.length) throw new NotFoundException(ACCOUNT_NOT_FOUND);
+    return new Map(rows.map((row) => [row.id, row.initialBalanceCents]));
+  }
+
+  /** Lock da linha da transação: serializa update/delete/`reconciled` do mesmo id. */
+  private async lockTransaction(
+    tx: Tx,
+    userId: string,
+    id: string,
+  ): Promise<TransactionRowShape> {
+    const rows = await tx
+      .select(ROW_COLUMNS)
+      .from(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+      .limit(1)
+      .for('update');
+    if (rows.length === 0) throw new NotFoundException(TRANSACTION_NOT_FOUND);
+    return rows[0] as TransactionRowShape;
+  }
+
+  private async assertCategory(tx: Tx, userId: string, categoryId: string): Promise<void> {
+    const rows = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.id, categoryId), eq(categories.userId, userId)))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException(CATEGORY_NOT_FOUND);
+  }
+
+  /**
+   * Recalc em UMA query agregada para todas as contas afetadas:
+   * `initial + Σ (income ? +amount : -amount)`, `is_transfer = false`,
+   * `date <= asOf`. Saldo negativo ⇒ 409 e rollback de tudo.
+   */
+  private async recalcBalances(
+    tx: Tx,
+    userId: string,
+    accountIds: readonly string[],
+    asOf: string,
+    initial: ReadonlyMap<string, number>,
+  ): Promise<void> {
+    const ids = [...new Set(accountIds)].sort();
+    const rows = await tx
+      .select({
+        accountId: transactions.accountId,
+        delta: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'income' THEN ${transactions.amountCents} ELSE -${transactions.amountCents} END), 0)::bigint`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.isTransfer, false),
+          lte(transactions.date, asOf),
+          inArray(transactions.accountId, ids),
+        ),
+      )
+      .groupBy(transactions.accountId);
+
+    const deltas = new Map<string, number>();
+    for (const row of rows) deltas.set(row.accountId, toSafeInteger(row.delta));
+
+    for (const id of ids) {
+      const balance = (initial.get(id) ?? 0) + (deltas.get(id) ?? 0);
+      if (balance < 0) throw conflict('account-negative-balance');
+      await tx
+        .update(accounts)
+        .set({ currentBalanceCents: balance })
+        .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
+    }
+  }
+
   private listWhere(userId: string, query: ListTransactionsQuery) {
     const conditions = [eq(transactions.userId, userId)];
     if (query.type) conditions.push(eq(transactions.type, query.type));
@@ -182,6 +453,13 @@ export class TransactionsService {
   /** `Principal.sub` é string; `user_id` é uuid. Não-UUID falha fechado em 404. */
   private owner(ownerSub: string): string {
     const parsed = UUID.safeParse(ownerSub);
+    if (!parsed.success) throw new NotFoundException(TRANSACTION_NOT_FOUND);
+    return parsed.data;
+  }
+
+  /** `:id` não-UUID é recurso inexistente ⇒ 404 fixo, nunca 400/eco. */
+  private requireUuid(value: string): string {
+    const parsed = UUID.safeParse(value);
     if (!parsed.success) throw new NotFoundException(TRANSACTION_NOT_FOUND);
     return parsed.data;
   }

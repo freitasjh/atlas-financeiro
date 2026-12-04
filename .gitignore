@@ -21,6 +21,12 @@ harness/
 .harness-backup/
 .harness-install.json
 
+# Local agent/runtime artifacts (never version)
+.claude/
+.codex/
+CLAUDE.md
+nohup.out
+
 # OS / editor
 .DS_Store
 *.swp

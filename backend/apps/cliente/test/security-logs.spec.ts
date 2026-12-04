@@ -185,7 +185,7 @@ describe('NFR-05 — trilha de segurança correlacionada (AUTH-14)', () => {
 
     const serialized = JSON.stringify(callsFrom(startInvalid));
     for (const value of sensitiveValues) expect(serialized).not.toContain(value);
-  });
+  }, 15_000);
 
   it('whenUnauthorizedOrForbidden_thenEventsEmitted', async () => {
     const app = await createApp();

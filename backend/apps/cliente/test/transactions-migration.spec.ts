@@ -12,9 +12,13 @@ import {
 
 /**
  * RF-01 — DDL versionada de `cliente.transactions`: 12 colunas congeladas,
- * 2 índices, `GRANT SELECT` exclusivo, RLS `ENABLE`+`FORCE`, policy de leitura
- * sobre `app.cliente_sub` e asserção de contrato. Idempotente por hash e por
- * `IF NOT EXISTS`/`DROP POLICY IF EXISTS`.
+ * 2 índices, `GRANT SELECT` exclusivo no arquivo da `004`, RLS `ENABLE`+`FORCE`,
+ * policy de leitura sobre `app.cliente_sub` e asserção de contrato.
+ *
+ * Transição (SPEC §7.2): a asserção VIVA "role só tem SELECT" foi superada pela
+ * `005`; a sucessora é `transactions-write-migration.spec.ts` (grants de escrita
+ * intencionais + policy `transactions_write_own`). A asserção de ARQUIVO da
+ * `004` (1 `GRANT SELECT`) permanece aqui.
  */
 const CONTRACT_COLUMNS = [
   'account_id',
@@ -93,26 +97,6 @@ describe('RF-01 — DDL versionada de cliente.transactions', () => {
     expect(policy.rows[0]?.cmd).toBe('SELECT');
     expect(policy.rows[0]?.qual).toContain('app.cliente_sub');
     expect(policy.rows[0]?.qual).toContain('NULLIF');
-  });
-
-  it('whenPrivilegesAreInspected_thenOnlySelectIsGranted', async () => {
-    const privileges = await pool.query<{
-      can_select: boolean;
-      can_insert: boolean;
-      can_update: boolean;
-      can_delete: boolean;
-    }>(
-      `SELECT has_table_privilege('cliente_app_role', 'cliente.transactions', 'SELECT') AS can_select,
-              has_table_privilege('cliente_app_role', 'cliente.transactions', 'INSERT') AS can_insert,
-              has_table_privilege('cliente_app_role', 'cliente.transactions', 'UPDATE') AS can_update,
-              has_table_privilege('cliente_app_role', 'cliente.transactions', 'DELETE') AS can_delete`,
-    );
-    expect(privileges.rows[0]).toEqual({
-      can_select: true,
-      can_insert: false,
-      can_update: false,
-      can_delete: false,
-    });
   });
 
   it('whenSqlFileIsRead_thenAdditiveWithSingleSelectGrant', () => {
