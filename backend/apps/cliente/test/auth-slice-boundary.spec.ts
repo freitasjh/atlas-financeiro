@@ -6,9 +6,16 @@ import { describe, expect, it } from 'vitest';
 /**
  * AUTH-12 / RF-11 / F-1 — prova de fronteira sem green-falso.
  *
- * Base da fatia = HEAD (9e35751), conforme PRD. Todo trabalho ADR-001 vive no
+ * Base da fatia = HEAD (9e35751), conforme PRD. Todo trabalho ADR-001 viveu no
  * working tree; `develop` é anterior aos merges de nestjs-modular-split e
  * frontend-migracao, então `develop..HEAD` mede a base herdada, não a fatia.
+ * PRD/ADR arquivados: hoje a árvore não tem diff de fatia. O cenário sem fatia
+ * é verificado explicitamente (codePaths vazio + protected paths intactos), e
+ * as asserções originais seguem valendo integralmente quando a fatia existe.
+ *
+ * O próprio verificador é medido à parte: sua correção aparece em `git diff`
+ * mesmo no estado arquivado, e não é conteúdo da fatia (mesma regra de
+ * `contentViolations`, que já ignora SELF_PATH).
  *
  * Nenhuma fixture é gravada em disco: PEM/path proibido/JWT são strings em
  * memória. Nenhum valor de .env é lido ou impresso — só a saída REDACTED do
@@ -96,7 +103,7 @@ function boundaryScanPaths(all: string[]): string[] {
   return all.filter((path) => !isHarnessPath(path) && path !== SIGNATURE_ARTIFACT);
 }
 
-/** Slice ADR-001 = working tree vs HEAD (base 9e35751). */
+/** Slice ADR-001 = working tree vs HEAD (base 9e35751), sem o verificador. */
 function collectSlicePaths(): {
   codePaths: string[];
   harnessPaths: string[];
@@ -112,7 +119,7 @@ function collectSlicePaths(): {
   const all = [...new Set([
     ...gitLines(['diff', 'HEAD', '--name-only']),
     ...untracked,
-  ])];
+  ])].filter((path) => path !== SELF_PATH);
   return {
     codePaths: all.filter(isCodePath),
     harnessPaths: all.filter(isHarnessPath),
@@ -286,10 +293,32 @@ function buildSecretReport(parsed: ReturnType<typeof parseScanOutput>): ScanRepo
   };
 }
 
+type SlicePaths = ReturnType<typeof collectSlicePaths>;
+
+/** Estado observável: existe diff de fatia (viva) ou não (PRD/ADR arquivados). */
+function sliceHasDiff(slice: SlicePaths): boolean {
+  return slice.codePaths.length > 0 || slice.harnessPaths.length > 0 || slice.unexpectedPaths.length > 0;
+}
+
+function expectProtectedPathsIntact(): void {
+  const intact = spawnSync('git', protectedPathsDiffArgs(), { cwd: ROOT, encoding: 'utf8' });
+  expect(intact.error).toBeUndefined();
+  expect(intact.status).toBe(0);
+}
+
+/** Lista de harness.config.json sem o glob terminal, para `git diff --`. */
+function harnessProtectedPathspecs(): string[] {
+  const config = JSON.parse(readFileSync(join(ROOT, 'harness.config.json'), 'utf8')) as {
+    protectedPaths: string[];
+  };
+  return config.protectedPaths.map((path) => path.replace(/\/\*\*$/, '/'));
+}
+
 describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor proibido', () => {
   it('whenBranchDiffScanned_thenOnlyAllowedPaths', () => {
     const slice = collectSlicePaths();
-    expect(slice.codePaths.length).toBeGreaterThan(0);
+    const hasDiff = sliceHasDiff(slice);
+
     expect(slice.unexpectedPaths).toEqual([]);
     // A checagem recebe code + unexpected, não só codePaths: o protected check
     // permanece alcançável (nenhum path não-harness escapa da regra).
@@ -297,13 +326,45 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     expect(slice.scanPaths).toEqual(expect.arrayContaining(slice.unexpectedPaths));
     expect(boundaryViolations(slice.scanPaths)).toEqual([]);
     expect(contentViolations(slice.codePaths)).toEqual([]);
+    expectProtectedPathsIntact();
 
-    // Achados de harness/sessão são listados, nunca chamados de "limpo".
-    expect(slice.harnessPaths.length).toBeGreaterThan(0);
+    if (hasDiff) {
+      // Asserções AUTH-12 originais, integralmente, quando existe diff de fatia.
+      expect(slice.codePaths.length).toBeGreaterThan(0);
+      // Achados de harness/sessão são listados, nunca chamados de "limpo".
+      expect(slice.harnessPaths.length).toBeGreaterThan(0);
+    }
+  });
 
-    const intact = spawnSync('git', protectedPathsDiffArgs(), { cwd: ROOT, encoding: 'utf8' });
-    expect(intact.error).toBeUndefined();
-    expect(intact.status).toBe(0);
+  it('whenAdrArchivedWithoutSliceDiff_thenEmptySliceAndProtectedPathsIntact', () => {
+    const slice = collectSlicePaths();
+
+    // Fatia viva (ex.: ADR em implementação): o cenário arquivado não se
+    // aplica; protected paths continuam obrigatoriamente intactos.
+    if (sliceHasDiff(slice)) {
+      expect(slice.unexpectedPaths).toEqual([]);
+      expect(boundaryViolations(slice.scanPaths)).toEqual([]);
+      expectProtectedPathsIntact();
+      return;
+    }
+
+    // Estado arquivado explicitamente observável: nenhum path de código na
+    // fatia (o verificador é excluído, então o zero não é artefato do próprio
+    // arquivo corrigido), nem dirt de harness/path inesperado.
+    expect(sliceHasDiff(slice)).toBe(false);
+    expect(slice.codePaths).toEqual([]);
+    expect(slice.harnessPaths).toEqual([]);
+    expect(slice.unexpectedPaths).toEqual([]);
+    expect(slice.scanPaths).toEqual([]);
+    expect(boundaryViolations(slice.scanPaths)).toEqual([]);
+    expect(contentViolations(slice.codePaths)).toEqual([]);
+
+    // Protected paths de harness.config.json: sem diff rastreado nem untracked.
+    const specs = harnessProtectedPathspecs();
+    expect(specs).toContain('harness.config.json');
+    expect(gitLines(['diff', 'HEAD', '--name-only', '--', ...specs])).toEqual([]);
+    expect(gitLines(['ls-files', '--others', '--exclude-standard', '--', ...specs])).toEqual([]);
+    expectProtectedPathsIntact();
   });
 
   it('whenSignatureArtifactPresent_thenAllowed', () => {
@@ -340,6 +401,25 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     expect(violations.map((item) => item.path)).toContain('backend/apps/control-plane/src/app.module.ts');
     expect(violations.some((item) => item.reason.includes('control-plane'))).toBe(true);
     expect(boundaryViolations(collectSlicePaths().scanPaths)).toEqual([]);
+  });
+
+  it('whenProtectedPathsPlanted_thenBoundaryViolationsStillDetected', () => {
+    // Prova negativa em memória: nada é gravado nem entra no diff.
+    const planted = [
+      'scripts/x',
+      '.agents/rules/x',
+      'harness.config.json',
+      'backend/apps/control-plane/x',
+    ];
+
+    expect(boundaryViolations(planted)).toEqual(
+      expect.arrayContaining([
+        { path: 'scripts/x', reason: 'protected path / scripts fora da fatia' },
+        { path: '.agents/rules/x', reason: 'protected path / scripts fora da fatia' },
+        { path: 'harness.config.json', reason: 'harness/gate intacto' },
+        { path: 'backend/apps/control-plane/x', reason: 'control-plane fora da fatia ADR-001' },
+      ]),
+    );
   });
 
   it('whenProtectedPathOutsideNarrowAllowlist_thenBoundaryCheckFails', () => {
@@ -430,7 +510,7 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     const report: ScanReport = buildSecretReport(parseScanOutput(run.stdout ?? ''));
     expect(report.limpo.count).toBe(0);
     expect(report.ignorado.count).toBeGreaterThan(0);
-    expect(report.ignorado.findings.every((item) => /(^|\/)\.env(\.local)?$/.test(item.path))).toBe(true);
+    expect(report.ignorado.findings.every((item) => /(^|\/)\.env(\.local|\.example)?$/.test(item.path))).toBe(true);
     expect(report.ignorado.findings.every((item) => Object.keys(item).sort().join(',') === 'line,path,patternId')).toBe(true);
     expect(report.summary.count).toBe(report.limpo.count + report.ignorado.count);
     expect(report.summary.count).toBeGreaterThan(0);

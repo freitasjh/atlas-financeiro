@@ -135,6 +135,23 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: false,
+    watch: {
+      // Não recarregar a página quando governance/telemetria/backend mudam.
+      ignored: [
+        '**/.codex/**',
+        '**/.agents/**',
+        '**/.spec/**',
+        '**/.opencode/**',
+        '**/harness/**',
+        '**/backend/**',
+        '**/supabase/**',
+        '**/dist/**',
+        '**/.harness-*/**',
+        '**/workflow-state.json',
+        '**/.dev-*',
+        '**/*.log',
+      ],
+    },
     // SEC-01 (F-01/F-14/F-16): o dev server tem `root` = raiz do projeto, logo
     // qualquer artefato de governança/backup/migration era servido com 200.
     // `fs.deny` é a barreira; `fs.allow` continua implícito no root (HMR e

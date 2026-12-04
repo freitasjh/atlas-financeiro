@@ -12,6 +12,10 @@ const ACCOUNTS_MIGRATION = path.resolve(
   process.cwd(),
   'migrations/003_cliente_accounts.sql',
 );
+const TRANSACTIONS_MIGRATION = path.resolve(
+  process.cwd(),
+  'migrations/004_cliente_transactions.sql',
+);
 
 /** Três arquivos de teste aplicam o mesmo DDL em paralelo; lock de sessão evita corrida. */
 export const CLIENTE_MIGRATION_LOCK_KEY = 881234567;
@@ -20,6 +24,7 @@ export const CLIENTE_MIGRATION_LOCK_KEY = 881234567;
 export const CLIENTE_MIGRATION_NAME = '001_cliente_auth.sql';
 export const CLIENTE_CATEGORIES_MIGRATION_NAME = '002_cliente_categories.sql';
 export const CLIENTE_ACCOUNTS_MIGRATION_NAME = '003_cliente_accounts.sql';
+export const CLIENTE_TRANSACTIONS_MIGRATION_NAME = '004_cliente_transactions.sql';
 
 /**
  * Tabela de controle do guard de teste. O prefixo `__test_` deixa explícito que
@@ -194,6 +199,7 @@ export async function applyClienteMigration(pool: Pool): Promise<void> {
   await applyGuardedSql(pool, CLIENTE_MIGRATION_NAME, sql);
   await applyClienteCategoriesMigration(pool);
   await applyClienteAccountsMigration(pool);
+  await applyClienteTransactionsMigration(pool);
 }
 
 /** ADR-001 RF-04 — `cliente.categories` versionada (002), pelo mesmo guard. */
@@ -206,4 +212,10 @@ export async function applyClienteCategoriesMigration(pool: Pool): Promise<void>
 export async function applyClienteAccountsMigration(pool: Pool): Promise<void> {
   const sql = stripOuterTransaction(readFileSync(ACCOUNTS_MIGRATION, 'utf8'));
   await applyGuardedSql(pool, CLIENTE_ACCOUNTS_MIGRATION_NAME, sql);
+}
+
+/** ADR-001 RF-01 — DDL de `cliente.transactions` (004), pelo mesmo guard. */
+export async function applyClienteTransactionsMigration(pool: Pool): Promise<void> {
+  const sql = stripOuterTransaction(readFileSync(TRANSACTIONS_MIGRATION, 'utf8'));
+  await applyGuardedSql(pool, CLIENTE_TRANSACTIONS_MIGRATION_NAME, sql);
 }

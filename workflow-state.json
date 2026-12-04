@@ -1,10 +1,10 @@
 {
-  "current_feature": "migracao-fatia-2",
-  "current_phase": "Completed",
-  "previous_phase": "Completed",
-  "next_phase": "Completed",
+  "current_feature": "migracao-transactions",
+  "current_phase": "Execution",
+  "previous_phase": "Planning",
+  "next_phase": "Testing",
   "type": "feature",
-  "last_update": "2026-12-04T16:34:19Z",
+  "last_update": "2026-12-04T21:07:49Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -432,7 +432,14 @@
     "fatia2_verify": ".spec/archive/20261204-prd-migracao-fatia-2/ADRs/ADR-001-categories-borda/VERIFY.md",
     "fatia2_qa_report": "harness/adr-001-categories-verify.json",
     "fatia2_fixture": "backend/apps/cliente/test/golden/categories-before.fixture.json",
-    "fatia2_archive": ".spec/archive/20261204-prd-migracao-fatia-2"
+    "fatia2_archive": ".spec/archive/20261204-prd-migracao-fatia-2",
+    "q4e2_research": ".spec/prd/q4-e2-isolamento/RESEARCH.md",
+    "q4e2_prd": ".spec/prd/q4-e2-isolamento/PRD.md",
+    "q4e2_adr_index": ".spec/prd/q4-e2-isolamento/ADR-INDEX.md",
+    "q4e2_adr": ".spec/prd/q4-e2-isolamento/ADRs/ADR-001-e2-isolamento-borda/ADR.md",
+    "q4e2_spec": ".spec/prd/q4-e2-isolamento/ADRs/ADR-001-e2-isolamento-borda/SPEC.md",
+    "q4e2_plan": ".spec/prd/q4-e2-isolamento/ADRs/ADR-001-e2-isolamento-borda/PLAN.md",
+    "q4e2_tasks": ".spec/prd/q4-e2-isolamento/ADRs/ADR-001-e2-isolamento-borda/TASKS.md"
   },
   "features": [
     {
@@ -1146,6 +1153,11 @@
       "portao": "P6-archive-fatia2",
       "motivo": "Merge humano PR #11 -> develop@5bbedae confirmado em 2026-12-04; PRD movido para .spec/archive/20261204-prd-migracao-fatia-2 com ADR-INDEX status=merged.",
       "data": "2026-12-04T16:34:19Z"
+    },
+    {
+      "portao": "L3-protected-path-harness-config",
+      "motivo": "HITL 2026-12-04 aprovou PRD q4-e2-isolamento §16, escolheu variante E2-B e autorizou editar harness.config.json:5 de Postgres 15 para 16; E4 preservado (nao enfraquecer teste, nao versionar segredo, nao tocar protected paths alem desta excecao explicita). Debito Brain pendente: MCP brain indisponivel nesta sessao.",
+      "data": "2026-12-04T18:07:11Z"
     }
   ],
   "p0_p1_gate": {
@@ -2267,7 +2279,7 @@
     "tests": "1110/1110",
     "e2e": "pendente QAI-02"
   },
-  "code_review_status": "passed",
+  "code_review_status": "approved_with_comments",
   "harnessRF03b6": {
     "qa": "passed",
     "tests": "1151/1151",
@@ -4519,25 +4531,38 @@
   "prompt_assumptions": [],
   "gates": {
     "P1_P2": {
-      "status": "not_evidenced",
-      "note": "Aprovacao de SPEC nao localizada; nao afirmada."
+      "status": "approved",
+      "at": "2026-12-04",
+      "evidence": "HITL humano 2026-12-04 aprovou SPEC de ADR-001 migracao-transactions; spec-gate 9/9; PRD-01/ADR-01/ADR-02 PASS."
     },
     "P2_P3": {
       "status": "approved",
-      "at": "2026-12-03",
-      "evidence": "tasks-gate PASS 9/9 (TASKS.md sec.6)"
+      "at": "2026-12-04",
+      "evidence": "HITL humano 2026-12-04 autorizou implementacao; TASKS tasks-gate 9/9; scope adr/ADR-001."
     },
     "P5": {
-      "status": "approved",
-      "at": "2026-12-03",
-      "evidence": "QA independente: 14/15 requisitos proven + 1 n/a_por_fase; H1/H2/H4 verdes; code review 0 critico/0 alto."
+      "status": "not_evidenced",
+      "note": "P4/P5 ainda nao executados para migracao-transactions."
     },
     "P5_P6": {
-      "status": "approved",
-      "at": "2026-12-04T12:43:37Z",
-      "evidence": "ADR-001 categories: 109/111 = 98,2%; QA 18/18; decisao humana 2026-12-04; archive pendente de merge"
+      "status": "not_evidenced",
+      "note": "Aguardando VERIFY/merge humano da fatia transactions."
     },
     "history": [
+      {
+        "cycle": "migracao-fatia-2",
+        "gates": {
+          "P1_P2": {
+            "status": "not_evidenced",
+            "note": "Aprovacao de SPEC nao localizada; nao afirmada."
+          },
+          "P2_P3": {
+            "status": "approved",
+            "at": "2026-12-03",
+            "evidence": "tasks-gate PASS 9/9 (TASKS.md sec.6)"
+          }
+        }
+      },
       {
         "cycle": "auth-sessao-cliente",
         "gates": {
@@ -4553,6 +4578,31 @@
             "status": "approved",
             "at": "2026-11-27T17:15:27Z",
             "evidence": "VERIFY APPROVED 31/31 77/77; PR #7 merged em develop@bef9664; decisao humana 2026-11-27 de nao levar a main."
+          }
+        }
+      },
+      {
+        "cycle": "q4-e2-isolamento",
+        "gates": {
+          "P1_P2": {
+            "status": "approved",
+            "at": "2026-12-04T18:26:27Z",
+            "evidence": "HITL humano 2026-12-04 aprovou SPEC de ADR-001 q4-e2-isolamento; spec-gate PASS 9/9 (2 N/A motivados); runPrdChecks 3/3 PASS."
+          },
+          "P2_P3": {
+            "status": "approved",
+            "at": "2026-12-04T18:26:27Z",
+            "evidence": "HITL humano 2026-12-04 aprovou PLAN/TASKS de ADR-001; tasks-gate PASS 9/9; scope marker <!-- scope: adr/ADR-001 -->."
+          },
+          "P5": {
+            "status": "approved",
+            "at": "2026-12-03",
+            "evidence": "QA independente: 14/15 requisitos proven + 1 n/a_por_fase; H1/H2/H4 verdes; code review 0 critico/0 alto."
+          },
+          "P5_P6": {
+            "status": "approved",
+            "at": "2026-12-04T12:43:37Z",
+            "evidence": "ADR-001 categories: 109/111 = 98,2%; QA 18/18; decisao humana 2026-12-04; archive pendente de merge"
           }
         }
       }

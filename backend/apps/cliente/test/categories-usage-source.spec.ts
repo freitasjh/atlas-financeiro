@@ -14,11 +14,11 @@ import { namedDbFor } from './support/c2-role';
 import { configureEnv, createTestApp, signToken, type TestEnv } from './support/setup';
 
 /**
- * RF-05 / D4 — `cliente.transactions` (fonte lógica de uso) NÃO é criada por
- * esta fatia. Com a tabela ausente, as 4 rotas que leem uso devem falhar
- * explícito com 503 `usage-source-missing`; devolver 0 liberaria o DELETE de
- * uma categoria em uso. Prova num banco isolado (sem a tabela), sem mascarar
- * nem tocar o banco compartilhado dos outros specs.
+ * RF-05 / D4 — o guard `assertUsageSource` continua fail-closed quando
+ * `cliente.transactions` NÃO existe (banco não migrado). A migration `004` cria
+ * a tabela; aqui a fonte é removida DE PROPÓSITO só no banco isolado para
+ * provar que as 4 rotas que leem uso falham 503 em vez de devolver 0. Prova num
+ * banco isolado, sem mascarar nem tocar o banco compartilhado dos outros specs.
  */
 const USER_A = randomUUID();
 const CATEGORY = randomUUID();
@@ -66,6 +66,8 @@ describe('categories — fonte de uso ausente (RF-05)', () => {
 
     isolated = new Pool({ connectionString: dsnFor(base, dbName) });
     await applyClienteMigration(isolated);
+    // Remove a fonte SÓ neste banco isolado: o guard de 503 continua alcançável.
+    await isolated.query('DROP TABLE cliente.transactions');
 
     // Pré-condição não-vacuosa: a fonte de uso realmente não existe aqui.
     const probe = await isolated.query<{ reg: string | null }>(

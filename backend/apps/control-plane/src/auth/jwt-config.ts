@@ -9,7 +9,7 @@ export function buildJwtConfig(config: ConfigService): JwtConfig {
     algorithm: JWT_ALGORITHM,
     issuer: config.getOrThrow<string>('CONTROL_PLANE_JWT_ISSUER'),
     audience: config.getOrThrow<string>('CONTROL_PLANE_JWT_AUDIENCE'),
-    privateKey: config.getOrThrow<string>('CONTROL_PLANE_JWT_SECRET'),
+    privateKey: config.getOrThrow<string>('CONTROL_PLANE_JWT_SECRET').replace(/\\n/g, '\n'),
     context: AUTH_CONTEXT,
   };
   validateJwtConfig(jwtConfig);

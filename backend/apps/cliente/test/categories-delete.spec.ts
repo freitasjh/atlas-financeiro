@@ -8,7 +8,6 @@ import { SESSION_STORE, createInMemorySessionStore } from '../src/auth/session-s
 import { CLIENTE_DB } from '../src/database/database.tokens';
 import { loadB2Env } from './support/b2-gate';
 import { applyClienteMigration } from './support/migrate';
-import { applyCategoriesUsageSchema } from './support/categories-schema';
 import { namedDbFor } from './support/c2-role';
 import { configureEnv, createTestApp, signToken, type TestEnv } from './support/setup';
 
@@ -47,8 +46,10 @@ describe('categories delete — RF-05', () => {
       [A_FREE, USER_A, A_USED, B_OWN, USER_B],
     );
     await pool.query(
-      `INSERT INTO cliente.transactions (id, user_id, category_id) VALUES
-        ($1, $2, $3), ($4, $2, $3)`,
+      `INSERT INTO cliente.transactions
+         (id, user_id, category_id, account_id, amount_cents, type, date) VALUES
+        ($1, $2, $3, gen_random_uuid(), 0, 'expense', '2026-01-01'),
+        ($4, $2, $3, gen_random_uuid(), 0, 'expense', '2026-01-01')`,
       [randomUUID(), USER_A, A_USED, randomUUID()],
     );
   }
@@ -65,7 +66,6 @@ describe('categories delete — RF-05', () => {
     expect(b2.CLIENTE_DATABASE_URL, 'CLIENTE_DATABASE_URL ausente (B2)').toBeTruthy();
     pool = new Pool({ connectionString: b2.CLIENTE_DATABASE_URL });
     await applyClienteMigration(pool);
-    await applyCategoriesUsageSchema(pool);
     app = await createTestApp(AppModule, CLIENTE_DB, namedDbFor(pool), [
       { token: SESSION_STORE, value: createInMemorySessionStore() },
     ]);
@@ -128,7 +128,9 @@ describe('categories delete — RF-05', () => {
 
   it('whenUsageBelongsToAnotherUser_thenDoesNotBlockDeletion', async () => {
     await pool.query(
-      'INSERT INTO cliente.transactions (id, user_id, category_id) VALUES ($1, $2, $3)',
+      `INSERT INTO cliente.transactions
+         (id, user_id, category_id, account_id, amount_cents, type, date)
+       VALUES ($1, $2, $3, gen_random_uuid(), 0, 'expense', '2026-01-01')`,
       [randomUUID(), USER_B, A_FREE],
     );
 

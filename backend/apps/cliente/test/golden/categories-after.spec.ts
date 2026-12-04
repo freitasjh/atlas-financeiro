@@ -9,7 +9,6 @@ import { SESSION_STORE, createInMemorySessionStore } from '../../src/auth/sessio
 import { CLIENTE_DB } from '../../src/database/database.tokens';
 import { loadB2Env } from '../support/b2-gate';
 import { applyClienteMigration } from '../support/migrate';
-import { applyCategoriesUsageSchema } from '../support/categories-schema';
 import { namedDbFor } from '../support/c2-role';
 import { configureEnv, createTestApp, signToken, type TestEnv } from '../support/setup';
 import {
@@ -194,7 +193,6 @@ describe('RF-06 — golden "depois" ao vivo (borda Nest)', () => {
     expect(b2.CLIENTE_DATABASE_URL, 'CLIENTE_DATABASE_URL ausente (B2)').toBeTruthy();
     pool = new Pool({ connectionString: b2.CLIENTE_DATABASE_URL });
     await applyClienteMigration(pool);
-    await applyCategoriesUsageSchema(pool);
     app = await createTestApp(AppModule, CLIENTE_DB, namedDbFor(pool), [
       { token: SESSION_STORE, value: createInMemorySessionStore() },
     ]);

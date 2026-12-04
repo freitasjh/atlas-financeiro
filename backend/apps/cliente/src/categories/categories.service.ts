@@ -15,7 +15,8 @@ import type {
   CreateCategoryRequest,
   UpdateCategoryRequest,
 } from '@shared/v1';
-import { categories, transactionsUsage } from './categories.schema';
+import { categories } from './categories.schema';
+import { transactions } from '../transactions/transactions.schema';
 
 const UUID = z.uuid();
 
@@ -23,9 +24,10 @@ const UUID = z.uuid();
 export const CATEGORY_NOT_FOUND = 'category-not-found';
 
 /**
- * RF-05 — a fonte lógica de uso (`cliente.transactions`, D4) não é criada por
- * esta fatia. Se ela faltar, TODA rota que lê uso falha explícito com 503; NUNCA
- * devolve 0 (0 liberaria o DELETE de uma categoria ainda em uso).
+ * RF-05 — a fonte lógica de uso (`cliente.transactions`, agora criada pela
+ * migration `004`). Se ela faltar (banco não migrado), TODA rota que lê uso
+ * falha explícito com 503; NUNCA devolve 0 (0 liberaria o DELETE de uma
+ * categoria ainda em uso).
  */
 export const USAGE_SOURCE_MISSING = 'usage-source-missing';
 
@@ -211,10 +213,11 @@ export class CategoriesService {
   }
 
   /**
-   * Guard de dependência (RF-05): `cliente.transactions` pode não existir em
-   * produção (D4). Sem ela, qualquer leitura de uso devolve 503 explícito; um
-   * 0 silencioso faria o DELETE remover categoria em uso. Roda na mesma
-   * transação do caso de uso, então vale para as 4 rotas que leem uso.
+   * Guard de dependência (RF-05): `cliente.transactions` vem da migration `004`
+   * e pode não existir em um banco não migrado. Sem ela, qualquer leitura de
+   * uso devolve 503 explícito; um 0 silencioso faria o DELETE remover categoria
+   * em uso. Roda na mesma transação do caso de uso, então vale para as 4 rotas
+   * que leem uso.
    */
   private async assertUsageSource(tx: Tx): Promise<void> {
     const probe = await tx.execute<{ present: boolean }>(
@@ -249,12 +252,12 @@ export class CategoriesService {
     const counts = new Map<string, number>();
     if (ids.length === 0) return counts;
     const rows = await tx
-      .select({ categoryId: transactionsUsage.categoryId })
-      .from(transactionsUsage)
+      .select({ categoryId: transactions.categoryId })
+      .from(transactions)
       .where(
         and(
-          eq(transactionsUsage.userId, userId),
-          inArray(transactionsUsage.categoryId, ids),
+          eq(transactions.userId, userId),
+          inArray(transactions.categoryId, ids),
         ),
       );
     for (const row of rows) {
@@ -267,11 +270,11 @@ export class CategoriesService {
   private async countUsage(tx: Tx, userId: string, categoryId: string): Promise<number> {
     const rows = await tx
       .select({ value: sql<number>`count(*)::int` })
-      .from(transactionsUsage)
+      .from(transactions)
       .where(
         and(
-          eq(transactionsUsage.userId, userId),
-          eq(transactionsUsage.categoryId, categoryId),
+          eq(transactions.userId, userId),
+          eq(transactions.categoryId, categoryId),
         ),
       );
     return rows[0]?.value ?? 0;

@@ -6,7 +6,6 @@ import { Pool, type PoolClient } from 'pg';
 import { CategoriesService } from '../src/categories/categories.service';
 import { loadB2Env } from './support/b2-gate';
 import { applyClienteMigration } from './support/migrate';
-import { applyCategoriesUsageSchema } from './support/categories-schema';
 import { createC2TestRole, dropC2TestRole, type C2TestRole } from './support/c2-role';
 
 /**
@@ -72,7 +71,6 @@ describe('NFR-02 — categories sob C2 (prova local E1, não produção)', () =>
     expect(b2.CLIENTE_DATABASE_URL, 'CLIENTE_DATABASE_URL ausente (B2)').toBeTruthy();
     admin = new Pool({ connectionString: b2.CLIENTE_DATABASE_URL });
     await applyClienteMigration(admin);
-    await applyCategoriesUsageSchema(admin);
     c2 = await createC2TestRole(admin, b2.CLIENTE_DATABASE_URL as string);
     c2Pool = new Pool({ connectionString: c2.connectionString });
     service = new CategoriesService(drizzle(c2Pool) as unknown as NodePgDatabase);
