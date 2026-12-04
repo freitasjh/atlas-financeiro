@@ -1,10 +1,10 @@
 {
   "current_feature": "q4-e2-isolamento",
-  "current_phase": "Testing",
-  "previous_phase": "Execution",
-  "next_phase": "Completed",
+  "current_phase": "Completed",
+  "previous_phase": "Testing",
+  "next_phase": "Discovery",
   "type": "feature",
-  "last_update": "2026-12-04T21:51:54Z",
+  "last_update": "2026-12-04T22:32:24Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -4548,7 +4548,7 @@
     "P5_P6": {
       "status": "approved",
       "at": "2026-12-04",
-      "evidence": "VERIFY.md APROVADO (prova local E2); merge humano pendente. E2 real de ops e flip nao executados."
+      "evidence": "PR #15 mergeada em develop@6f716c8 (2026-12-04); VERIFY E2 local aprovado. E2 real de ops/flip pendentes; producao 🔴."
     },
     "history": [
       {
