@@ -1,10 +1,10 @@
 {
   "current_feature": "migracao-fatia-2",
-  "current_phase": "Testing",
+  "current_phase": "Completed",
   "previous_phase": "Completed",
-  "next_phase": "Planning",
+  "next_phase": "Completed",
   "type": "feature",
-  "last_update": "2026-12-04T12:43:37Z",
+  "last_update": "2026-12-04T16:34:19Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -422,16 +422,17 @@
     "adr001_qa_report": "harness/adr-001-accounts-verify.json",
     "adr001_decisao_p6": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md",
     "adr001_archive": ".spec/archive/20261203-prd-migracao-supabase-nestjs",
-    "fatia2_prd": ".spec/prd/migracao-fatia-2/PRD.md",
-    "fatia2_research": ".spec/prd/migracao-fatia-2/RESEARCH.md",
-    "fatia2_decisao_q4": ".spec/prd/migracao-fatia-2/DECISAO-Q4.md",
-    "fatia2_adr_index": ".spec/prd/migracao-fatia-2/ADR-INDEX.md",
-    "fatia2_adr001": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/ADR.md",
-    "fatia2_spec": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/SPEC.md",
-    "fatia2_tasks": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/TASKS.md",
-    "fatia2_verify": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/VERIFY.md",
+    "fatia2_prd": ".spec/archive/20261204-prd-migracao-fatia-2/PRD.md",
+    "fatia2_research": ".spec/archive/20261204-prd-migracao-fatia-2/RESEARCH.md",
+    "fatia2_decisao_q4": ".spec/archive/20261204-prd-migracao-fatia-2/DECISAO-Q4.md",
+    "fatia2_adr_index": ".spec/archive/20261204-prd-migracao-fatia-2/ADR-INDEX.md",
+    "fatia2_adr001": ".spec/archive/20261204-prd-migracao-fatia-2/ADRs/ADR-001-categories-borda/ADR.md",
+    "fatia2_spec": ".spec/archive/20261204-prd-migracao-fatia-2/ADRs/ADR-001-categories-borda/SPEC.md",
+    "fatia2_tasks": ".spec/archive/20261204-prd-migracao-fatia-2/ADRs/ADR-001-categories-borda/TASKS.md",
+    "fatia2_verify": ".spec/archive/20261204-prd-migracao-fatia-2/ADRs/ADR-001-categories-borda/VERIFY.md",
     "fatia2_qa_report": "harness/adr-001-categories-verify.json",
-    "fatia2_fixture": "backend/apps/cliente/test/golden/categories-before.fixture.json"
+    "fatia2_fixture": "backend/apps/cliente/test/golden/categories-before.fixture.json",
+    "fatia2_archive": ".spec/archive/20261204-prd-migracao-fatia-2"
   },
   "features": [
     {
@@ -1140,6 +1141,11 @@
       "motivo": "HITL 2026-12-03: C2 (role de login dedicada membro de cliente_app_role), E1 docker-local agora, E2 novos Postgres como pre-condicao para afirmar isolamento; accounts com grants+RLS+policy.",
       "data": "2026-12-04T01:02:14Z",
       "artefato": ".spec/prd/migracao-fatia-2/DECISAO-Q4.md"
+    },
+    {
+      "portao": "P6-archive-fatia2",
+      "motivo": "Merge humano PR #11 -> develop@5bbedae confirmado em 2026-12-04; PRD movido para .spec/archive/20261204-prd-migracao-fatia-2 com ADR-INDEX status=merged.",
+      "data": "2026-12-04T16:34:19Z"
     }
   ],
   "p0_p1_gate": {
@@ -4373,7 +4379,7 @@
     },
     {
       "prd_id": "migracao-fatia-2",
-      "prd_status": "approved",
+      "prd_status": "archived",
       "active_adr": "ADR-001",
       "adr_order": [
         "ADR-001"
@@ -4482,7 +4488,9 @@
         "status": "approved",
         "at": "2026-12-04T12:43:37Z",
         "traceability": "109/111 = 98,2%",
-        "decision": "HITL 2026-12-04; archive apos merge"
+        "decision": "HITL 2026-12-04; archive apos merge",
+        "archive_pending": false,
+        "archive_path": ".spec/archive/20261204-prd-migracao-fatia-2"
       },
       "gaps": [
         "E2 nao executado (producao vermelha)",
@@ -4493,7 +4501,19 @@
         "CI exige CREATEDB",
         "rollback adaptador",
         "guard de isolamento nao varre .spec"
-      ]
+      ],
+      "archived_at": "2026-12-04T16:34:19Z",
+      "archive_path": ".spec/archive/20261204-prd-migracao-fatia-2",
+      "merge": {
+        "commit": "5bbedae",
+        "sha": "5bbedae59480dac7cc5c186c6b0565da1a9491aa",
+        "pr": "#11",
+        "base": "develop",
+        "at": "2026-12-04T16:31:23Z"
+      },
+      "batch": {
+        "status": "archived"
+      }
     }
   ],
   "prompt_assumptions": [],
@@ -4538,8 +4558,8 @@
       }
     ]
   },
-  "harness_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
-  "code_review_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
+  "harness_status_scope": "migracao-fatia-2 (ciclo atual)",
+  "code_review_status_scope": "migracao-fatia-2 (ciclo atual)",
   "harness_status_adr001": "COMPLETED_ARCHIVED",
   "code_review_status_adr001": "APPROVED",
   "verify_adr001": {
