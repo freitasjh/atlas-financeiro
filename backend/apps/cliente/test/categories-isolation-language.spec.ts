@@ -28,17 +28,17 @@ const POSITIVE = [
   /RLS\s+(?:garante|garantido|provado)\b.*produ[cç][aã]o/i,
   /isolamento\s+de\s+produ[cç][aã]o\s+(?:garantido|verificado)/i,
 ];
-const NEGATION = /\bn[ãa]o\b|\bnunca\b|\bsem\b|\bproibido\b|\baberto\b|\bE2\b/i;
+const NEGATION = /\bn[ãa]o\b|\bnunca\b|\bsem\b|\bproibido\b|\baberto\b/i;
 
 describe('NFR-03/RF-12 — provas locais rotuladas; sem promessa de produção', () => {
   it('whenC2TestsRead_thenTheyCarryLocalLabelAndE2Open', () => {
     for (const file of C2_FILES) {
       const source = readFileSync(file, 'utf8');
-      expect(source, `${path.basename(file)} rotula prova local`).toMatch(
-        /prova local E1/i,
+      expect(source, `${path.basename(file)} rotula prova local/E2`).toMatch(
+        /E2 — role C2/i,
       );
       expect(source, `${path.basename(file)} declara não produção`).toMatch(
-        /n[ãa]o produ[cç][aã]o/i,
+        /n[ãa]o (?:é afirmação de isolamento em produ[cç][aã]o|produ[cç][aã]o)/i,
       );
       expect(source, `${path.basename(file)} mantém E2 aberto`).toContain('E2');
     }

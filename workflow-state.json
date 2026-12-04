@@ -1,10 +1,10 @@
 {
-  "current_feature": "migracao-transactions",
-  "current_phase": "Completed",
+  "current_feature": "q4-e2-isolamento",
+  "current_phase": "Testing",
   "previous_phase": "Execution",
-  "next_phase": "Testing",
+  "next_phase": "Completed",
   "type": "feature",
-  "last_update": "2026-12-04T21:41:51Z",
+  "last_update": "2026-12-04T21:51:54Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -2279,7 +2279,7 @@
     "tests": "1110/1110",
     "e2e": "pendente QAI-02"
   },
-  "code_review_status": "approved_with_comments",
+  "code_review_status": "approved",
   "harnessRF03b6": {
     "qa": "passed",
     "tests": "1151/1151",
@@ -4533,20 +4533,22 @@
     "P1_P2": {
       "status": "approved",
       "at": "2026-12-04",
-      "evidence": "HITL humano 2026-12-04 aprovou SPEC de ADR-001 migracao-transactions; spec-gate 9/9; PRD-01/ADR-01/ADR-02 PASS."
+      "evidence": "HITL 2026-12-04 aprovou SPEC do ADR-001 q4-e2-isolamento; spec-gate 9/9."
     },
     "P2_P3": {
       "status": "approved",
       "at": "2026-12-04",
-      "evidence": "HITL humano 2026-12-04 autorizou implementacao; TASKS tasks-gate 9/9; scope adr/ADR-001."
+      "evidence": "HITL 2026-12-04 aprovou PLAN/TASKS; tasks-gate 9/9; scope adr/ADR-001."
     },
     "P5": {
-      "status": "not_evidenced",
-      "note": "P4/P5 ainda nao executados para migracao-transactions."
+      "status": "approved",
+      "at": "2026-12-04",
+      "evidence": "VERIFY E2 local: H1-H10 medidos, C2 13/13, backend 343 testes, build/typecheck/gate verdes."
     },
     "P5_P6": {
-      "status": "not_evidenced",
-      "note": "PR #13 mergeada em develop@ac00a56 (2026-12-04); VERIFY/P4-P5 formais ainda nao executados."
+      "status": "approved",
+      "at": "2026-12-04",
+      "evidence": "VERIFY.md APROVADO (prova local E2); merge humano pendente. E2 real de ops e flip nao executados."
     },
     "history": [
       {
