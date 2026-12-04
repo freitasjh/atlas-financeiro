@@ -1,10 +1,10 @@
 {
-  "current_feature": "q4-e2-isolamento",
+  "current_feature": "migracao-transactions-escrita",
   "current_phase": "Completed",
-  "previous_phase": "Testing",
-  "next_phase": "Discovery",
+  "previous_phase": "Execution",
+  "next_phase": "Testing",
   "type": "feature",
-  "last_update": "2026-12-04T22:32:24Z",
+  "last_update": "2026-12-04T23:25:48Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -2279,7 +2279,7 @@
     "tests": "1110/1110",
     "e2e": "pendente QAI-02"
   },
-  "code_review_status": "approved",
+  "code_review_status": "passed",
   "harnessRF03b6": {
     "qa": "passed",
     "tests": "1151/1151",
@@ -4533,12 +4533,12 @@
     "P1_P2": {
       "status": "approved",
       "at": "2026-12-04",
-      "evidence": "HITL 2026-12-04 aprovou SPEC do ADR-001 q4-e2-isolamento; spec-gate 9/9."
+      "evidence": "HITL 2026-12-04 aprovou SPEC do ADR-001 migracao-transactions-escrita; spec-gate 9/9."
     },
     "P2_P3": {
       "status": "approved",
       "at": "2026-12-04",
-      "evidence": "HITL 2026-12-04 aprovou PLAN/TASKS; tasks-gate 9/9; scope adr/ADR-001."
+      "evidence": "HITL 2026-12-04 aprovou TASKS; tasks-gate 9/9; scope adr/ADR-001."
     },
     "P5": {
       "status": "approved",
@@ -4546,9 +4546,8 @@
       "evidence": "VERIFY E2 local: H1-H10 medidos, C2 13/13, backend 343 testes, build/typecheck/gate verdes."
     },
     "P5_P6": {
-      "status": "approved",
-      "at": "2026-12-04",
-      "evidence": "PR #15 mergeada em develop@6f716c8 (2026-12-04); VERIFY E2 local aprovado. E2 real de ops/flip pendentes; producao 🔴."
+      "status": "not_evidenced",
+      "note": "VERIFY/P4-P5 formais pendentes; PR ainda nao aberta."
     },
     "history": [
       {

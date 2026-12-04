@@ -1,20 +1,32 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * NFR-02 — gate de build/typecheck: os scripts canônicos existem e os
- * manifests não foram trocados pela fatia.
+ * NFR-02 — gate de build/typecheck: os scripts canônicos existem, os manifests
+ * não foram trocados e a borda de escrita compila sem import cruzado/Supabase.
  */
 const ROOT = path.resolve(process.cwd(), '..');
 const BACKEND = path.resolve(process.cwd());
+const SRC = path.join(BACKEND, 'apps/cliente/src/transactions');
 
 function git(args: string[]): string {
   return execFileSync('git', args, {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory()
+      ? sourceFiles(full)
+      : entry.name.endsWith('.ts')
+        ? [full]
+        : [];
   });
 }
 
@@ -37,5 +49,15 @@ describe('NFR-02 — build e typecheck sem erro', () => {
       'backend/package-lock.json',
     ]);
     expect(changed.trim()).toBe('');
+  });
+
+  it('whenTransactionsSourceIsScanned_thenNoSupabaseOrCrossAppImportExists', () => {
+    for (const file of sourceFiles(SRC)) {
+      const source = readFileSync(file, 'utf8');
+      const relative = path.relative(BACKEND, file);
+      expect(source, relative).not.toMatch(/@supabase/);
+      expect(source, relative).not.toMatch(/Database\['public'\]/);
+      expect(source, relative).not.toMatch(/apps\/control-plane/);
+    }
   });
 });

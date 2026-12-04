@@ -13,8 +13,8 @@ import {
 /**
  * Prova LOCAL E1, não produção (E2 aberto). C2 = role de login
  * NOSUPERUSER/NOBYPASSRLS, membro INHERIT de `cliente_app_role`, sem `SET ROLE`;
- * o sujeito vai em `app.cliente_sub` por transação. GUC ausente = default-deny,
- * e a role de runtime não consegue escrever (grant só SELECT).
+ * o sujeito vai em `app.cliente_sub` por transação. GUC ausente = default-deny;
+ * após a `005`, o dono PODE escrever e o INSERT cross-owner cai no `WITH CHECK`.
  */
 const USER_A = randomUUID();
 const USER_B = randomUUID();
@@ -110,17 +110,29 @@ describe('transactions sob C2 (prova local E1, não produção)', () => {
     expect(result.rowCount).toBe(0);
   });
 
-  it('whenC2AttemptsToWrite_thenDatabaseDeniesWith42501', async () => {
+  it('whenC2Writes_thenOwnerPassesAndCrossOwnerIsDeniedByWithCheck', async () => {
+    const own = await asC2(
+      (client) =>
+        client.query(
+          `INSERT INTO cliente.transactions (user_id, account_id, amount_cents, type, date)
+           VALUES ($1, $2, 1, 'expense', '2026-01-01') RETURNING id`,
+          [USER_A, ACCOUNT],
+        ),
+      USER_A,
+    );
+    expect(own.rowCount).toBe(1);
+
     await expect(
       asC2(
         (client) =>
           client.query(
             `INSERT INTO cliente.transactions (user_id, account_id, amount_cents, type, date)
              VALUES ($1, $2, 1, 'expense', '2026-01-01')`,
-            [USER_A, ACCOUNT],
+            [USER_B, ACCOUNT],
           ),
         USER_A,
       ),
+      'WITH CHECK deve negar user_id != app.cliente_sub',
     ).rejects.toMatchObject({ code: '42501' });
   });
 });

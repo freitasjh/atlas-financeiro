@@ -13,12 +13,18 @@ import { namedDbFor } from './support/c2-role';
 import { configureEnv, createTestApp, signToken, type TestEnv } from './support/setup';
 
 /**
- * RF-05 — zero escrita: nenhuma rota de escrita no módulo, nenhum statement
- * INSERT/UPDATE/DELETE no código Nest, nenhum grant de escrita na tabela.
+ * Transição dos invariantes da fatia de leitura (SPEC §7.2). As asserções
+ * "nenhum verbo/statement de escrita" e "role não escreve" foram SUPERADAS pela
+ * escrita atômica e têm sucessoras nomeadas:
+ * - verbos só no controller de escrita e 401 sem token → `transactions-write-contract.spec.ts`;
+ * - statements só no service de escrita com predicado de dono → `transactions-write-guards.spec.ts`;
+ * - grants intencionais + cross-owner negado → `transactions-write-migration.spec.ts`/`transactions-c2.spec.ts`.
+ * A asserção de arquivo da `004` (1 GRANT SELECT) permanece.
  */
 const ROOT = path.resolve(process.cwd());
 const SRC = path.join(ROOT, 'apps/cliente/src/transactions');
 const MIGRATION = path.join(ROOT, 'migrations/004_cliente_transactions.sql');
+const RELATIVE_SRC = path.relative(ROOT, SRC).split(path.sep).join('/');
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -36,7 +42,7 @@ function stripComments(source: string): string {
     .replace(/(^|[^:])\/\/.*$/gm, '$1 ');
 }
 
-describe('RF-05 — zero escrita (rota, SQL e grant)', () => {
+describe('transição dos guardas de leitura (004 preservada)', () => {
   let app: INestApplication;
   let env: TestEnv;
   let pool: Pool;
@@ -57,25 +63,59 @@ describe('RF-05 — zero escrita (rota, SQL e grant)', () => {
     await pool?.end();
   });
 
-  it('whenModuleIsScanned_thenNoWriteVerbExists', () => {
-    const files = sourceFiles(SRC);
-    expect(files.length).toBeGreaterThan(0);
-    for (const file of files) {
+  it('whenModuleIsScanned_thenWriteVerbsLiveOnlyInTheWriteController', () => {
+    for (const file of sourceFiles(SRC)) {
       const source = stripComments(readFileSync(file, 'utf8'));
-      expect(source, path.relative(ROOT, file)).not.toMatch(/@(Post|Patch|Put|Delete)\(/);
+      const relative = path.relative(ROOT, file).split(path.sep).join('/');
+      const verbs = source.match(/@(Post|Patch|Delete)\(/g) ?? [];
+      if (relative === `${RELATIVE_SRC}/transactions.controller.ts`) {
+        expect(verbs.sort()).toEqual(['@Delete(', '@Patch(', '@Patch(', '@Post(']);
+      } else {
+        expect(verbs, `${relative} não pode declarar rota`).toEqual([]);
+      }
     }
   });
 
-  it('whenModuleSqlIsScanned_thenNoWriteStatementAppearsAtAll', () => {
-    const hits = sourceFiles(SRC).flatMap((file) => {
+  it('whenReadOnlyModuleFilesAreScanned_thenNoWriteTokenAppears', () => {
+    // Borda de escrita = controller (verbos HTTP) + service (builders). Nos
+    // demais arquivos do módulo o token não pode existir de forma alguma; a
+    // sucessora `transactions-write-guards.spec.ts` prova o predicado de dono.
+    const WRITE_FILES = new Set([
+      `${RELATIVE_SRC}/transactions.controller.ts`,
+      `${RELATIVE_SRC}/transactions.service.ts`,
+    ]);
+    for (const file of sourceFiles(SRC)) {
+      const relative = path.relative(ROOT, file).split(path.sep).join('/');
+      if (WRITE_FILES.has(relative)) continue;
       const source = stripComments(readFileSync(file, 'utf8'));
-      const match = /\b(?:INSERT|UPDATE|DELETE)\b/i.exec(source);
-      return match ? [`${path.relative(ROOT, file)}:${match[0]}`] : [];
-    });
-    expect(hits).toEqual([]);
+      expect(source, relative).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|TRUNCATE)\b/i);
+    }
   });
 
-  it('whenMigrationGrantsAreRead_thenOnlySelectIsGranted', () => {
+  it('whenAnyModuleFileIsScanned_thenNoRawWriteSqlStatementExists', () => {
+    // O service usa builders tipados do Drizzle (`.insert/.update/.delete`);
+    // SQL bruto de escrita não pode existir em nenhum arquivo do módulo.
+    for (const file of sourceFiles(SRC)) {
+      const relative = path.relative(ROOT, file).split(path.sep).join('/');
+      const source = stripComments(readFileSync(file, 'utf8'));
+      expect(source, relative).not.toMatch(
+        /\b(?:INSERT\s+INTO|UPDATE\s+(?:ONLY\s+)?[^\s]+\s+SET|DELETE\s+FROM|MERGE\s+INTO|COPY\s+[^\s]+\s+FROM|TRUNCATE)\b/i,
+      );
+    }
+  });
+
+  it('whenWriteBuildersAreScanned_thenTheyLiveOnlyInTheWriteService', () => {
+    const hits = sourceFiles(SRC)
+      .filter((file) =>
+        /\.(?:insert|update|delete)\((?:transactions|accounts|categories)\)/.test(
+          stripComments(readFileSync(file, 'utf8')),
+        ),
+      )
+      .map((file) => path.relative(ROOT, file).split(path.sep).join('/'));
+    expect(hits).toEqual([`${RELATIVE_SRC}/transactions.service.ts`]);
+  });
+
+  it('whenMigration004IsRead_thenItStillGrantsOnlySelect', () => {
     const sql = readFileSync(MIGRATION, 'utf8');
     const grants = sql.match(/^\s*GRANT\b.*$/gim) ?? [];
     expect(grants).toHaveLength(1);
@@ -83,31 +123,35 @@ describe('RF-05 — zero escrita (rota, SQL e grant)', () => {
     expect(sql).not.toMatch(/GRANT\s+(?:ALL|INSERT|UPDATE|DELETE)/i);
   });
 
-  it('whenTablePrivilegesAreChecked_thenRuntimeRoleCannotWrite', async () => {
-    const result = await pool.query<{
+  it('whenWriteMigrationIsApplied_thenWriteIsIntentionalAndBoundToTheSubject', async () => {
+    // Sucessora nomeada: os grants de escrita vêm da 005 (não da 004).
+    const privileges = await pool.query<{
+      can_select: boolean;
       can_insert: boolean;
-      can_update: boolean;
-      can_delete: boolean;
     }>(
-      `SELECT has_table_privilege('cliente_app_role', 'cliente.transactions', 'INSERT') AS can_insert,
-              has_table_privilege('cliente_app_role', 'cliente.transactions', 'UPDATE') AS can_update,
-              has_table_privilege('cliente_app_role', 'cliente.transactions', 'DELETE') AS can_delete`,
+      `SELECT has_table_privilege('cliente_app_role', 'cliente.transactions', 'SELECT') AS can_select,
+              has_table_privilege('cliente_app_role', 'cliente.transactions', 'INSERT') AS can_insert`,
     );
-    expect(result.rows[0]).toEqual({
-      can_insert: false,
-      can_update: false,
-      can_delete: false,
-    });
+    expect(privileges.rows[0]).toEqual({ can_select: true, can_insert: true });
   });
 
-  it('whenWriteMethodsAreCalled_thenRouterAnswers404', async () => {
-    const token = signToken(env, { sub: '9a7b1f2c-3d8e-4f6a-9b2c-1d3e5f7a9b0c', role: 'admin' });
-    for (const method of ['post', 'patch', 'put', 'delete'] as const) {
+  it('whenWriteRoutesAreCalledWithoutToken_then401InsteadOf404', async () => {
+    const id = '9a7b1f2c-3d8e-4f6a-9b2c-1d3e5f7a9b0c';
+    for (const method of ['post', 'patch', 'delete'] as const) {
+      const path = method === 'post' ? '/transactions' : `/transactions/${id}`;
       const response = await request(app.getHttpServer())
-        [method]('/transactions')
-        .set('Authorization', `Bearer ${token}`)
+        [method](path)
         .send({ amountCents: 1 });
-      expect(response.status, method).toBe(404);
+      expect(response.status, method).toBe(401);
     }
+    // PUT não pertence ao contrato da fatia.
+    await request(app.getHttpServer()).put('/transactions').send({ amountCents: 1 }).expect(404);
+
+    // Token válido passa pelo guard e falha na resolução do dono/recurso (404).
+    const token = signToken(env, { sub: id, role: 'admin' });
+    const guarded = await request(app.getHttpServer())
+      .delete(`/transactions/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(guarded.status).toBe(404);
   });
 });

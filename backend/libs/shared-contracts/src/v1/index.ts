@@ -190,3 +190,47 @@ export type TransactionItem = z.infer<typeof transactionItem>;
 export type TransactionListEnvelope = z.infer<typeof transactionListEnvelope>;
 export type TransactionsUsageQuery = z.infer<typeof transactionsUsageQuery>;
 export type TransactionUsageEnvelope = z.infer<typeof transactionUsageEnvelope>;
+
+// TRANSACTIONS ESCRITA (ADR-001 §3 / SPEC §5.4): acréscimo ADITIVO ao v1.
+// Dono/transferência/fatura/plano/`reconciled` (create/update) NUNCA entram no
+// payload — caem no `strictObject` com 400 nomeando o campo.
+export const createTransactionRequest = z.strictObject({
+  accountId: z.uuid(),
+  categoryId: z.uuid().nullish(),
+  amountCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  type: transactionTypeSchema,
+  description: z.string().trim().min(1).max(240).optional(),
+  date: z.iso.date(),
+});
+
+export const updateTransactionRequest = z
+  .strictObject({
+    accountId: z.uuid().optional(),
+    categoryId: z.uuid().nullish().optional(),
+    amountCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    type: transactionTypeSchema.optional(),
+    description: z.string().trim().min(1).max(240).optional(),
+    date: z.iso.date().optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'body: ao menos um campo é obrigatório',
+    path: ['body'],
+  });
+
+export const setTransactionReconciledRequest = z.strictObject({ reconciled: z.boolean() });
+
+export const transactionEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: transactionItem,
+});
+
+export const transactionWriteConflictEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  error: z.enum(['account-negative-balance', 'transaction-conflict']),
+});
+
+export type CreateTransactionRequest = z.infer<typeof createTransactionRequest>;
+export type UpdateTransactionRequest = z.infer<typeof updateTransactionRequest>;
+export type SetTransactionReconciledRequest = z.infer<typeof setTransactionReconciledRequest>;
+export type TransactionEnvelope = z.infer<typeof transactionEnvelope>;
+export type TransactionWriteConflictEnvelope = z.infer<typeof transactionWriteConflictEnvelope>;

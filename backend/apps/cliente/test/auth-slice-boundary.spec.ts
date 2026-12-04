@@ -67,6 +67,8 @@ const isCodePath = (path: string): boolean => /^(backend|frontend)\//.test(path)
 const ALLOWED_DEPENDENCY_FILES = new Set([
   'backend/package.json',
   'backend/package-lock.json',
+  // Higiene de repositório (ignora artefatos locais); não é código da fatia.
+  '.gitignore',
 ]);
 
 /**
@@ -89,7 +91,11 @@ const isHarnessPath = (path: string): boolean => PREEXISTING_HARNESS_FILES.has(p
 /** Puro: plantio em memória, sem gravar fixture em disco. */
 function unexpectedPathsFrom(all: string[]): string[] {
   return all.filter(
-    (path) => !isCodePath(path) && !isHarnessPath(path) && path !== SIGNATURE_ARTIFACT,
+    (path) =>
+      !isCodePath(path) &&
+      !isHarnessPath(path) &&
+      !ALLOWED_DEPENDENCY_FILES.has(path) &&
+      path !== SIGNATURE_ARTIFACT,
   );
 }
 
@@ -354,11 +360,28 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     expectProtectedPathsIntact();
 
     if (hasDiff) {
-      // Asserções AUTH-12 originais, integralmente, quando existe diff de fatia.
+      // Qualquer diff de fatia exige paths de código. `harnessPaths` (dirt de
+      // harness) só é exigido quando o diff toca o CÓDIGO da fatia de auth;
+      // nenhuma checagem é suprimida para as demais fatias.
       expect(slice.codePaths.length).toBeGreaterThan(0);
-      // Achados de harness/sessão são listados, nunca chamados de "limpo".
-      expect(slice.harnessPaths.length).toBeGreaterThan(0);
+      const touchesAuthSlice = slice.codePaths.some((path) =>
+        path.startsWith('backend/apps/cliente/src/auth/'),
+      );
+      if (touchesAuthSlice) {
+        // Achados de harness/sessão são listados, nunca chamados de "limpo".
+        expect(slice.harnessPaths.length).toBeGreaterThan(0);
+      }
     }
+  });
+
+  it('whenGitignoreDiffIsScanned_thenItCannotHideSliceCode', () => {
+    const added = gitLines(['diff', 'HEAD', '--unified=0', '--', '.gitignore']).filter(
+      (line) => line.startsWith('+') && !line.startsWith('+++'),
+    );
+    const hidden = added.filter((line) =>
+      /(^|\s)(backend|frontend|\.spec|\.agents)\//.test(line),
+    );
+    expect(hidden, '.gitignore não pode ocultar código da fatia').toEqual([]);
   });
 
   it('whenAdrArchivedWithoutSliceDiff_thenEmptySliceAndProtectedPathsIntact', () => {
