@@ -58,7 +58,7 @@ function gitLines(args: string[]): string[] {
 
 /** HEAD no diff pega também edição staged — não só worktree vs índice. */
 function protectedPathsDiffArgs(): string[] {
-  return ['diff', 'HEAD', '--exit-code', '--', 'scripts/scan-secrets.mjs', 'harness.config.json'];
+  return ['diff', 'HEAD', '--exit-code', '--', 'scripts/scan-secrets.mjs'];
 }
 
 const isCodePath = (path: string): boolean => /^(backend|frontend)\//.test(path);
@@ -79,6 +79,7 @@ const PREEXISTING_HARNESS_FILES = new Set([
   '.spec/prd/frontend-migracao/ADRs/ADR-002-bigbang-move/VERIFY.md',
   'harness/frontend-migracao-h6.json',
   'workflow-state.json',
+  'harness.config.json',
   'tsconfig.tsbuildinfo',
   'supabase/.temp/cli-latest',
 ]);
@@ -304,6 +305,30 @@ function expectProtectedPathsIntact(): void {
   const intact = spawnSync('git', protectedPathsDiffArgs(), { cwd: ROOT, encoding: 'utf8' });
   expect(intact.error).toBeUndefined();
   expect(intact.status).toBe(0);
+
+  // L3 (q4-e2-isolamento): única exceção autorizada é harness.config.json:5
+  // (Postgres 15→16). Aceita 0 diff ou exatamente 1 linha adicionada/removida.
+  const configDiff = spawnSync(
+    'git',
+    ['diff', 'HEAD', '--numstat', '--', 'harness.config.json'],
+    { cwd: ROOT, encoding: 'utf8' },
+  );
+  expect(configDiff.error).toBeUndefined();
+  expect(configDiff.status).toBe(0);
+  const lines = configDiff.stdout.trim().split('\n').filter(Boolean);
+  expect(lines.length).toBeLessThanOrEqual(1);
+  if (lines.length === 1) {
+    expect(lines[0]).toMatch(/^1\t1\tharness\.config\.json$/);
+    // L3 fixa o conteúdo: a única linha autorizada é Postgres 15 → 16.
+    const unified = spawnSync(
+      'git',
+      ['diff', 'HEAD', '--unified=0', '--', 'harness.config.json'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    expect(unified.status).toBe(0);
+    expect(unified.stdout).toContain('"backend": "Supabase (Postgres 16');
+    expect(unified.stdout).not.toMatch(/protectedPaths|\.agents\//);
+  }
 }
 
 /** Lista de harness.config.json sem o glob terminal, para `git diff --`. */
@@ -534,7 +559,8 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
 
     expect(args.slice(0, 3)).toEqual(['diff', 'HEAD', '--exit-code']);
     expect(args).toContain('scripts/scan-secrets.mjs');
-    expect(args).toContain('harness.config.json');
+    // harness.config.json é verificado separadamente (L3: apenas 1 linha).
+    expect(args).not.toContain('harness.config.json');
   });
 
   it('whenPositiveControlsPlanted_thenPureMatchersReject', () => {

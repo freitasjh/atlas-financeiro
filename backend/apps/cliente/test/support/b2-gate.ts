@@ -56,8 +56,10 @@ export function loadB2Env(): Record<string, string | undefined> {
     if (key !== CLIENTE_ENV && key !== CONTROL_PLANE_ENV) continue;
     result[key] = match[2].replace(/^['"]|['"]$/g, '');
   }
+  // ENV-01 (E2): process.env tem precedência; .env.local é fallback. Com
+  // process.env ausente o comportamento é byte-a-byte o anterior.
   for (const key of [CLIENTE_ENV, CONTROL_PLANE_ENV]) {
-    if (!result[key] && process.env[key]) result[key] = process.env[key];
+    if (process.env[key]) result[key] = process.env[key];
   }
   return result;
 }

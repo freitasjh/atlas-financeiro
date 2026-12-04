@@ -9,7 +9,7 @@ import { applyClienteMigration } from './support/migrate';
 import { createC2TestRole, dropC2TestRole, type C2TestRole } from './support/c2-role';
 
 /**
- * NFR-02 — prova LOCAL E1 (não produção; E2 aberto) de que `accounts` funciona
+ * NFR-02 — E2 — role C2; não é afirmação de isolamento em produção; flip não executado de que `accounts` funciona
  * sob o perfil C2: login NOSUPERUSER/NOBYPASSRLS, membro INHERIT de
  * `cliente_app_role`, sem `SET ROLE`. A `003` + policy `accounts_own` + o
  * `set_config` do serviço fecham o `42501` medido na DECISAO-Q4 §2.1.
@@ -21,7 +21,7 @@ const A_SECOND = randomUUID();
 const B_DEFAULT = randomUUID();
 const USERS = [USER_A, USER_B];
 
-describe('NFR-02 — accounts sob C2 (prova local E1, não produção)', () => {
+describe('NFR-02 — accounts sob C2 (E2 — role C2; não é afirmação de isolamento em produção; flip não executado)', () => {
   let admin: Pool;
   let c2Pool: Pool;
   let c2: C2TestRole;
@@ -92,12 +92,14 @@ describe('NFR-02 — accounts sob C2 (prova local E1, não produção)', () => {
       rolsuper: boolean;
       rolbypassrls: boolean;
       member: boolean;
+      usage: boolean;
       admin_member: boolean;
     }>(
       `SELECT current_user,
               (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS rolsuper,
               (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) AS rolbypassrls,
               pg_has_role(current_user, 'cliente_app_role', 'MEMBER') AS member,
+              pg_has_role(current_user, 'cliente_app_role', 'USAGE') AS usage,
               pg_has_role(current_user, 'cliente', 'MEMBER') AS admin_member`,
     );
     expect(attrs.rows[0]).toMatchObject({
@@ -105,6 +107,7 @@ describe('NFR-02 — accounts sob C2 (prova local E1, não produção)', () => {
       rolsuper: false,
       rolbypassrls: false,
       member: true,
+      usage: true,
       admin_member: false,
     });
 

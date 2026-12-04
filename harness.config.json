@@ -2,7 +2,7 @@
   "version": 1,
   "project": "atlas-financeiro",
   "stack": {
-    "backend": "Supabase (Postgres 15 + Auth + Edge Functions Deno)",
+    "backend": "Supabase (Postgres 16 + Auth + Edge Functions Deno)",
     "frontend": "React 19 + Vite + TS strict (Tailwind v4, Template Atlas Shadcn)"
   },
   "moduleMap": {

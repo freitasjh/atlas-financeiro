@@ -13,7 +13,6 @@ export interface TestEnv {
 export function configureEnv(): TestEnv {
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-  process.env.CLIENTE_DATABASE_URL = 'env-injetada-pelo-teste';
   process.env.CLIENTE_JWT_SECRET = pem;
   process.env.CLIENTE_JWT_ISSUER = 'https://issuer.test/cliente';
   process.env.CLIENTE_JWT_AUDIENCE = 'atlas-cliente';
