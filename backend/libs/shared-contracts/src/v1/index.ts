@@ -68,6 +68,52 @@ export const setDefaultAccountRequest = z.strictObject({
 
 export const setDefaultAccountResponse = z.void();
 
+// CATEGORIES (ADR-001 RF-03/RF-04/RF-10): acréscimo aditivo ao v1. O dono
+// NUNCA vem do payload; `user_id`/`tenant_id`/`parent_id`/`is_system` caem no
+// `strictObject` (400 nomeando o campo). Modelo plano: sem `parent_id`.
+export const categoryTypeSchema = z.enum(['income', 'expense']);
+
+export const categoryResponse = z.strictObject({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(120),
+  type: categoryTypeSchema,
+  color: z.string().trim().max(32).nullable(),
+  usageCount: z.number().int().nonnegative(),
+});
+
+export const categoryEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: categoryResponse,
+});
+
+export const categoryListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(categoryResponse),
+});
+
+export const categoryUsageEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({ usageCount: z.number().int().nonnegative() }),
+});
+
+export const createCategoryRequest = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  type: categoryTypeSchema,
+  color: z.string().trim().max(32).nullish(),
+});
+
+export const updateCategoryRequest = z.strictObject({
+  name: z.string().trim().min(1).max(120).optional(),
+  type: categoryTypeSchema.optional(),
+  color: z.string().trim().max(32).nullish().optional(),
+});
+
+export const categoryInUseEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  error: z.literal('category-in-use'),
+  usageCount: z.number().int().positive(),
+});
+
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type RefreshRequest = z.infer<typeof refreshRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;
@@ -75,3 +121,11 @@ export type RefreshResponse = z.infer<typeof refreshResponse>;
 export type CheckResponse = z.infer<typeof checkResponse>;
 export type SetDefaultAccountRequest = z.infer<typeof setDefaultAccountRequest>;
 export type SetDefaultAccountResponse = z.infer<typeof setDefaultAccountResponse>;
+export type CategoryType = z.infer<typeof categoryTypeSchema>;
+export type CategoryResponse = z.infer<typeof categoryResponse>;
+export type CategoryEnvelope = z.infer<typeof categoryEnvelope>;
+export type CategoryListEnvelope = z.infer<typeof categoryListEnvelope>;
+export type CategoryUsageEnvelope = z.infer<typeof categoryUsageEnvelope>;
+export type CreateCategoryRequest = z.infer<typeof createCategoryRequest>;
+export type UpdateCategoryRequest = z.infer<typeof updateCategoryRequest>;
+export type CategoryInUseEnvelope = z.infer<typeof categoryInUseEnvelope>;

@@ -1,0 +1,240 @@
+{
+  "fixtureVersion": "1.0",
+  "status": "frozen",
+  "escopo": "Golden \"antes\" da borda `categories` (RF-06), capturado sob SET LOCAL ROLE authenticated + claim. Cobre listar/criar/atualizar/excluir e negação cross-tenant; o \"depois\" é a borda Nest contra cliente.categories.",
+  "contexto": "SET LOCAL ROLE authenticated + set_config('request.jwt.claim.sub', <sub>, true)",
+  "normalizacao": {
+    "comparados": [
+      "status",
+      "body"
+    ],
+    "normalizados": [
+      "host",
+      "path",
+      "headers"
+    ],
+    "excluidos": {
+      "headers": "fora do conjunto decidido; não são eixos de divergência",
+      "host": "PostgREST e Nest diferem por construção",
+      "path": "path legado e rota v1 diferem por construção",
+      "parent_id": "fora da v1 (modelo plano, D6)",
+      "icon_code": "fora da v1",
+      "spending_limit_cents": "fora da v1",
+      "created_at": "fora da v1",
+      "user_id": "fora da v1; dono vem do token",
+      "created_id": "id gerado pelo banco no caso \"criar válido\"; normalizado para o placeholder <CREATED_ID> congelado na fixture frozen aprovada por humano"
+    }
+  },
+  "aprovacao": {
+    "aprovado_por": "humano",
+    "data": "2026-12-04",
+    "artefato": "backend/apps/cliente/test/golden/categories-before.fixture.json",
+    "observacao": "Aprovada pelo humano em 2026-12-04; 7 casos; 'excluir com uso' BLOCKED documentado."
+  },
+  "placeholders": {
+    "USER_A": "<dono do token; fixture local 00000000-0000-4000-8000-0000000000a1>",
+    "USER_B": "<outro dono; fixture local 00000000-0000-4000-8000-0000000000b1>",
+    "CREATED_ID": "<id gerado no insert do caso criar válido>"
+  },
+  "casos": {
+    "negacao cross-tenant": {
+      "request": {
+        "method": "SQL",
+        "path": "public.categories",
+        "token": "owner"
+      },
+      "antes": {
+        "status": 200,
+        "body": {
+          "version": "v1",
+          "data": {
+            "a_rows": 12,
+            "b_rows": 0,
+            "distinct_users": 1,
+            "update_b": 0,
+            "delete_b": 0
+          }
+        }
+      }
+    },
+    "listar próprio": {
+      "request": {
+        "method": "GET",
+        "path": "/categories",
+        "token": "owner"
+      },
+      "antes": {
+        "status": 200,
+        "body": {
+          "version": "v1",
+          "data": [
+            {
+              "id": "6ce41cf8-86b9-460d-a627-d6472bc36d68",
+              "name": "Alimentação",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "d4967844-901f-45f6-92d3-958d773ce099",
+              "name": "Dívidas",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "da543893-16d3-40e0-97f7-88ac106c780e",
+              "name": "Educação",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "31dd8ab2-ecc0-4a1a-948e-c5f051c1ebbf",
+              "name": "Investimentos",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "d8d60cdf-3198-4351-b583-a9e864dd48fc",
+              "name": "Lazer",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "7dad1654-6211-4e0d-a08f-f145ee48e5af",
+              "name": "Moradia",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "5273035b-fa6f-4003-af1d-cfb1f06bf474",
+              "name": "Outros",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "b48f14a9-eee4-480d-85ac-2229f09db57e",
+              "name": "Renda extra",
+              "type": "income",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "25f0a723-d2f4-4f72-9dc7-695fcce7e83c",
+              "name": "Salario Fixo",
+              "type": "income",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "66114305-1cef-4ba2-9166-97334134880c",
+              "name": "Saúde",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "99b52346-e00d-43e8-99f5-fc7337e05a7e",
+              "name": "Transporte",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            },
+            {
+              "id": "fb77e0b5-d88c-4ef1-939a-0e179fc25479",
+              "name": "Vestuário",
+              "type": "expense",
+              "color": "ff0808",
+              "usageCount": 0
+            }
+          ]
+        }
+      }
+    },
+    "criar válido": {
+      "request": {
+        "method": "POST",
+        "path": "/categories",
+        "token": "owner",
+        "body": {
+          "name": "Golden Criada",
+          "type": "expense",
+          "color": "ff0808"
+        }
+      },
+      "antes": {
+        "status": 201,
+        "body": {
+          "version": "v1",
+          "data": {
+            "id": "<CREATED_ID>",
+            "name": "Golden Criada",
+            "type": "expense",
+            "color": "ff0808",
+            "usageCount": 0
+          }
+        }
+      }
+    },
+    "atualizar próprio": {
+      "request": {
+        "method": "PATCH",
+        "path": "/categories/6ce41cf8-86b9-460d-a627-d6472bc36d68",
+        "token": "owner",
+        "body": {
+          "name": "Golden Atualizada"
+        }
+      },
+      "antes": {
+        "status": 200,
+        "body": {
+          "version": "v1",
+          "data": {
+            "id": "6ce41cf8-86b9-460d-a627-d6472bc36d68",
+            "name": "Golden Atualizada",
+            "type": "expense",
+            "color": "ff0808",
+            "usageCount": 0
+          }
+        }
+      }
+    },
+    "atualizar estrangeiro": {
+      "request": {
+        "method": "PATCH",
+        "path": "/categories/c980615c-3c36-4108-88d8-10e9b77d6926",
+        "token": "owner",
+        "body": {
+          "name": "Invadida"
+        }
+      },
+      "antes": {
+        "status": 404,
+        "body": {
+          "message": "category-not-found",
+          "error": "Not Found",
+          "statusCode": 404
+        }
+      }
+    },
+    "excluir sem uso": {
+      "request": {
+        "method": "DELETE",
+        "path": "/categories/00000000-0000-4000-8000-0000000000f1",
+        "token": "owner"
+      },
+      "antes": {
+        "status": 204,
+        "body": {}
+      }
+    }
+  },
+  "nao_capturados": {
+    "excluir com uso": "BLOCKED: inserir public.transactions sob authenticated falha em enforce_tenant_quota (quota-tenant-missing); sem seed legítimo, nenhum outcome é forjado. Coberto na borda por categories-delete.spec.ts."
+  }
+}

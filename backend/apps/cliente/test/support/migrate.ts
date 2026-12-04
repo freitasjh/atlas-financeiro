@@ -4,12 +4,22 @@ import path from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 
 const MIGRATION = path.resolve(process.cwd(), 'migrations/001_cliente_auth.sql');
+const CATEGORIES_MIGRATION = path.resolve(
+  process.cwd(),
+  'migrations/002_cliente_categories.sql',
+);
+const ACCOUNTS_MIGRATION = path.resolve(
+  process.cwd(),
+  'migrations/003_cliente_accounts.sql',
+);
 
 /** Três arquivos de teste aplicam o mesmo DDL em paralelo; lock de sessão evita corrida. */
 export const CLIENTE_MIGRATION_LOCK_KEY = 881234567;
 
 /** Nome do registro da migration versionada no guard de teste. */
 export const CLIENTE_MIGRATION_NAME = '001_cliente_auth.sql';
+export const CLIENTE_CATEGORIES_MIGRATION_NAME = '002_cliente_categories.sql';
+export const CLIENTE_ACCOUNTS_MIGRATION_NAME = '003_cliente_accounts.sql';
 
 /**
  * Tabela de controle do guard de teste. O prefixo `__test_` deixa explícito que
@@ -182,4 +192,18 @@ export async function applyGuardedSql(
 export async function applyClienteMigration(pool: Pool): Promise<void> {
   const sql = stripOuterTransaction(readFileSync(MIGRATION, 'utf8'));
   await applyGuardedSql(pool, CLIENTE_MIGRATION_NAME, sql);
+  await applyClienteCategoriesMigration(pool);
+  await applyClienteAccountsMigration(pool);
+}
+
+/** ADR-001 RF-04 — `cliente.categories` versionada (002), pelo mesmo guard. */
+export async function applyClienteCategoriesMigration(pool: Pool): Promise<void> {
+  const sql = stripOuterTransaction(readFileSync(CATEGORIES_MIGRATION, 'utf8'));
+  await applyGuardedSql(pool, CLIENTE_CATEGORIES_MIGRATION_NAME, sql);
+}
+
+/** ADR-001 NFR-02 — enablement C2 de `cliente.accounts` (003), pelo mesmo guard. */
+export async function applyClienteAccountsMigration(pool: Pool): Promise<void> {
+  const sql = stripOuterTransaction(readFileSync(ACCOUNTS_MIGRATION, 'utf8'));
+  await applyGuardedSql(pool, CLIENTE_ACCOUNTS_MIGRATION_NAME, sql);
 }

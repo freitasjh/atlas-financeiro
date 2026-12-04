@@ -1,10 +1,10 @@
 {
-  "current_feature": "migracao-supabase-nestjs",
-  "current_phase": "Completed",
-  "previous_phase": "Execution",
-  "next_phase": "Completed",
+  "current_feature": "migracao-fatia-2",
+  "current_phase": "Testing",
+  "previous_phase": "Completed",
+  "next_phase": "Planning",
   "type": "feature",
-  "last_update": "2026-12-03T23:46:31Z",
+  "last_update": "2026-12-04T12:43:37Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -421,7 +421,17 @@
     "adr001_spike_rf10": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPIKE-RF-10.md",
     "adr001_qa_report": "harness/adr-001-accounts-verify.json",
     "adr001_decisao_p6": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md",
-    "adr001_archive": ".spec/archive/20261203-prd-migracao-supabase-nestjs"
+    "adr001_archive": ".spec/archive/20261203-prd-migracao-supabase-nestjs",
+    "fatia2_prd": ".spec/prd/migracao-fatia-2/PRD.md",
+    "fatia2_research": ".spec/prd/migracao-fatia-2/RESEARCH.md",
+    "fatia2_decisao_q4": ".spec/prd/migracao-fatia-2/DECISAO-Q4.md",
+    "fatia2_adr_index": ".spec/prd/migracao-fatia-2/ADR-INDEX.md",
+    "fatia2_adr001": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/ADR.md",
+    "fatia2_spec": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/SPEC.md",
+    "fatia2_tasks": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/TASKS.md",
+    "fatia2_verify": ".spec/prd/migracao-fatia-2/ADRs/ADR-001-categories-borda/VERIFY.md",
+    "fatia2_qa_report": "harness/adr-001-categories-verify.json",
+    "fatia2_fixture": "backend/apps/cliente/test/golden/categories-before.fixture.json"
   },
   "features": [
     {
@@ -1124,6 +1134,12 @@
       "portao": "P6-archive",
       "motivo": "Merge humano PR #9 -> develop@ec25372 confirmado em 2026-12-03; PRD movido para .spec/archive/20261203-prd-migracao-supabase-nestjs com ADR-INDEX status=merged e unit=adr.",
       "data": "2026-12-03T23:46:31Z"
+    },
+    {
+      "portao": "Q4",
+      "motivo": "HITL 2026-12-03: C2 (role de login dedicada membro de cliente_app_role), E1 docker-local agora, E2 novos Postgres como pre-condicao para afirmar isolamento; accounts com grants+RLS+policy.",
+      "data": "2026-12-04T01:02:14Z",
+      "artefato": ".spec/prd/migracao-fatia-2/DECISAO-Q4.md"
     }
   ],
   "p0_p1_gate": {
@@ -4354,6 +4370,130 @@
         "base": "develop",
         "at": "2026-12-03T23:44:50Z"
       }
+    },
+    {
+      "prd_id": "migracao-fatia-2",
+      "prd_status": "approved",
+      "active_adr": "ADR-001",
+      "adr_order": [
+        "ADR-001"
+      ],
+      "branch": null,
+      "at": "2026-12-03",
+      "scope": "Q4 (role/DB/RLS) + fatia de dominio categories",
+      "artifacts": {
+        "prd": ".spec/prd/migracao-fatia-2/PRD.md",
+        "research": ".spec/prd/migracao-fatia-2/RESEARCH.md",
+        "decisao_q4": ".spec/prd/migracao-fatia-2/DECISAO-Q4.md"
+      },
+      "state": {
+        "prd_section16": "approved 2026-12-03; orcamento 167 linhas ratificado",
+        "q4": "decided: C2 + E1 now + E2 precondition; accounts=grants+RLS+policy",
+        "adr_index": "promoted unit=adr/status=in-progress; runPrdChecks ok:true",
+        "product_decisions": "D1,D3,D4,D6,D7 decididas 2026-12-03; D2/D5 no ADR",
+        "adr001": "ADR.md written; unit=legacy decision-only (gate exige SPEC/TASKS para unit=adr)",
+        "decisions_in_adr": {
+          "D2": "cliente.categories no CLIENTE_DB, DDL versionado em backend/migrations",
+          "D5": "golden antes = outcome REST/SQL do legado normalizado; captura sob SET LOCAL ROLE authenticated"
+        },
+        "spec": "created (12 RF + 6 NFR; spec-gate 9/9)",
+        "tasks": "created (18 secoes; tasks-gate PASS 9/9; scope marker)",
+        "frontend_migration": "em sombra: 5 chamadas de categories.service.ts; 3 chamadas de consumidores + 4 consumidores no legado (alinhado a ADR sec.9/D4); confirmacao HITL pendente",
+        "branch": "adr/migracao-fatia-2/01-categories-borda",
+        "batch_backend": {
+          "status": "review_approved",
+          "at": "2026-12-04T04:26:20Z",
+          "suite": "backend 269 passed/2 skipped x3; alvo 70/70; gate/build/typecheck 0; root 1762",
+          "review": "APPROVED + recheck APPROVED (5 must-fix fechados)",
+          "scope": "RF-01..RF-07,RF-09,RF-10,RF-11,NFR-01..NFR-06 (backend); RF-08 pendente frontend"
+        },
+        "golden": {
+          "status": "draft",
+          "captured_under": "authenticated+claim",
+          "cases": 7,
+          "blocked": [
+            "excluir com uso (quota trigger)"
+          ],
+          "rf06": "aberto ate freeze + estacao depois ao vivo"
+        },
+        "batch_frontend": {
+          "status": "review_approved",
+          "at": "2026-12-04T11:52:27Z",
+          "root": "1791 passed",
+          "scope": "RF-08 em sombra; melhorias 1-5 aplicadas; unificacao de erro no cutover"
+        },
+        "qa": {
+          "verdict": "READY_FOR_P5",
+          "requirements": "18/18 proven",
+          "report": "harness/adr-001-categories-verify.json",
+          "at": "2026-12-04T11:52:27Z"
+        },
+        "flake_fix": "identidades efemeras por spec; 5x eng + 2x qa + 2x orq verdes; 0 duplicate key"
+      },
+      "notes": [
+        "PRD com 12 RF + 6 NFR, 167 linhas (orçamento 120 excedido e declarado para ratificacao).",
+        "Q4: 4 opcoes (A/B/C/D); recomendacao C; decisao humana pendente.",
+        "Nenhum ADR, branch ou codigo criado.",
+        "Q4 decidida por HITL em 2026-12-03 (DECISAO-Q4.md sec.0)."
+      ],
+      "at_update": "2026-12-04T00:56:28Z",
+      "decisions": {
+        "D1": {
+          "value": "C2 + E1 agora + E2 pre-condicao; accounts grants+RLS+policy",
+          "at": "2026-12-03"
+        },
+        "D3": {
+          "value": "CRUD completo (5 SELECT + INSERT + UPDATE + DELETE)",
+          "at": "2026-12-03"
+        },
+        "D4": {
+          "value": "consumidores permanecem no legado ate a fatia de cada um",
+          "at": "2026-12-03"
+        },
+        "D6": {
+          "value": "parent_id e is_system fora da v1",
+          "at": "2026-12-03"
+        },
+        "D7": {
+          "value": "trigger Supabase mantido; fora da fatia",
+          "at": "2026-12-03"
+        },
+        "D2": {
+          "owner": "architect",
+          "status": "to_decide_in_adr"
+        },
+        "D5": {
+          "owner": "architect+qa",
+          "status": "to_decide_in_adr"
+        }
+      },
+      "p2": {
+        "status": "pending_hitl",
+        "at": "2026-12-04T02:07:19Z",
+        "evidence": "runPrdChecks ok:true; 18 secoes/TDD; spec-gate 9/9; tasks-gate 9/9"
+      },
+      "traceability": "checkboxes 109/111 = 98,2%; requisitos 18/18 proven",
+      "p5": {
+        "status": "approved",
+        "at": "2026-12-04T11:52:27Z",
+        "evidence": "QA READY_FOR_P5; 276/2 backend; 1791 root; golden 60/60; build/typecheck/gate 0"
+      },
+      "p6": {
+        "status": "approved",
+        "at": "2026-12-04T12:43:37Z",
+        "traceability": "109/111 = 98,2%",
+        "decision": "HITL 2026-12-04; archive apos merge"
+      },
+      "gaps": [
+        "E2 nao executado (producao vermelha)",
+        "cliente.transactions ausente (503)",
+        "golden excluir-com-uso BLOCKED",
+        "defaults no trigger Supabase",
+        "CategoryInUseError duplicado (cutover)",
+        "CI exige CREATEDB",
+        "rollback adaptador",
+        "guard de isolamento nao varre .spec"
+      ]
     }
   ],
   "prompt_assumptions": [],
@@ -4374,8 +4514,8 @@
     },
     "P5_P6": {
       "status": "approved",
-      "at": "2026-12-03",
-      "evidence": "Rastreabilidade de checkboxes 67/75 = 89,3% apos decisao humana registrada em DECISAO-P6-RECONCILIACAO.md (10 batch-scoped + NFR-05:196); 8 abertos sao artefatos de planejamento inexistentes. Archive pendente."
+      "at": "2026-12-04T12:43:37Z",
+      "evidence": "ADR-001 categories: 109/111 = 98,2%; QA 18/18; decisao humana 2026-12-04; archive pendente de merge"
     },
     "history": [
       {
@@ -4414,5 +4554,6 @@
       "flake security-logs pre-existente"
     ],
     "at": "2026-12-03"
-  }
+  },
+  "harness_status_adr001_categories": "P5_PASS_P6_ELIGIBLE_PENDING_HITL"
 }

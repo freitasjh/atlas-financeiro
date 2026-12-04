@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
 import { accounts } from './accounts.schema';
@@ -35,6 +35,12 @@ export class AccountsService {
     const userId = owner.data;
 
     await this.db.transaction(async (tx) => {
+      // C2 (ADR-001 NFR-02): a conexão de runtime já é a role de login
+      // NOSUPERUSER/NOBYPASSRLS membro de cliente_app_role — sem SET ROLE. O
+      // sujeito vai para o GUC por transação para a policy `accounts_own`
+      // (003). GUC ausente = default-deny; nunca 42501 por falta de grant.
+      await tx.execute(sql`SELECT set_config('app.cliente_sub', ${userId}, true)`);
+
       const owned = await tx
         .select({ id: accounts.id })
         .from(accounts)
