@@ -9,6 +9,7 @@ import { toast } from "sonner"
 
 import { cn } from "@/lib/cn"
 import { login } from "@/session/session"
+import { useAuthStore } from "@/store/auth-store"
 
 import { Button } from "@/components/shadcn/ui/button"
 import {
@@ -96,6 +97,9 @@ export function LoginForm({
       description: t("auth.welcomeBackDescription"),
     })
     if (onSuccess) onSuccess()
+    // A sessão vive em memória; o guard lê o auth store. Sem re-init, o
+    // redirect para "#/" volta para /login porque `user` ainda é null.
+    await useAuthStore.getState().retryInit()
     window.location.hash = redirectTo ?? "#/"
   }
 
