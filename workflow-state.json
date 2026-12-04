@@ -1,10 +1,10 @@
 {
   "current_feature": "migracao-supabase-nestjs",
-  "current_phase": "Testing",
+  "current_phase": "Completed",
   "previous_phase": "Execution",
   "next_phase": "Completed",
   "type": "feature",
-  "last_update": "2026-12-03T21:20:32Z",
+  "last_update": "2026-12-03T23:46:31Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -412,15 +412,16 @@
     "h6ReportFrontendMigracao": "harness/frontend-migracao-h6.json",
     "mergeCommitFrontendMigracaoGate": "develop@750105b (PR #8)",
     "taskEvidenceFrontendMigracao": "harness/frontend-migracao-task-evidence.json",
-    "adr001_adr": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/ADR.md",
-    "adr001_spec": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPEC.md",
-    "adr001_tasks": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/TASKS.md",
-    "adr001_verify": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/VERIFY.md",
-    "adr001_decisao_rf02": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-02.md",
-    "adr001_decisao_rf10": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-10.md",
-    "adr001_spike_rf10": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPIKE-RF-10.md",
+    "adr001_adr": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/ADR.md",
+    "adr001_spec": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPEC.md",
+    "adr001_tasks": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/TASKS.md",
+    "adr001_verify": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/VERIFY.md",
+    "adr001_decisao_rf02": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-02.md",
+    "adr001_decisao_rf10": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-RF-10.md",
+    "adr001_spike_rf10": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/SPIKE-RF-10.md",
     "adr001_qa_report": "harness/adr-001-accounts-verify.json",
-    "adr001_decisao_p6": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md"
+    "adr001_decisao_p6": ".spec/archive/20261203-prd-migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md",
+    "adr001_archive": ".spec/archive/20261203-prd-migracao-supabase-nestjs"
   },
   "features": [
     {
@@ -1118,6 +1119,11 @@
       "motivo": "Decisao humana 2026-12-03 (\"Esta autorizado a executar\"): reclassificar 10 condicoes batch-scoped cumpridas no batch + NFR-05:196 como [x]; P6 aprovado em 67/75 (89,3%). Sem evidencia nova; limitacoes do VERIFY sec.6 permanecem.",
       "data": "2026-12-03T21:20:32Z",
       "artefato": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md"
+    },
+    {
+      "portao": "P6-archive",
+      "motivo": "Merge humano PR #9 -> develop@ec25372 confirmado em 2026-12-03; PRD movido para .spec/archive/20261203-prd-migracao-supabase-nestjs com ADR-INDEX status=merged e unit=adr.",
+      "data": "2026-12-03T23:46:31Z"
     }
   ],
   "p0_p1_gate": {
@@ -4298,7 +4304,7 @@
     },
     {
       "prd_id": "migracao-supabase-nestjs",
-      "prd_status": "approved",
+      "prd_status": "archived",
       "active_adr": "ADR-001",
       "adr_order": [
         "ADR-001"
@@ -4308,7 +4314,7 @@
       "at": "2026-11-29",
       "batch": {
         "scope": "RF-01..RF-10 + NFR-01..NFR-05",
-        "status": "p6_approved_archive_pending",
+        "status": "archived",
         "at": "2026-12-03"
       },
       "harness": {
@@ -4336,8 +4342,17 @@
       "p6": {
         "status": "approved",
         "at": "2026-12-03",
-        "decision": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/DECISAO-P6-RECONCILIACAO.md",
-        "archive_pending": true
+        "archive_pending": false,
+        "archive_path": ".spec/archive/20261203-prd-migracao-supabase-nestjs"
+      },
+      "archived_at": "2026-12-03T23:46:31Z",
+      "archive_path": ".spec/archive/20261203-prd-migracao-supabase-nestjs",
+      "merge": {
+        "commit": "ec25372",
+        "sha": "ec2537282a15f262cc6c2300cccd07b796d355ca",
+        "pr": "#9",
+        "base": "develop",
+        "at": "2026-12-03T23:44:50Z"
       }
     }
   ],
@@ -4385,10 +4400,10 @@
   },
   "harness_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
   "code_review_status_scope": "migracao-supabase-nestjs/ADR-001 (ciclo atual)",
-  "harness_status_adr001": "P6_APPROVED_ARCHIVE_PENDING",
+  "harness_status_adr001": "COMPLETED_ARCHIVED",
   "code_review_status_adr001": "APPROVED",
   "verify_adr001": {
-    "status": "P5 aprovado; P6 aprovado (archive pendente)",
+    "status": "P5/P6 aprovados; PRD arquivado em 2026-12-03",
     "path": ".spec/prd/migracao-supabase-nestjs/ADRs/ADR-001-accounts-borda-v1/VERIFY.md",
     "traceability": "67/75 checkboxes (89,3%); requisitos 14/15 proven + 1 n/a_por_fase",
     "limitations": [
