@@ -48,7 +48,7 @@ describe('RF-11 — escopo por user_id, sem tenant_id', () => {
       'utf8',
     );
     expect(service).toContain('eq(categories.userId, userId)');
-    expect(service).toContain('eq(transactionsUsage.userId, userId)');
+    expect(service).toContain('eq(transactions.userId, userId)');
     expect(service).not.toMatch(/\.where\(\s*eq\(categories\.id, id\)\s*\)/);
   });
 });

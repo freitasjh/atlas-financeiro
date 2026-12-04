@@ -114,6 +114,60 @@ export const categoryInUseEnvelope = z.strictObject({
   usageCount: z.number().int().positive(),
 });
 
+// TRANSACTIONS (ADR-001 §3): acréscimo aditivo. Dono NUNCA vem do payload.
+export const transactionTypeSchema = z.enum(['income', 'expense']);
+export const transactionStatusSchema = z.enum(['posted', 'pending', 'reconciled']);
+
+export const listTransactionsQuery = z.strictObject({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  type: transactionTypeSchema.optional(),
+  status: transactionStatusSchema.optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  search: z.string().trim().max(240).optional(),
+});
+
+export const transactionItem = z.strictObject({
+  id: z.uuid(),
+  accountId: z.uuid(),
+  categoryId: z.uuid().nullable(),
+  installmentPlanId: z.uuid().nullable(),
+  amountCents: z.number().int().nonnegative(),
+  type: transactionTypeSchema,
+  description: z.string(),
+  date: z.iso.date(),
+  isTransfer: z.boolean(),
+  reconciled: z.boolean(),
+  status: transactionStatusSchema,
+});
+
+export const transactionListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    items: z.array(transactionItem),
+    total: z.number().int().nonnegative(),
+    page: z.number().int().positive(),
+    pageSize: z.number().int().positive(),
+  }),
+});
+
+export const transactionsUsageQuery = z.strictObject({
+  categoryIds: z.string().min(1),
+});
+
+export const transactionUsageEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    usage: z.array(
+      z.strictObject({
+        categoryId: z.uuid(),
+        usageCount: z.number().int().nonnegative(),
+      }),
+    ),
+  }),
+});
+
 export type LoginRequest = z.infer<typeof loginRequest>;
 export type RefreshRequest = z.infer<typeof refreshRequest>;
 export type LoginResponse = z.infer<typeof loginResponse>;
@@ -129,3 +183,10 @@ export type CategoryUsageEnvelope = z.infer<typeof categoryUsageEnvelope>;
 export type CreateCategoryRequest = z.infer<typeof createCategoryRequest>;
 export type UpdateCategoryRequest = z.infer<typeof updateCategoryRequest>;
 export type CategoryInUseEnvelope = z.infer<typeof categoryInUseEnvelope>;
+export type TransactionType = z.infer<typeof transactionTypeSchema>;
+export type TransactionStatus = z.infer<typeof transactionStatusSchema>;
+export type ListTransactionsQuery = z.infer<typeof listTransactionsQuery>;
+export type TransactionItem = z.infer<typeof transactionItem>;
+export type TransactionListEnvelope = z.infer<typeof transactionListEnvelope>;
+export type TransactionsUsageQuery = z.infer<typeof transactionsUsageQuery>;
+export type TransactionUsageEnvelope = z.infer<typeof transactionUsageEnvelope>;

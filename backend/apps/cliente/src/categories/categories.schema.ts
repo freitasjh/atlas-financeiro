@@ -21,14 +21,3 @@ export const categories = clienteSchema.table(
   (table) => [index('ix_categories_user_id').on(table.userId)],
 );
 
-/**
- * Fonte lógica de uso (`cliente.transactions`) usada apenas para contar
- * categorias em uso. NÃO é criada por esta fatia em produção: o golden/delete a
- * semeia por DDL de teste (R3; ADR-001 §6). A tabela real `transactions`
- * permanece no Supabase (D4).
- */
-export const transactionsUsage = clienteSchema.table('transactions', {
-  id: uuid('id').primaryKey(),
-  userId: uuid('user_id').notNull(),
-  categoryId: uuid('category_id'),
-});

@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
 import { loadB2Env } from '../support/b2-gate';
 import { applyClienteMigration } from '../support/migrate';
-import { applyCategoriesUsageSchema } from '../support/categories-schema';
 import {
   FROZEN_BY_HUMANS,
   assertNoDataCut,
@@ -344,7 +343,6 @@ describe('RF-07 — rollback aditivo (legado reassume, golden 0 diff)', () => {
     expect(b2.CLIENTE_DATABASE_URL, 'CLIENTE_DATABASE_URL ausente (B2)').toBeTruthy();
     pool = new Pool({ connectionString: b2.CLIENTE_DATABASE_URL });
     await applyClienteMigration(pool);
-    await applyCategoriesUsageSchema(pool);
     await seed();
   });
 

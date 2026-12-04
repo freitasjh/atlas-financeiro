@@ -15,7 +15,6 @@ import { SESSION_STORE, createInMemorySessionStore } from '../src/auth/session-s
 import { CLIENTE_DB } from '../src/database/database.tokens';
 import { loadB2Env } from './support/b2-gate';
 import { applyClienteMigration } from './support/migrate';
-import { applyCategoriesUsageSchema } from './support/categories-schema';
 import { namedDbFor } from './support/c2-role';
 import { configureEnv, createTestApp, signToken, type TestEnv } from './support/setup';
 
@@ -38,7 +37,6 @@ describe('categories contrato HTTP — RF-03', () => {
     expect(b2.CLIENTE_DATABASE_URL, 'CLIENTE_DATABASE_URL ausente (B2)').toBeTruthy();
     pool = new Pool({ connectionString: b2.CLIENTE_DATABASE_URL });
     await applyClienteMigration(pool);
-    await applyCategoriesUsageSchema(pool);
     await pool.query('DELETE FROM cliente.categories WHERE user_id = $1', [USER_A]);
     await pool.query(
       `INSERT INTO cliente.categories (id, user_id, name, type, color_hex)
