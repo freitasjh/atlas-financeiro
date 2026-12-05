@@ -1259,6 +1259,7 @@ const ptBR = {
     balanceFirst: 'Soma dos saldos das contas',
     openInvoices: 'Faturas em aberto',
     openInvoicesCount: 'Total a vencer',
+    k4Unavailable: '—',
     invoiceCount_one: '{{count}} fatura',
     invoiceCount_other: '{{count}} faturas',
     spent: 'Gasto no mês',

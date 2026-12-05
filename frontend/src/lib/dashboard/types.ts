@@ -18,7 +18,6 @@ export type DashboardKpis = {
   k1_liquidity_cents: bigint
   k2_realized_expense_cents: bigint
   k3_realized_income_cents: bigint
-  k4_open_invoices_cents: bigint
   k5_projected_balance_cents: bigint
   mtd_current: MtdWindow
   mtd_previous: MtdWindow
@@ -35,7 +34,8 @@ export type DashboardKpiValues = {
   liquidityCents: bigint
   realizedExpenseCents: bigint
   realizedIncomeCents: bigint
-  openInvoicesCents: bigint
+  /** `null` = ausência de origem (K4 fora do contrato v1); nunca zero. */
+  openInvoicesCents: bigint | null
   projectedBalanceCents: bigint
   previousExpenseCents: bigint
   previousIncomeCents: bigint

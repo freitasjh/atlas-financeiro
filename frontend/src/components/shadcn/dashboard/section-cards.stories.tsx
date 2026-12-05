@@ -7,7 +7,7 @@ const kpis: DashboardKpiValues = {
   liquidityCents: 12509000n,
   realizedExpenseCents: 340000n,
   realizedIncomeCents: 800000n,
-  openInvoicesCents: 50000n,
+  openInvoicesCents: null,
   projectedBalanceCents: 12700000n,
   previousExpenseCents: 310000n,
   previousIncomeCents: 750000n,
@@ -46,6 +46,14 @@ export const Disabled: Story = {
       </div>
     ),
   ],
+}
+export const K4Unavailable: Story = {
+  args: { kpis },
+  play: ({ canvasElement }) => {
+    if (!canvasElement.textContent?.includes("—")) {
+      throw new globalThis.Error("K4 ausente deve renderizar o travessão i18n")
+    }
+  },
 }
 export const Loading: Story = { args: { kpis: null, loading: true } }
 export const Error: Story = { args: { error: true } }

@@ -211,7 +211,11 @@ export function SectionCards({ kpis, loading = false, error = false, onRetry }: 
           <KpiCard
             testId="invoices"
             label={t("dashboard.openInvoices")}
-            value={format(kpis.openInvoicesCents)}
+            value={
+              kpis.openInvoicesCents === null
+                ? t("dashboard.k4Unavailable")
+                : format(kpis.openInvoicesCents)
+            }
             hint={t("dashboard.openInvoicesCount")}
           />
           <KpiCard

@@ -1249,6 +1249,7 @@ const enUS = {
     balanceFirst: 'Sum of account balances',
     openInvoices: 'Open invoices',
     openInvoicesCount: 'Total due',
+    k4Unavailable: '—',
     invoiceCount_one: '{{count}} invoice',
     invoiceCount_other: '{{count}} invoices',
     spent: 'Spent this month',

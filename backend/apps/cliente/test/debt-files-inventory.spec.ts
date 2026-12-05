@@ -38,11 +38,15 @@ const MIGRATED_AUTH: readonly string[] = [
   'src/store/auth-store.ts',
 ];
 
-/** Saídas do CRUD accounts→Nest (mock-supabase → mock-fetch, sem token). */
+/** Saídas do CRUD accounts→Nest e categories-cutover (fachada HTTP, sem token). */
 const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/modules/accounts/service/__tests__/accounts-create.spec.ts',
   'src/modules/accounts/service/__tests__/accounts-update.spec.ts',
   'src/modules/accounts/service/__tests__/delete-account.spec.ts',
+  'src/modules/categories/service/categories.service.ts',
+  'src/modules/categories/pages/CategoriesScreen.tsx',
+  'src/modules/accounts/hooks/useCategoryNames.ts',
+  'src/modules/accounts/hooks/useOfxLookups.ts',
 ];
 
 /** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
@@ -64,13 +68,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (99 entradas + 6 saídas migradas + 3 HTTP Nest)', () => {
-  it('whenInventoryValidated_then99DebtEntriesPreserved', () => {
+describe('AUTH-13 — inventário de dívida honesto (96 entradas + 6 saídas migradas + 7 HTTP Nest)', () => {
+  it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(99);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(99);
+    expect(manifest.files).toHaveLength(96);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(96);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);

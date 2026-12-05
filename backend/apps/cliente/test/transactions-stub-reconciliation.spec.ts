@@ -43,10 +43,34 @@ describe('RF-07 — reconciliação do stub de 3 colunas', () => {
     admin = new Pool({ connectionString: b2.CLIENTE_DATABASE_URL });
   });
 
+  /** `57P01` só é esperado no teardown; qualquer outra falha continua explícita. */
+  function tolerateExpectedTermination(target: Pool): void {
+    target.on('error', (error: Error & { code?: string }) => {
+      if (error?.code !== '57P01') throw error;
+    });
+  }
+
   afterAll(async () => {
-    await isolated?.end();
+    // Fecha o pool do stub ANTES de encerrar backends: sem cliente órfão no teardown.
+    if (isolated) {
+      try {
+        await isolated.end();
+      } catch (error) {
+        if ((error as { code?: string }).code !== '57P01') throw error;
+      }
+      isolated = null;
+    }
     if (admin && dbName) {
-      await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`).catch(() => undefined);
+      // Terminação dirigida apenas às conexões do db efêmero; sem retry cego.
+      await admin.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE datname = $1 AND pid <> pg_backend_pid()`,
+        [dbName],
+      );
+      await admin.query(`DROP DATABASE IF EXISTS "${dbName}"`).catch((error) => {
+        if ((error as { code?: string }).code !== '3D000') throw error;
+      });
+      dbName = '';
     }
     await admin?.end();
     await pool?.end();
@@ -83,6 +107,7 @@ describe('RF-07 — reconciliação do stub de 3 colunas', () => {
     await admin.query(`CREATE DATABASE "${dbName}"`);
     url.pathname = `/${dbName}`;
     isolated = new Pool({ connectionString: url.toString() });
+    tolerateExpectedTermination(isolated);
     await isolated.query(`
       CREATE SCHEMA IF NOT EXISTS cliente;
       CREATE TABLE ${'cliente'}.${'transactions'} (
