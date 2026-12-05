@@ -94,6 +94,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { resolveLayaExecutable } from "./lib/laya-provider.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SOURCE_ROOT = path.resolve(HERE, "..");
@@ -128,6 +129,20 @@ export const DEFAULT_E2E = Object.freeze({ baseUrl: null, steps: [], browserRequ
 export const DEFAULT_MCP_REQUIRED = Object.freeze(["chrome-devtools"]);
 export const DEFAULT_CONTRAPROVE_TIMEOUT_MS = 900000;
 
+// ADR-001 I7/I8 — o bloco de decisão é criado DESLIGADO e nunca é ligado pelo
+// bootstrap. `migrate` completa campos ausentes; nenhum verbo altera um valor
+// que o projeto já declarou (inclusive um policyVersion divergente).
+export const DECISION_MODES = Object.freeze(["off", "shadow", "active"]);
+export const DECISION_POLICY_VERSION = "decision-v1";
+export const DECISION_MIN_EVAL_LABELS = 50;
+export const DEFAULT_DECISION_LAYER = Object.freeze({
+  mode: "off",
+  policyVersion: DECISION_POLICY_VERSION,
+  provider: "laya-local",
+  timeoutMs: 1500,
+  evalReport: "harness/decision-layer-eval.json",
+});
+
 // Payload owned by the harness. Everything here is overwritten on `update`
 // when its hash differs; nothing outside it is touched.
 // `.opencode/commands` carries the three operator commands (`/harness-init`,
@@ -139,6 +154,9 @@ export const PAYLOAD_DIRS = Object.freeze([
   ".agents/rules",
   ".agents/schemas",
   ".agents/skills",
+  // ADR-001: o doctor importa o resolvedor de runtime do provider; o alvo
+  // instalado precisa carregar os módulos, não apenas este sincronizador.
+  "scripts/lib",
   ".opencode/plugins",
   ".opencode/commands",
   // ADR-003 I4 — camada Codex: estáticos entram no payload e no manifesto
@@ -152,6 +170,9 @@ export const PAYLOAD_DIRS = Object.freeze([
 ]);
 export const PAYLOAD_FILES = Object.freeze([
   "scripts/harness-sync.mjs",
+  // ADR-001 I2/I13: o adaptador do consumidor invoca o decisor e o runner de eval.
+  "scripts/harness-decide.mjs",
+  "scripts/decision-eval.mjs",
   "scripts/seal.mjs",
   "opencode.json",
   ".codex/hooks.json",
@@ -688,6 +709,21 @@ function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+// ADR-001 I7 / DL-06: migrate só ADICIONA. Um bloco presente, mesmo incompleto
+// ou divergente, mantém todos os seus valores — ligar sozinho é decisão humana.
+function mergeDecisionLayer(config) {
+  if (!("decisionLayer" in config)) {
+    return { ...config, decisionLayer: { ...DEFAULT_DECISION_LAYER } };
+  }
+  const block = config.decisionLayer;
+  if (!isPlainObject(block)) throw new Error(`decisionLayer inválido (${CONFIG_NAME}): objeto esperado`);
+  const merged = { ...block };
+  for (const [key, value] of Object.entries(DEFAULT_DECISION_LAYER)) {
+    if (!(key in merged)) merged[key] = value;
+  }
+  return { ...config, decisionLayer: merged };
+}
+
 // Source wins on every key it declares; project-only keys survive. Recursive
 // by key, so a project that adds an agent keeps it while managed agents are
 // refreshed.
@@ -810,6 +846,7 @@ export function buildConfig(targetDir, { suite, unit, stack } = {}) {
     gates: { ...DEFAULT_GATES },
     contraproveTimeoutMs: DEFAULT_CONTRAPROVE_TIMEOUT_MS,
     evidence: { path: "harness/" },
+    decisionLayer: { ...DEFAULT_DECISION_LAYER },
   };
 }
 
@@ -893,6 +930,23 @@ export function planConfig(targetDir, opts = {}) {
   assertSafeWrite(targetDir, CONFIG_NAME);
   const configPath = path.join(targetDir, CONFIG_NAME);
   if (lexists(configPath)) {
+    // `migrate` é aditivo: completa o bloco sem tocar em nenhum valor existente.
+    // `update`/`init` continuam preservando o config do projeto byte a byte.
+    if (opts.verb === "migrate") {
+      const raw = readOrNull(configPath);
+      let existing = null;
+      try {
+        existing = JSON.parse(raw.toString("utf8"));
+      } catch {
+        throw new Error(`config inválido (${CONFIG_NAME}): nenhuma escrita`);
+      }
+      if (!isPlainObject(existing)) throw new Error(`config inválido (${CONFIG_NAME}): objeto esperado`);
+      const merged = mergeDecisionLayer(existing);
+      if (JSON.stringify(merged) !== JSON.stringify(existing)) {
+        const content = Buffer.from(serialize(merged), "utf8");
+        return { rel: CONFIG_NAME, action: "update", content, sha: sha256(content), inManifest: false };
+      }
+    }
     return { rel: CONFIG_NAME, action: "skip", content: null, sha: null, inManifest: false };
   }
   const config = buildConfig(targetDir, opts);
@@ -1234,24 +1288,44 @@ export function runInit(targetDir, opts = {}) {
 
 export function runUpdate(targetDir, opts = {}) {
   const dryRun = Boolean(opts.dryRun);
+  const verb = opts.verb ?? "update";
   const log = opts.log ?? ((line) => console.log(line));
   try {
     assertNotSource(targetDir);
   } catch (error) {
-    log(`harness-sync update: ${error.message}`);
+    log(`harness-sync ${verb}: ${error.message}`);
     return 1;
   }
   if (!fs.existsSync(targetDir)) {
-    log(`harness-sync update: target inexistente (${targetDir}) — use init`);
+    log(`harness-sync ${verb}: target inexistente (${targetDir}) — use init`);
     return 1;
   }
-  const stack = prepareStack(targetDir, opts, "update", log);
+  // DL-06: config corrompida é recusa nomeada ANTES de stack, plano, backup ou
+  // qualquer byte — o migrate não pode "reparar" sobrescrevendo dado do projeto.
+  if (verb === "migrate") {
+    const raw = readOrNull(path.join(targetDir, CONFIG_NAME));
+    let existing = null;
+    let parsed = false;
+    if (raw) {
+      try {
+        existing = JSON.parse(raw.toString("utf8"));
+        parsed = true;
+      } catch {
+        parsed = false;
+      }
+    }
+    if (raw && (!parsed || !isPlainObject(existing))) {
+      log(`harness-sync migrate: config inválido (${CONFIG_NAME}): nenhuma escrita`);
+      return 1;
+    }
+  }
+  const stack = prepareStack(targetDir, opts, verb, log);
   if (!stack) return 1;
   let plan;
   try {
     plan = buildPlan(targetDir, { ...opts, stack });
   } catch (error) {
-    log(`harness-sync update: ${error.message}`);
+    log(`harness-sync ${verb}: ${error.message}`);
     return 1;
   }
   const configEntry = plan.find((entry) => entry.rel === CONFIG_NAME);
@@ -1268,7 +1342,7 @@ export function runUpdate(targetDir, opts = {}) {
     try {
       assertSafeBackupDir(backupDirFor(targetDir, opts), targetDir);
     } catch (error) {
-      log(`harness-sync update: ${error.message}`);
+      log(`harness-sync ${verb}: ${error.message}`);
       return 1;
     }
   }
@@ -1314,7 +1388,7 @@ export function runUpdate(targetDir, opts = {}) {
   try {
     applied = applyPlan(targetDir, plan, opts);
   } catch (error) {
-    log(`harness-sync update: ${error.message}`);
+    log(`harness-sync ${verb}: ${error.message}`);
     return 1;
   }
   const { written, backupDir } = applied;
@@ -1345,6 +1419,77 @@ function brainWarning(targetDir, log) {
   }
   if (head !== BRAIN_PIN) {
     log(`WARN brain em commit diferente do pin: ${brainDir} HEAD=${head} pin=${BRAIN_PIN}`);
+  }
+}
+
+// ADR-001 I8 — o provider é a fonte da resolução local: usar a mesma função
+// evita que o doctor aceite um runtime que o decisor não consegue executar.
+function decisionRuntimeAvailable(pathEnv = process.env.PATH) {
+  return Boolean(resolveLayaExecutable(pathEnv));
+}
+
+// I8/I13: existir não basta. O relatório precisa dizer pass/activeAllowed=true,
+// blockers vazios e pelo menos 50 rótulos humanos. `detail` nomeia o campo
+// inválido sem devolver path absoluto nem texto livre do relatório.
+function decisionEvalReport(targetDir, block) {
+  const rel = block?.evalReport;
+  if (typeof rel !== "string" || !rel.trim()) return { path: null, detail: "caminho ausente" };
+  const root = path.resolve(targetDir);
+  const abs = path.resolve(root, rel);
+  if (abs !== root && !abs.startsWith(root + path.sep)) {
+    return { path: null, detail: "caminho relativo inválido" };
+  }
+  try {
+    assertNoLinkInPath(targetDir, rel);
+  } catch {
+    return { path: null, detail: "symlink no caminho" };
+  }
+  const report = readJson(abs);
+  if (!isPlainObject(report)) {
+    return { path: null, detail: fs.existsSync(abs) ? "JSON inválido" : "arquivo ausente" };
+  }
+  const issues = [];
+  if (report.status !== "pass") issues.push(`status=${String(report.status)}`);
+  if (report.activeAllowed !== true) issues.push("activeAllowed ausente");
+  if (!Array.isArray(report.blockers)) {
+    issues.push("blockers inválidos");
+  } else if (report.blockers.length > 0) {
+    const codes = report.blockers
+      .filter((code) => typeof code === "string")
+      .map((code) => code.replace(/[^\w.:-]/g, "_").slice(0, 64));
+    issues.push(`blockers=${codes.join(",")}`);
+  }
+  if (!Number.isInteger(report.labels) || report.labels < DECISION_MIN_EVAL_LABELS) {
+    issues.push(`labels=${String(report.labels)}`);
+  }
+  return { path: issues.length ? null : abs, detail: issues.join(" ") };
+}
+
+function checkDecisionLayer(targetDir, config, fail, log, pathEnv) {
+  const block = config.decisionLayer;
+  if (block === undefined) return; // default off: bloco ausente é ignorado
+  if (!isPlainObject(block)) {
+    fail("decisionLayer", "objeto esperado");
+    return;
+  }
+  const mode = block.mode ?? "off";
+  if (!DECISION_MODES.includes(mode)) {
+    fail("decisionLayer.mode", `enum inválido: ${String(mode)}`);
+    return;
+  }
+  if (mode === "off") return; // I8: off ignora o bloco inteiro
+
+  const runtime = decisionRuntimeAvailable(pathEnv);
+  const evalReport = decisionEvalReport(targetDir, block);
+  if (mode === "shadow") {
+    if (!runtime) log("WARN decisionLayer: runtime laya-local ausente");
+    if (!evalReport.path) log(`WARN decisionLayer: evalReport inválido (${evalReport.detail})`);
+    return;
+  }
+  if (!runtime) fail("decisionLayer.runtime", "laya-local ausente");
+  if (!evalReport.path) fail("decisionLayer.evalReport", evalReport.detail);
+  if (block.policyVersion !== DECISION_POLICY_VERSION) {
+    fail("decisionLayer.policyVersion", `inválido: ${String(block.policyVersion)} (esperado ${DECISION_POLICY_VERSION})`);
   }
 }
 
@@ -1454,8 +1599,11 @@ export function runDoctor(targetDir, opts = {}) {
 
   const config = readJson(path.join(targetDir, CONFIG_NAME));
   if (!config) fail("config inválido ou ausente", CONFIG_NAME);
-  else if (typeof config.commands?.suiteFull !== "string" || !config.commands.suiteFull.trim()) {
-    fail("commands.suiteFull nulo", CONFIG_NAME);
+  else {
+    if (typeof config.commands?.suiteFull !== "string" || !config.commands.suiteFull.trim()) {
+      fail("commands.suiteFull nulo", CONFIG_NAME);
+    }
+    checkDecisionLayer(targetDir, config, fail, log, opts.pathEnv);
   }
 
   if (!readJson(path.join(targetDir, "opencode.json"))) fail("JSON inválido", "opencode.json");

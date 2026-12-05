@@ -25,18 +25,6 @@ confirmada que sobrou do estoque vai para o ledger da conversa.
   [E5 — comando/verificação observável, não adjetivo]
 </acceptance>
 
-<delivery>
-  agent: [agente responsável]
-  phase: [P0..P6]
-  skills: [skills em ordem]
-  inputs: [paths/artefatos de entrada]
-  write_scope: [onde pode escrever]
-  outputs: [artefatos de saída]
-  evidence_path: [harness/<demand>.json ou n/a]
-  handoff_schema: [references/handoff-schema.md]
-  stop_condition: [quando parar e pedir HITL]
-</delivery>
-
 <open_questions>
   <!-- Rota B: vazio -->
 </open_questions>

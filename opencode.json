@@ -149,5 +149,21 @@
       }
     }
   },
-  "$experiment": "v2-only (2026-10-18, RT-02/opencode-v2-only): agent + description obrigatoria + permission (tools deprecated); removidos os mapas agents/system e permissions; `plugin` vazio (local plugins de .opencode/plugins/ sao AUTO-CARREGADOS; a chave e para pacotes npm). Backup pre-v2-only: opencode.json.rt02.bak"
+  "$experiment": "v2-only (2026-10-18, RT-02/opencode-v2-only): agent + description obrigatoria + permission (tools deprecated); removidos os mapas agents/system e permissions; `plugin` vazio (local plugins de .opencode/plugins/ sao AUTO-CARREGADOS; a chave e para pacotes npm). Backup pre-v2-only: opencode.json.rt02.bak",
+"mcp": {
+    "servers": {
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}"
+        }
+      },
+      "atlassian": {
+        "type": "remote",
+        "url": "https://mcp.atlassian.com/v2/mcp"
+      }
+    }
+  }
 }

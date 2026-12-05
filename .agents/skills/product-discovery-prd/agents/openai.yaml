@@ -1,0 +1,6 @@
+interface:
+  display_name: "Product Discovery / PRD"
+  short_description: "Descobre oportunidades e escreve PRDs rastreáveis"
+  default_prompt: "Use $product-discovery-prd para transformar esta ideia em um PRD com evidência, premissas e escopo explícito."
+policy:
+  allow_implicit_invocation: true

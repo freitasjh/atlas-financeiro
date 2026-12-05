@@ -373,6 +373,7 @@ export const DENY_PICCO_ABSENT = core.DENY_PICCO_ABSENT;
 export const DENY_PICCO_NONEMPTY = core.DENY_PICCO_NONEMPTY;
 export const DENY_COMPLETED_NO_EVIDENCE = core.DENY_COMPLETED_NO_EVIDENCE;
 export const DENY_FRONTEND_EVIDENCE = "frontend-evidence-missing";
+export const DENY_UTILIZATION = "utilization-evidence-missing";
 export const DENY_CONTRAPROVE_DIVERGENT = core.DENY_CONTRAPROVE_DIVERGENT;
 export const DENY_CONTRAPROVE_TIMEOUT = core.DENY_CONTRAPROVE_TIMEOUT;
 export const DENY_PREV_CYCLE = core.DENY_PREV_CYCLE;
@@ -1002,6 +1003,7 @@ export async function gateCompletionAnchorA(ctx = {}) {
   const report = ctx.report ?? null;
   if (!report) throw new DenyError(DENY_COMPLETED_NO_EVIDENCE, { demand: ctx.demand ?? null });
   requireFrontendEvidence(report, config?.targets?.frontend);
+  requireUtilizationEvidence(report, config);
   await runContraprova({
     demand: ctx.demand ?? report?.demand ?? "workflow-state",
     report,
@@ -1578,4 +1580,43 @@ export function requireFrontendEvidence(report, frontend) {
   }
   if (fields.length > 0) throw new DenyError(DENY_FRONTEND_EVIDENCE, { cause: "invalid", fields });
   return true;
+}
+
+// I14 — prova de utilização (bug qa-sem-utilizacao): alegar funcionamento
+// (`evaluation.*` com "ok") sem nenhuma evidência de uso real (browser via
+// chrome-devtools, MCP real ou transcript) nega Completed. `report.e2e`
+// ausente só passa com `n/a` explícito + motivo (>= 10 chars) e nenhuma
+// alegação de `ok`. shortcut: checagem é estrutural (presença/forma do
+// objeto), não valida o conteúdo do transcript.
+export function requireUtilizationEvidence(report, config) {
+  const e2e = report?.e2e;
+  if (isValidUtilization(e2e)) return true;
+  const e2eCfg = config?.e2e;
+  if (e2eCfg?.browserRequired === true) {
+    throw new DenyError(DENY_UTILIZATION, { cause: "browser-required-no-evidence" });
+  }
+  if (Array.isArray(e2eCfg?.steps) && e2eCfg.steps.length > 0) {
+    throw new DenyError(DENY_UTILIZATION, { cause: "steps-without-evidence" });
+  }
+  if (claimsWorking(report?.evaluation)) {
+    throw new DenyError(DENY_UTILIZATION, { cause: "ok-without-utilization" });
+  }
+  if (e2e !== undefined && e2e !== null) {
+    throw new DenyError(DENY_UTILIZATION, { cause: "invalid-na" });
+  }
+  return true;
+}
+
+function isValidUtilization(e2e) {
+  if (!e2e || typeof e2e !== "object" || Array.isArray(e2e)) return false;
+  if (Array.isArray(e2e.steps) && e2e.steps.length > 0) return true;
+  if (e2e.status === "n/a" && typeof e2e.reason === "string" && e2e.reason.length >= 10) return true;
+  return false;
+}
+
+function claimsWorking(evaluation) {
+  if (!evaluation || typeof evaluation !== "object") return false;
+  return Object.values(evaluation).some(
+    (v) => typeof v === "string" && v.toLowerCase().includes("ok"),
+  );
 }

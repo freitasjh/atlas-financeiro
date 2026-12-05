@@ -1,36 +1,50 @@
 ---
 name: sdd-architecture-board (Architecture Committee)
-description: "Esta skill atua como o **Principal Software Architect** e o **Architecture Decision Board**. Ela governa a integridade estrutural do sistema através de análise técnica profunda, documentação de decisões (ADRs) e manutenção da verdade arquitetural em `.agents/rules/`."
+description: "Lente read-only de arquitetura: analisa estrutura e propõe delta para SPEC.md; não escreve AGENTS.md, .agents/rules, ADR.md nem ADR-INDEX.md."
 ---
 
 # Skill: sdd-architecture-board (Architecture Committee)
 
-## Visão Geral
-Esta skill atua como o **Principal Software Architect** e o **Architecture Decision Board**. Ela governa a integridade estrutural do sistema através de análise técnica profunda, documentação de decisões (ADRs) e manutenção da verdade arquitetural em `.agents/rules/`.
+## Papel
 
-## 🛠️ Modos de Operação
+Lente **read-only** de arquitetura: analisa estrutura, fronteiras, stack e
+trade-offs e devolve parecer com **delta proposto**. Não é dona de artefato:
+`harness-adr` detém `ADR.md`/`ADR-INDEX.md`; `sdd-compiler` produz SPEC/TASKS e
+faz o archive. O arquiteto decide; esta skill apenas ilumina a decisão.
 
-### 1. Reverse Engineering (Discovery Mode)
-Use este modo quando o projeto não possuir documentação arquitetural ou for um sistema legado.
-- **Trigger:** "Analisar arquitetura atual", "Engenharia reversa do projeto", "Preencher architecture.md".
-- **Ações:**
-  1. Analisar `pom.xml`, `package.json`, diretórios `backend/` e `frontend/` para mapear a **Tech Stack**.
-  2. **Java**: analisar a estrutura de módulos Maven (`api/`, `impl/`, `public/`) para identificar o **Padrão Arquitetural**.
-  3. Identificar frameworks de persistência, mensageria e comunicação (REST, RabbitMQ).
-  4. Gerar/Atualizar `AGENTS.md` e `.agents/rules/` correspondentes.
+## Modos
 
-### 2. Evolution & Governance (ADR Mode)
-Use este modo quando uma mudança significativa for proposta (Nova lib, mudança de banco, nova arquitetura de módulo).
-- **Trigger:** "Adicionar tecnologia X", "Mudar para arquitetura Y", "Refatorar módulo Z".
-- **Ações:**
-  1. Avaliar o impacto da mudança contra a arquitetura atual.
-  2. Gerar um novo arquivo em `.spec/prd/<prd-id>/ADRs/ADR-00N-{slug}/ADR.md` (layout de `SPEC §4.1`) usando o template oficial.
-  3. Atualizar `AGENTS.md` e `.agents/rules/` para refletir o novo estado aprovado.
+### 1. Reverse Engineering (Discovery)
 
-## 📝 Invariantes de Saída
-- **Integridade:** Nunca proponha tecnologias que conflitem com a stack principal sem um ADR justificando.
-- **Documentação:** Toda decisão arquitetural DEVE gerar um arquivo de ADR.
-- **Sincronia:** Os arquivos em `AGENTS.md` e `.agents/rules/` devem ser a fotografia fiel do código.
+- Sonda `pom.xml`, `package.json` e diretórios `backend/`/`frontend/`.
+- Mapeia unidades deployáveis, módulos, persistência, mensageria e contratos.
+- Classifica confiança: alta com arquivo citado, média por convenção, baixa sem
+  evidência; unknowns viram perguntas com dono.
+- Entrega mapa e delta proposto em texto. Não edita nada.
+
+### 2. Evolution & Governance (ADR)
+
+- Avalia impacto da mudança contra a arquitetura atual e os ADRs existentes.
+- Exige PRD com §16 aprovado e parecer técnico anexo do engineer; fontes
+  externas seguem `deepsearch.md` com URL + data.
+- Sugere uma decisão por ADR, no máximo: `proposed` no ADR e `todo` no índice;
+  nunca sugere auto-aprovação nem reescrita de ADR aceito.
+
+## Invariantes
+
+- **Não escrevo** `AGENTS.md`, `.agents/rules/**`, `ADR.md` ou `ADR-INDEX.md`:
+  prosa de governança não é permissão de escrita.
+- O delta arquitetural proposto entra em `SPEC.md` pelo fluxo do ADR e é mesclado
+  por `sdd-compiler archive`; a lente não assina esse artefato.
+- Toda decisão significativa pede ADR justificando; nenhuma tecnologia é
+  proposta como fato sem evidência versionada.
+
+## Saída
+
+Parecer com: contexto, opções, consequência boa e ruim, riscos, confiança,
+incertezas e delta proposto. Sem escrita em disco, branch ou commit.
 
 ## 🔗 Templates
-- Utilize sempre o `.agents/skills/sdd-architecture-board/templates/ADR_TEMPLATE.md`.
+
+- Referência visual: `.agents/skills/sdd-architecture-board/templates/ADR_TEMPLATE.md`.
+  O preenchimento segue a convenção de `harness-adr`/`adr-authoring`.

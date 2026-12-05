@@ -1,0 +1,6 @@
+interface:
+  display_name: "ADR Authoring"
+  short_description: "Gera ADRs ricos a partir do handoff do PRD"
+  default_prompt: "Use $adr-authoring para transformar este handoff de PRD em um ADR proposed, com opções, consequências e confirmação."
+policy:
+  allow_implicit_invocation: true

@@ -15,5 +15,6 @@ Prosa descreve; runtime nega. Nenhuma linha deste índice bloqueia tool.
 | I10 | segredo no motivo da negação | sanitização em gate.js |
 | I11 | sessão → agente | recordSessionAgent / deriveAgent |
 | I12 | ordem config → selo → gate | runGatesShim |
+| I14 | Completed alegando `ok` sem prova de utilização | gateCompletionAnchorA / requireUtilizationEvidence |
 
 Níveis: runtime, parcial/CI, processo, declarado-aberto. Não prometer mais do que o mecanismo sustenta.

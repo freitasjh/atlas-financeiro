@@ -18,9 +18,11 @@ Bloco <delivery> com agent, phase, skills, inputs, write_scope, outputs, evidenc
 
 ## Portoes
 P0 Discovery, P1 Planning, P2 Planning, P3 Execution, P4 Testing, P5 Testing, P6 Completed. Nao criar novos valores de current_phase. HITL explicito entre fases; loop de correcao ate 3 iteracoes.
+P0 Discovery carrega `product-discovery-prd` antes de delegar ou escrever PRD. `harness-prd` detem o contrato de artefato/gate; `product-discovery-prd` conduz descoberta, G1..G7 e `check-prd`.
+P1 Planning carrega `adr-authoring` como detalhe de conteúdo antes de delegar ao `architect`; `harness-adr` continua dona de `ADR.md`/`ADR-INDEX.md` e dos gates ADR-01/02. Entrada: §16 aprovado e `RESEARCH.md` com parecer técnico anexo do `engineer`.
 
 ## Referencias
-references/handoff-schema.md; skills harness-prd, harness-adr, harness-review, security-review, harness-report, sdd-compiler.
+references/handoff-schema.md; skills harness-prd, product-discovery-prd, harness-adr, adr-authoring, harness-review, security-review, harness-report, sdd-compiler.
 
 ## Delivery
 Sempre que delegar, emita PICCO + <delivery>. Retorno incompleto e re-delegado.

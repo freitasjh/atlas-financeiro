@@ -5,33 +5,34 @@ description: "Avalia demandas de mudança antes da execução: confere objetivo,
 
 # Prompt Optimizer v4 — portátil
 
-Portão de entrada de toda demanda de **mudança**. Consulta factual ao repo
-pula o gate. O default escolhido pelo modelo não é o default do usuário —
-lacuna preenchida em silêncio é requisito inventado.
+Portão de entrada de toda demanda de **mudança**; consulta factual ao repo pula o gate.
+O default escolhido pelo modelo não é o do usuário — lacuna preenchida em silêncio é requisito inventado.
 
 ## Quando usar / não usar
 
-Mudança não trivial; objetivo, escopo, contexto, restrição ou aceite incompletos; delegação que precisa decidir sem voltar a perguntar.
-Não usar para consulta factual, leitura de estado, análise somente leitura, pentest autorizado ou tarefa trivial sem mudança de contrato.
-Pacote portátil: `SKILL.md`, `assets/`, `references/`, `scripts/` e `fixtures/` viajam juntos; sem dependência de runner ou arquivo específico de repo.
+Usar antes de criar, alterar, corrigir ou refatorar algo não trivial com objetivo,
+escopo, contexto, restrição ou aceite incompletos, ou para delegação que precise
+decidir sem voltar a perguntar. Não usar para consulta factual, leitura de estado,
+análise somente leitura, pentest autorizado ou tarefa trivial sem mudança de
+contexto ou contrato. Pacote portátil: `SKILL.md`, `assets/`, `references/`,
+`scripts/` e `fixtures/` viajam juntos, sem depender de arquivo de repo
+específico, runner de teste ou ferramenta que possa faltar.
 
 ## Stage 0 — contexto antes do score
 
 Antes de contar E1..E6, nesta ordem:
 
 1. **Brain literal:** `brain_search(query=<prompt do usuário, literal>, top_k=3)`.
-   Paráfrase já é interpretação — não reescreva a query.
-   Se a ferramenta não existir ou não responder, diga explicitamente que o
-   brain está indisponível e continue apenas com fatos observáveis do prompt
-   e do projeto. Nunca simule resultado, path ou citação do brain.
+   Paráfrase já é interpretação — não reescreva a query. Sem ferramenta ou
+   resposta, declare a limitação e siga com fatos observáveis; nunca simule
+   resultado, path ou citação do brain.
 2. **Probe do projeto (somente leitura):** instruções, manifests,
    documentação, regras e nomes de diretório que **existem de fato** no
    ambiente. Cite `arquivo:linha` para cada fato usado. Não presuma a presença
    de nenhum arquivo específico.
 
-Saída do Stage 0: fatos citáveis (`arquivo:linha` ou brain path) para o
-`<context>`. O probe **nunca** preenche lacuna do usuário — só diz onde a
-demanda cai. Nada é escrito.
+Saída: fatos citáveis (`arquivo:linha` ou brain path) para o `<context>`; o probe
+**nunca** preenche lacuna do usuário e nada é escrito.
 
 ## Os 6 elementos
 
@@ -134,4 +135,5 @@ comportamentais usam os fixtures incluídos.
 
 ## Arquivos do pacote
 
-`SKILL.md` · `assets/` · `references/` · `scripts/` · `fixtures/` (10 prompts + 4 output fixtures). Todos viajam juntos; não copie apenas o SKILL.md.
+`SKILL.md` · `assets/` · `references/` · `scripts/` · `fixtures/` (10 prompts + 4
+output fixtures) viajam juntos; nunca copie só o `SKILL.md` para outro projeto.

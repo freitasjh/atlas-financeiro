@@ -53,6 +53,7 @@ export const DENY_PICCO_ABSENT = "picco-tag-absent";
 export const DENY_PICCO_NONEMPTY = "picco-tag-nonempty";
 export const DENY_COMPLETED_NO_EVIDENCE = "completed-no-evidence";
 export const DENY_FRONTEND_EVIDENCE = "frontend-evidence-missing";
+export const DENY_UTILIZATION = "utilization-evidence-missing";
 export const DENY_CONTRAPROVE_DIVERGENT = "contraprove-divergent";
 export const DENY_CONTRAPROVE_TIMEOUT = "contraprove-timeout";
 export const DENY_PREV_CYCLE = "prev-cycle-not-completed";
