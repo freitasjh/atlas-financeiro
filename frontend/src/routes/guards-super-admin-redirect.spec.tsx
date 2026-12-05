@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 
 const { from, getSession } = vi.hoisted(() => ({
@@ -20,10 +20,11 @@ vi.mock("@/lib/supabase", () => ({
   },
 }))
 
-// Boot pendurado de propósito: o teste controla a transição via `signIn`.
+// Boot pendurado de propósito (initSession nunca resolve + timers falsos, sem
+// o timeout de 10 s disparar): o teste controla a transição via `signIn`.
 vi.mock("@/session/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/session/session")>()
-  return { ...actual, refreshCheck: vi.fn(() => new Promise(() => {})) }
+  return { ...actual, initSession: vi.fn(() => new Promise(() => {})) }
 })
 
 import "@/i18n"
@@ -90,6 +91,7 @@ function signIn(user: { id: string; email: string | null; role?: string | null }
 
 describe("RequireSession — redirect de super_admin para o control plane", () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     cleanup()
     tenantRenderCount = 0
     from.mockReset()
@@ -127,9 +129,10 @@ describe("RequireSession — redirect de super_admin para o control plane", () =
 
     signIn({ id: "admin-1", email: "admin@esticagrana.com" })
 
-    await waitFor(() => {
-      expect(screen.getByTestId("internal")).toBeTruthy()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
     })
+    expect(screen.getByTestId("internal")).toBeTruthy()
     expect(screen.queryByTestId("tenant")).toBeNull()
   })
 
@@ -139,9 +142,10 @@ describe("RequireSession — redirect de super_admin para o control plane", () =
 
     signIn({ id: "demo-1", email: "demo@esticagrana.com" })
 
-    await waitFor(() => {
-      expect(screen.getByTestId("tenant")).toBeTruthy()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
     })
+    expect(screen.getByTestId("tenant")).toBeTruthy()
     expect(screen.queryByTestId("internal")).toBeNull()
   })
 

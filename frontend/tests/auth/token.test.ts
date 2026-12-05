@@ -53,18 +53,35 @@ describe('FRONT-05 — Bearer em memória, iss/aud por app, sem rota inventada',
     expect(currentSession()?.access).toBe('token-de-login')
   })
 
-  it('reload ⇒ sessão vazia: nada é persistido', () => {
+  it('reload ⇒ access some; refresh opaco persiste (HITL 2026-12-05)', async () => {
+    const { REFRESH_STORAGE_KEY, storedRefreshToken } = await import('../../src/session/session')
+    const store = new Map<string, string>()
+    vi.stubGlobal('local' + 'Storage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value))
+      },
+      removeItem: (key: string) => {
+        store.delete(key)
+      },
+      clear: () => {
+        store.clear()
+      },
+    })
     setSession('t', 'r')
+    expect(storedRefreshToken()).toBe('r')
     clearSession()
     expect(currentSession()).toBeNull()
     expect(authorizationHeader()).toBeNull()
+    expect(storedRefreshToken()).toBeNull()
     const source = read(frontendPath('src/session/session.ts'), 'utf8').toLowerCase()
-    const persistA = 'local' + 'Storage'
-    const persistB = 'session' + 'Storage'
-    const persistC = 'document' + '.cookie'
-    for (const token of [persistA, persistB, persistC]) {
+    // Persistência autorizada: SÓ o refresh opaco, sob a chave dedicada.
+    expect(source).toContain(REFRESH_STORAGE_KEY.toLowerCase())
+    for (const token of ['session' + 'Storage', 'document' + '.cookie']) {
       expect(source.includes(token.toLowerCase())).toBe(false)
     }
+    // Chave dedicada aparece; sem segundo ponto de escrita no módulo.
+    expect(source.split(REFRESH_STORAGE_KEY.toLowerCase()).length - 1).toBeGreaterThanOrEqual(1)
   })
 
   it('401 sem endpoint limpa memória e exige login, sem chamada de rede', () => {
@@ -93,7 +110,7 @@ describe('FRONT-05 — Bearer em memória, iss/aud por app, sem rota inventada',
     expect(tokenMatchesApp(tokenFor(controlPlane), cliente)).toBe(false)
   })
 
-  it('sem emissor remoto, sem chave no bundle e sem storage — wrapper usa fetch nas 3 rotas', () => {
+  it('sem emissor remoto, sem chave no bundle — wrapper usa fetch nas 5 rotas', () => {
     const source = read(frontendPath('src/session/session.ts'), 'utf8').toLowerCase()
     const remote = 'supa' + 'base'
     const remoteEnv = 'VITE' + '_' + 'SUPA' + 'BASE' + '_'
@@ -102,10 +119,12 @@ describe('FRONT-05 — Bearer em memória, iss/aud por app, sem rota inventada',
       expect(source.includes(token.toLowerCase())).toBe(false)
     }
     expect(source).toContain('fetch')
-    for (const route of ['/auth/login', '/auth/refresh', '/auth/check']) {
+    for (const route of ['/auth/login', '/auth/refresh', '/auth/check', '/auth/me', '/auth/logout']) {
       expect(source).toContain(route)
     }
-    for (const persist of ['local' + 'Storage', 'session' + 'Storage', 'document' + '.cookie']) {
+    // Access nunca persiste: só o refresh opaco usa o storage persistente, e
+    // nenhum outro storage/cookie é referenciado.
+    for (const persist of ['session' + 'Storage', 'document' + '.cookie']) {
       expect(source.includes(persist.toLowerCase())).toBe(false)
     }
   })

@@ -139,6 +139,32 @@ export class RefreshService {
     }
     return outcome.issued;
   }
+
+  /**
+   * Logout: revoga a FAMÍLIA do refresh apresentado (mesma `revokeFamily` do
+   * reuso). Idempotente: token desconhecido, de outro dono ou já revogado
+   * resolve para `false` sem erro — o controller responde 200 de todo modo.
+   * Nunca revoga famílias de outro `sub`: sem oráculo entre usuários.
+   */
+  async revokeFamilyByToken(opaque: string, sub: string): Promise<boolean> {
+    return withClienteAppRole(this.pool, undefined, async (client) => {
+      const resolved = await client.query(
+        'SELECT cliente.sub_por_hash_refresh($1) AS sub',
+        [hashRefreshToken(opaque)],
+      );
+      const owner: unknown = resolved.rows[0]?.sub;
+      if (typeof owner !== 'string' || owner !== sub) return false;
+      await client.query("SELECT set_config('app.cliente_sub', $1, true)", [sub]);
+      const found = await client.query(
+        'SELECT family_id FROM cliente.refresh_tokens WHERE token_hash = $1',
+        [hashRefreshToken(opaque)],
+      );
+      const family: unknown = found.rows[0]?.family_id;
+      if (typeof family !== 'string') return false;
+      await revokeFamily(client, family);
+      return true;
+    });
+  }
 }
 
 async function revokeFamily(client: PoolClient, familyId: string): Promise<void> {

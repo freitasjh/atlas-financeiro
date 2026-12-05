@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/supabase'
 import { setDefaultAccountRequest, setDefaultAccountResponse } from '@/contract/v1'
-import { authorizationHeader, onUnauthorized } from '@/session/session'
+import { fetchWithAuth } from '@/session/session'
 import {
   accountSchema,
   accountUpdateSchema,
@@ -27,9 +27,9 @@ export interface AccountCreate {
 }
 
 // ADR-001 RF-03 — a promoção migrada fala com o endpoint Nest do app dono.
-// `session.ts` expõe `authorizationHeader`/`onUnauthorized`, mas mantém
-// `API_BASE` privado; espelhamos a mesma resolução (env → dev :3001 →
-// same-origin) até existir um helper compartilhado fora desta fatia.
+// Auth via `fetchWithAuth` (Bearer + 1 retry em 401 + limpeza); `API_BASE`
+// segue espelhado (env → dev :3001 → same-origin) até existir um helper
+// compartilhado fora desta fatia.
 const API_BASE =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
   (import.meta.env.DEV ? 'http://localhost:3001' : '')
@@ -37,27 +37,19 @@ const SET_DEFAULT_ACCOUNT_URL = `${API_BASE}/accounts/set-default`
 
 /**
  * Promoção de conta principal via `POST /accounts/set-default` (contrato v1).
- * Sucesso = 204 sem corpo; 401 limpa a sessão em memória; 404 = account-not-found.
+ * Sucesso = 204 sem corpo; 401 persistente (após 1 refresh) = unauthenticated.
  */
 async function setDefaultAccount(accountId: string): Promise<void> {
   const request = setDefaultAccountRequest.safeParse({ accountId })
   if (!request.success) throw new Error('invalid-account-id')
 
-  const authorization = authorizationHeader()
-  const response = await fetch(SET_DEFAULT_ACCOUNT_URL, {
+  const response = await fetchWithAuth(SET_DEFAULT_ACCOUNT_URL, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(authorization ? { Authorization: authorization } : {}),
-    },
-    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request.data),
   })
 
-  if (response.status === 401) {
-    onUnauthorized()
-    throw new Error('unauthenticated')
-  }
+  if (response.status === 401) throw new Error('unauthenticated')
   if (response.status === 404) throw new Error('account-not-found')
   if (!response.ok) throw new Error(`set-default-failed:${response.status}`)
 

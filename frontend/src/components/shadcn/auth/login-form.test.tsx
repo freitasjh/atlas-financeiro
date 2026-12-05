@@ -84,7 +84,25 @@ describe("signInSchema", () => {
 
 describe("LoginForm — transporte via fetch e sessão em memória", () => {
   beforeEach(() => {
+    const store = new Map<string, string>()
+    vi.stubGlobal("localStorage", {
+      get length() {
+        return store.size
+      },
+      key: (index: number) => [...store.keys()][index] ?? null,
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value))
+      },
+      removeItem: (key: string) => {
+        store.delete(key)
+      },
+      clear: () => {
+        store.clear()
+      },
+    })
     clearSession()
+    localStorage.clear()
     fetchMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
     window.location.hash = ""
@@ -93,17 +111,21 @@ describe("LoginForm — transporte via fetch e sessão em memória", () => {
   afterEach(() => {
     cleanup()
     clearSession()
+    try {
+      localStorage.clear()
+    } catch {
+      // sem storage no ambiente: nada a limpar
+    }
     vi.unstubAllGlobals()
   })
 
-  it("whenLoginSucceeds_thenTokensLiveOnlyInMemory", async () => {
+  it("whenLoginSucceeds_thenAccessInMemoryAndRefreshPersisted", async () => {
     fetchMock.mockResolvedValue(loginResponse())
-    const setItem = vi.spyOn(Storage.prototype, "setItem")
 
     await submitLogin()
     await waitFor(() => expect(currentSession()).not.toBeNull())
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // O form faz retryInit pós-login: /auth/login + /auth/me.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toContain("/auth/login")
     expect(init.method).toBe("POST")
@@ -113,8 +135,11 @@ describe("LoginForm — transporte via fetch e sessão em memória", () => {
     })
     expect(currentSession()).toEqual({ access: accessToken(), refresh: "refresh-opaco" })
     expect(authorizationHeader()).toBe(`Bearer ${accessToken()}`)
-    expect(setItem).not.toHaveBeenCalled()
-    setItem.mockRestore()
+    // HITL 2026-12-05: refresh opaco persiste; access nunca.
+    expect(localStorage.getItem("atlas-cliente-refresh")).toBe("refresh-opaco")
+    for (let i = 0; i < localStorage.length; i += 1) {
+      expect(localStorage.getItem(localStorage.key(i) as string)).not.toContain(accessToken())
+    }
   })
 
   it("whenUnauthorized_thenMemoryCleared", async () => {

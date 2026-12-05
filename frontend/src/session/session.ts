@@ -2,6 +2,10 @@ import {
   checkResponse,
   loginRequest,
   loginResponse,
+  logoutRequest,
+  meEnvelope,
+  refreshRequest,
+  refreshResponse,
 } from "@/contract/v1"
 
 export const JWT_ALGORITHM = 'ES256' as const
@@ -30,23 +34,57 @@ const API_BASE =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
   (import.meta.env.DEV ? 'http://localhost:3001' : '')
 
-/** Únicas rotas de auth do contrato v1 (ADR-001 §3). */
+/** Únicas rotas de auth do contrato v1 (ADR-001 §3 + fechamento de sessão). */
 export const AUTH_ROUTES = {
   login: `${API_BASE}/auth/login`,
   refresh: `${API_BASE}/auth/refresh`,
   check: `${API_BASE}/auth/check`,
+  me: `${API_BASE}/auth/me`,
+  logout: `${API_BASE}/auth/logout`,
 } as const
+
+/**
+ * Única chave persistida (HITL 2026-12-05): só o refresh opaco vai ao
+ * localStorage. O access nunca persiste — vive só na variável de módulo.
+ */
+export const REFRESH_STORAGE_KEY = 'atlas-cliente-refresh'
+
+function storage(): Storage | null {
+  try {
+    // happy-dom 21 não expõe o global; lookup dinâmico cobre browser + stub.
+    const candidate = (globalThis as { localStorage?: Storage | undefined }).localStorage
+    return candidate ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Refresh opaco salvo (sobrevive ao F5); access nunca aparece aqui. */
+export function storedRefreshToken(): string | null {
+  return storage()?.getItem(REFRESH_STORAGE_KEY) ?? null
+}
+
+function writeStoredRefresh(token: string | null): void {
+  const store = storage()
+  if (!store) return
+  if (token) store.setItem(REFRESH_STORAGE_KEY, token)
+  else store.removeItem(REFRESH_STORAGE_KEY)
+}
 
 interface MemorySession {
   access: string
   refresh: string | null
 }
 
-// Estado de módulo: volta vazio a cada reload. Nenhuma persistência.
+// Estado de módulo: volta vazio a cada reload. Só o refresh opaco persiste
+// (REFRESH_STORAGE_KEY); o F5 restaura a sessão via `initSession()`.
 let memory: MemorySession | null = null
 
 export function setSession(access: string, refresh: string | null = null): void {
   memory = { access, refresh }
+  // Sincroniza o espelho persistido: string gira, null remove (sem refresh
+  // obsoleto resgatável). Access nunca é escrito.
+  writeStoredRefresh(refresh)
 }
 
 export function currentSession(): Readonly<MemorySession> | null {
@@ -59,11 +97,12 @@ export function authorizationHeader(): string | null {
 
 export function clearSession(): void {
   memory = null
+  writeStoredRefresh(null)
 }
 
 export type UnauthorizedResult = 'login-required'
 
-// 401 do mesmo app: sem persistência → limpar memória e exigir login.
+// 401 do mesmo app: limpa memória + refresh persistido e exige login.
 export function onUnauthorized(): UnauthorizedResult {
   clearSession()
   return 'login-required'
@@ -121,6 +160,174 @@ export async function login(email: string, password: string): Promise<LoginResul
   }
 }
 
+export type RefreshResult =
+  | { ok: true }
+  | { ok: false; reason: 'login-required' | 'network-error' }
+
+/**
+ * `POST /auth/refresh` com o refresh salvo (localStorage, fallback memória).
+ * Gira os dois tokens; falha de credencial limpa tudo, 429/5xx preserva
+ * (transitório — o guard oferece retry sem derrubar a sessão).
+ */
+export async function refreshSession(): Promise<RefreshResult> {
+  const stored = storedRefreshToken() ?? memory?.refresh ?? null
+  if (!stored) {
+    onUnauthorized()
+    return { ok: false, reason: 'login-required' }
+  }
+  const request = refreshRequest.safeParse({ refreshToken: stored })
+  if (!request.success) {
+    onUnauthorized()
+    return { ok: false, reason: 'login-required' }
+  }
+
+  try {
+    const response = await fetch(AUTH_ROUTES.refresh, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      body: JSON.stringify(request.data),
+    })
+
+    if (response.status === 429 || (response.status >= 500 && response.status < 600)) {
+      return { ok: false, reason: 'network-error' }
+    }
+    if (!response.ok) {
+      onUnauthorized()
+      return { ok: false, reason: 'login-required' }
+    }
+
+    const parsed = refreshResponse.safeParse(await response.json())
+    if (
+      !parsed.success ||
+      !tokenMatchesApp(parsed.data.data.accessToken, CLIENTE_APP_IDENTITY)
+    ) {
+      clearSession()
+      return { ok: false, reason: 'login-required' }
+    }
+    setSession(parsed.data.data.accessToken, parsed.data.data.refreshToken)
+    return { ok: true }
+  } catch {
+    return { ok: false, reason: 'network-error' }
+  }
+}
+
+function mergeHeaders(
+  source: RequestInit['headers'],
+  access: string | null,
+): Record<string, string> {
+  const headers: Record<string, string> = {}
+  if (source instanceof Headers) {
+    source.forEach((value, key) => {
+      headers[key] = value
+    })
+  } else if (Array.isArray(source)) {
+    for (const [key, value] of source) headers[key] = value
+  } else if (source) {
+    Object.assign(headers, source)
+  }
+  if (access) headers.Authorization = `Bearer ${access}`
+  return headers
+}
+
+/**
+ * Wrapper das chamadas Nest do app cliente: injeta o Bearer da memória; em
+ * 401 tenta 1 refresh e repete a chamada original. 401 persistente limpa tudo
+ * (`onUnauthorized`); falha transitória do refresh preserva a sessão e
+ * devolve o 401 original para o chamador decidir (retry do guard).
+ */
+export async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = (access: string | null): Promise<Response> =>
+    fetch(url, { ...init, headers: mergeHeaders(init.headers, access), credentials: 'omit' })
+
+  const first = await send(memory?.access ?? null)
+  if (first.status !== 401) return first
+
+  const refreshed = await refreshSession()
+  if (!refreshed.ok) {
+    if (refreshed.reason === 'login-required') onUnauthorized()
+    return first
+  }
+  const retry = await send(memory?.access ?? null)
+  if (retry.status === 401) onUnauthorized()
+  return retry
+}
+
+export interface SessionUser {
+  id: string
+  email: string
+  role: string
+}
+
+export type MeResult =
+  | { ok: true; me: SessionUser }
+  | { ok: false; reason: 'login-required' | 'network-error' }
+
+/** `GET /auth/me` via wrapper (com retry em 401) — dono do e-mail real. */
+export async function getMe(): Promise<MeResult> {
+  if (!memory && !storedRefreshToken()) return { ok: false, reason: 'login-required' }
+
+  try {
+    const response = await fetchWithAuth(AUTH_ROUTES.me, { method: 'GET' })
+    if (response.status === 401) return { ok: false, reason: 'login-required' }
+    if (!response.ok) return { ok: false, reason: 'network-error' }
+    const parsed = meEnvelope.safeParse(await response.json())
+    if (!parsed.success) return { ok: false, reason: 'network-error' }
+    return { ok: true, me: parsed.data.data }
+  } catch {
+    return { ok: false, reason: 'network-error' }
+  }
+}
+
+/**
+ * `POST /auth/logout` best-effort (idempotente no servidor) + limpeza local.
+ * Nunca lança: mesmo sem rede a sessão local é encerrada.
+ */
+export async function logout(): Promise<void> {
+  const access = memory?.access ?? null
+  const refresh = storedRefreshToken() ?? memory?.refresh ?? null
+  try {
+    if (access && refresh) {
+      const body = logoutRequest.safeParse({ refreshToken: refresh })
+      if (body.success) {
+        await fetch(AUTH_ROUTES.logout, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${access}`,
+          },
+          credentials: 'omit',
+          body: JSON.stringify(body.data),
+        })
+      }
+    }
+  } catch {
+    // best-effort: revogação remota falhou, limpeza local prossegue.
+  } finally {
+    clearSession()
+  }
+}
+
+export type InitSessionResult =
+  | { status: 'authenticated' }
+  | { status: 'login-required' }
+  | { status: 'network-error' }
+
+/**
+ * Boot (F5): com sessão em memória nada faz; com refresh salvo tenta o
+ * refresh silencioso; sem refresh exige login. Nunca lança.
+ */
+export async function initSession(): Promise<InitSessionResult> {
+  if (memory) return { status: 'authenticated' }
+  if (!storedRefreshToken()) return { status: 'login-required' }
+  try {
+    const refreshed = await refreshSession()
+    if (refreshed.ok) return { status: 'authenticated' }
+    return { status: refreshed.reason }
+  } catch {
+    return { status: 'network-error' }
+  }
+}
 /**
  * `GET /auth/check` com o access em memória. 401 limpa tudo; 403 significa
  * AuthGuard aprovado e RolesGuard negado nesta rota — sem refresh e sem logout.
