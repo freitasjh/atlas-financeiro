@@ -32,7 +32,7 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 | `Quality` (= *QA*, id 10048) | Testing | P5 | QA independente `READY_FOR_P5` |
 | `Fechada` (= *Done*, id 6) | Completed | P6 | merge humano + archive + traceability ≥80% |
 
-**Tradução automática do Jira (confirmada via API em 2026-12-05):** `In Progress → Em andamento`, `In Review → Em análise`, `QA → Quality`, `Done → Fechada`. (`GQ` id 10047 é status extra do projeto, fora do mapa.) O harness usa `status_aliases` em `harness.config.json` para aceitar ambos os nomes. ⚠️ `Em andamento` está categorizado como `done` no Jira — o gate **não** pode usar a categoria para inferir conclusão; usar apenas o nome mapeado.
+**Tradução automática do Jira (confirmada via API em 2026-12-05):** `In Progress → Em andamento`, `In Review → Em análise`, `QA → Quality`, `Done → Fechada`. (`GQ` id 10047 é status extra do projeto, fora do mapa.) O harness usa `status_aliases` em `harness.config.json` para aceitar ambos os nomes. Categorias validadas via `listJiraStatuses` em 2026-12-05: `Em andamento` e `indeterminate` (corrigido pelo usuário).
 
 **Regras de ouro**
 1. `workflow-state.json` é a **fonte de verdade** de fase; Jira é espelho.

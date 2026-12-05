@@ -73,7 +73,7 @@
         "Fechada": "Completed"
       },
       "mirror_only": true,
-      "note": "Traducao automatica do Jira: In Progress -> Em andamento (10037), In Review -> Em analise (10046), QA -> Quality (10048), Done -> Fechada (6). GQ (10047) e status extra do projeto, fora do mapa. Em andamento e categoria done no Jira - usar nome/alias, nunca categoria.",
+      "note": "Traducao automatica do Jira: In Progress -> Em andamento (10037), In Review -> Em analise (10046), QA -> Quality (10048), Done -> Fechada (6). GQ (10047) e status extra do projeto, fora do mapa. Categorias validadas via listJiraStatuses em 2026-12-05.",
       "cloud_id": "8d017064-10d1-4a2c-8b3b-3d909c0e6747",
       "site": "nexionsystem.atlassian.net",
       "issue_types": [
