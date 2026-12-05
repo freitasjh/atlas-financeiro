@@ -68,6 +68,7 @@ import type { CategoryView } from "../model/category.adapter"
 export interface CategoriesTableProps {
   rows: CategoryView[]
   totalCount?: number
+  usageUnavailable?: boolean
   onEdit: (category: CategoryView) => void
   onRequestDelete: (category: CategoryView) => void
   className?: string
@@ -88,6 +89,7 @@ const columnHelper = createColumnHelper<typeof features, CategoryView>()
 export function CategoriesTable({
   rows,
   totalCount,
+  usageUnavailable = false,
   onEdit,
   onRequestDelete,
   className,
@@ -244,7 +246,7 @@ export function CategoriesTable({
         cell: ({ row }) => {
           return (
             <div className="text-right font-mono text-xs sm:text-sm font-semibold tabular-nums text-foreground">
-              {row.original.usageCount}
+              {usageUnavailable ? '—' : row.original.usageCount}
             </div>
           )
         },
@@ -256,10 +258,12 @@ export function CategoriesTable({
         header: () => <span className="sr-only">{t("categories.colActions")}</span>,
         cell: ({ row }) => {
           const item = row.original
-          const blocked = item.isSystem || item.usageCount > 0
-          const blockReason = item.isSystem
-            ? t("categories.systemProtectedReason")
-            : t("categories.deleteDisabledReason")
+          const blocked = usageUnavailable || item.isSystem || item.usageCount > 0
+          const blockReason = usageUnavailable
+            ? t("categories.removeError")
+            : item.isSystem
+              ? t("categories.systemProtectedReason")
+              : t("categories.deleteDisabledReason")
 
           return (
             <div className="flex justify-end pr-1" onClick={(e) => e.stopPropagation()}>
@@ -323,7 +327,7 @@ export function CategoriesTable({
         enableHiding: false,
       }),
     ])
-  }, [t, usageSort, onEdit, onRequestDelete])
+  }, [t, usageSort, usageUnavailable, onEdit, onRequestDelete])
 
   const table = useTable({
     data: rows,

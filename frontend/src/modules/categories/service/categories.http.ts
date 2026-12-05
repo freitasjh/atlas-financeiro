@@ -43,8 +43,9 @@ export class CategoryInUseError extends Error {
 export class CategoryFieldError extends Error {
   readonly field: string
 
-  constructor(field: string, message: string) {
-    super(`${field}: ${message}`)
+  constructor(field: string, _message: string) {
+    // Nomeia o campo sem ecoar a mensagem crua do corpo (RF-05/NFR-03).
+    super(`invalid-field:${field}`)
     this.name = 'CategoryFieldError'
     this.field = field
   }

@@ -7,6 +7,8 @@ import {
   DEBT_MARKER,
   debtHits,
   debtManifest,
+  DEBT_DECLARED_OUTSIDE_INVENTORY,
+  DEBT_MIGRATED_FROM_INVENTORY,
   frontendPath,
   secretPatternHits,
   type FrontendFile,
@@ -47,6 +49,17 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
     const token = 'supa' + 'base'
     for (const rel of manifest.files) {
+      const abs = frontendPath(rel)
+      expect(existsSync(abs), `${rel} inexistente`).toBe(true)
+      if (DEBT_MIGRATED_FROM_INVENTORY.includes(rel)) {
+        expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} ainda acoplado`).toBe(
+          false,
+        )
+        continue
+      }
+      expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} sem acoplamento`).toBe(true)
+    }
+    for (const rel of DEBT_DECLARED_OUTSIDE_INVENTORY) {
       const abs = frontendPath(rel)
       expect(existsSync(abs), `${rel} inexistente`).toBe(true)
       expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} sem acoplamento`).toBe(true)

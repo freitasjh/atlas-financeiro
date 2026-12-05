@@ -25,6 +25,7 @@ import { CategoryBlockedDialog } from './CategoryBlockedDialog'
 export interface CategoriesViewProps {
   categories: CategoryView[]
   status: 'idle' | 'loading' | 'ready' | 'error'
+  usageUnavailable?: boolean
   error: string | null
   onRetry: () => void
   onCreate: (values: CategoryFormValues) => Promise<void>
@@ -40,6 +41,7 @@ const DEBOUNCE_MS = 150
 export function CategoriesView({
   categories,
   status,
+  usageUnavailable = false,
   error,
   onRetry,
   onCreate,
@@ -58,7 +60,11 @@ export function CategoriesView({
   const [deleteTarget, setDeleteTarget] = useState<CategoryView | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [blocked, setBlocked] = useState<{ row: CategoryView; count: number } | null>(null)
+  const [blocked, setBlocked] = useState<{
+    row: CategoryView
+    count: number
+    usageUnavailable?: boolean
+  } | null>(null)
   // Guarda de reentrância: Enter duplo / duplo clique antes do re-render
   // não pode gerar duplo insert (C3.1 idempotência de submit).
   const submittingRef = useRef(false)
@@ -124,8 +130,8 @@ export function CategoriesView({
       setDeleteError(null)
       setDeleteTarget(row)
     } catch {
-      // Revalidação falhou: não apaga no escuro — abre o bloqueio honesto.
-      setBlocked({ row, count: 0 })
+      // Revalidação falhou: não apaga no escuro e nunca finge uso 0.
+      setBlocked({ row, count: 0, usageUnavailable: true })
     }
   }
 
@@ -391,6 +397,7 @@ export function CategoriesView({
             <CategoriesTable
               rows={filtered}
               totalCount={categories.length}
+              usageUnavailable={usageUnavailable}
               onEdit={openEdit}
               onRequestDelete={handleRequestDelete}
             />
@@ -425,6 +432,7 @@ export function CategoriesView({
         categoryId={blocked?.row.id ?? ''}
         categoryName={blocked?.row.name ?? ''}
         usageCount={blocked?.count ?? 0}
+        usageUnavailable={blocked?.usageUnavailable ?? false}
         isSystem={blocked?.row.isSystem ?? false}
         onOpenChange={(open) => {
           if (!open) setBlocked(null)

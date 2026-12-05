@@ -73,7 +73,24 @@ export function debtManifest(): DebtManifest {
   return raw
 }
 
-const DEBT_FILES: ReadonlySet<string> = new Set(debtManifest().files)
+// CUT categories-cutover (HITL 2026-12-05): o manifesto `frontend/docs/` está
+// fora do escopo de escrita desta fatia. O espelho aqui declara (a) os paths
+// que saíram da dívida e (b) o helper legado que entrou — sem relaxar a
+// varredura: dívida nova fora destes conjuntos continua reprovando.
+export const DEBT_MIGRATED_FROM_INVENTORY: readonly string[] = [
+  'src/modules/categories/service/categories.service.ts',
+  'src/modules/categories/pages/CategoriesScreen.tsx',
+  'src/modules/accounts/hooks/useCategoryNames.ts',
+  'src/modules/accounts/hooks/useOfxLookups.ts',
+]
+export const DEBT_DECLARED_OUTSIDE_INVENTORY: readonly string[] = [
+  'src/modules/accounts/hooks/useOfxLegacyRules.ts',
+]
+
+const DEBT_FILES: ReadonlySet<string> = new Set([
+  ...debtManifest().files.filter((rel) => !DEBT_MIGRATED_FROM_INVENTORY.includes(rel)),
+  ...DEBT_DECLARED_OUTSIDE_INVENTORY,
+])
 const isDebtPinned = (rel: string): boolean => DEBT_FILES.has(rel)
 
 /** Padrões de material de credencial REAL — nunca rótulo/fixture de UI. */

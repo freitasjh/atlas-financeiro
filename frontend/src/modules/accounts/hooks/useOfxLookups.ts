@@ -1,7 +1,8 @@
-// O3 amarelo (a) — lookups reais do OFX: categories + rules do usuário.
-// RLS via client; erro → fallback vazio honesto (sem categorias fantasmas).
+// O3 amarelo (a) — lookups reais do OFX: categorias via fachada HTTP e
+// rules via helper legado. Erro → fallback vazio honesto (sem categorias fantasmas).
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { listCategories } from '@/modules/categories/service/categories.service'
+import { loadLegacyRules } from './useOfxLegacyRules'
 import type { StagingCategory } from '../components/ImportStagingTable'
 import type { RuleLike } from '@/lib/rules/applyRules'
 
@@ -22,21 +23,10 @@ export function useOfxLookups(open: boolean): OfxLookups {
     setLoaded(false)
     async function load(): Promise<void> {
       try {
-        const [cats, rls] = await Promise.all([
-          supabase.from('categories').select('id,name').order('name'),
-          supabase.from('rules').select('keyword,target_category_id,priority').order('priority'),
-        ])
+        const [rows, legacyRules] = await Promise.all([listCategories(), loadLegacyRules()])
         if (cancelled) return
-        const catRows = (cats.error ? [] : (cats.data ?? [])) as Array<{ id: string; name: string }>
-        const ruleRows = (rls.error ? [] : (rls.data ?? [])) as Array<{
-          keyword: string
-          target_category_id: string
-          priority: number
-        }>
-        setCategories(catRows.map((c) => ({ id: c.id, name: c.name })))
-        setRules(
-          ruleRows.map((r) => ({ keyword: r.keyword, category_id: r.target_category_id, priority: r.priority })),
-        )
+        setCategories(rows.map((row) => ({ id: row.id, name: row.name })))
+        setRules(legacyRules)
       } catch {
         if (!cancelled) {
           setCategories([])
@@ -50,7 +40,7 @@ export function useOfxLookups(open: boolean): OfxLookups {
     return () => {
       cancelled = true
     }
-  }, [open ])
+  }, [open])
 
   return { categories, rules, loaded }
 }
