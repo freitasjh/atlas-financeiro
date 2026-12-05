@@ -4,9 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * RF-08 — legado intocado: nenhum arquivo de `frontend/`/`supabase/` editado ou
- * removido, `POST /accounts/set-default` preservado e nenhum consumidor troca
- * de origem. Cutover continua bloqueado; nenhuma linha legada é copiada.
+ * RF-08 — legado protegido: só os paths da allow-list da migração podem mudar
+ * em `frontend/`; `supabase/` segue com zero diff e nenhum arquivo é removido.
+ * `POST /accounts/set-default` preservado; nenhuma linha legada é copiada.
  */
 const ROOT = path.resolve(process.cwd(), '..');
 const SRC = path.resolve(process.cwd(), 'apps/cliente/src/accounts');
@@ -22,6 +22,20 @@ const MIGRATION_006 = path.resolve(
   'migrations/006_cliente_accounts_frontend.sql',
 );
 
+// Allow-list explícita da migração (ADR migração-transferência). Paths com `/`
+// final são prefixes; os demais são arquivos exatos. Qualquer outro path de
+// `frontend/` — e todo `supabase/` — continua reprovando.
+const ALLOWED_MIGRATION_PATHS = [
+  'frontend/src/contract/v1.ts',
+  'frontend/src/modules/accounts/service/accounts.service.ts',
+  'frontend/src/modules/accounts/store/accounts.store.ts',
+  'frontend/src/modules/accounts/service/__tests__/',
+  'frontend/src/modules/transactions/service/',
+  'frontend/src/modules/transactions/store/',
+  'frontend/docs/debt-files.json',
+  'frontend/tests/',
+];
+
 function git(args: string[]): string {
   return execFileSync('git', args, {
     cwd: ROOT,
@@ -30,9 +44,23 @@ function git(args: string[]): string {
   });
 }
 
+function outsideAllowList(paths: string[]): string[] {
+  return paths.filter(
+    (p) =>
+      !ALLOWED_MIGRATION_PATHS.some((allowed) =>
+        allowed.endsWith('/') ? p.startsWith(allowed) : p === allowed,
+      ),
+  );
+}
+
 describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado', () => {
-  it('whenDiffIsFilteredToLegacy_thenNoEditOrDeletionExists', () => {
-    expect(git(['diff', '--name-only', '--', 'frontend', 'supabase']).trim()).toBe('');
+  it('whenDiffIsFilteredToLegacy_thenOnlyAllowListedPathsChange', () => {
+    const changed = git(['diff', '--name-only', '--', 'frontend', 'supabase'])
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(outsideAllowList(changed)).toEqual([]);
+    expect(git(['diff', '--name-only', '--', 'supabase']).trim(), 'supabase intocado').toBe('');
     expect(
       git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']).trim(),
     ).toBe('');

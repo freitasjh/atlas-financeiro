@@ -4,9 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * RF-08 — legado intocado e cutover bloqueado: nenhum arquivo de `frontend/`/
- * `supabase/` removido ou editado; rotas existentes inalteradas; nenhum
- * consumidor troca de origem; a borda nova não importa Supabase.
+ * RF-08 — legado protegido e cutover bloqueado: só os paths da allow-list da
+ * migração podem mudar em `frontend/`; `supabase/` segue com zero diff e nada
+ * é removido; rotas existentes inalteradas; borda nova sem Supabase.
  */
 const ROOT = path.resolve(process.cwd(), '..');
 const SRC = path.resolve(process.cwd(), 'apps/cliente/src/transactions');
@@ -17,6 +17,24 @@ const LEGACY_TRANSACTIONS = path.join(
 );
 const LEGACY_SCREEN = path.join(ROOT, 'frontend/src/modules/accounts/pages/BankAccountsScreen.tsx');
 
+// Allow-list explícita da migração (ADR migração-transferência). Paths com `/`
+// final são prefixes; os demais são arquivos exatos. Qualquer outro path de
+// `frontend/` — e todo `supabase/` — continua reprovando.
+const ALLOWED_MIGRATION_PATHS = [
+  'frontend/src/contract/v1.ts',
+  'frontend/src/modules/accounts/service/accounts.service.ts',
+  'frontend/src/modules/accounts/store/accounts.store.ts',
+  'frontend/src/modules/accounts/service/__tests__/',
+  'frontend/src/modules/transactions/service/',
+  'frontend/src/modules/transactions/store/',
+  'frontend/docs/debt-files.json',
+  'frontend/tests/',
+];
+const LEGACY_TX_HTTP = path.join(
+  ROOT,
+  'frontend/src/modules/transactions/service/transactions.http.ts',
+);
+
 function git(args: string[]): string {
   return execFileSync('git', args, {
     cwd: ROOT,
@@ -25,12 +43,26 @@ function git(args: string[]): string {
   });
 }
 
+function outsideAllowList(paths: string[]): string[] {
+  return paths.filter(
+    (p) =>
+      !ALLOWED_MIGRATION_PATHS.some((allowed) =>
+        allowed.endsWith('/') ? p.startsWith(allowed) : p === allowed,
+      ),
+  );
+}
+
 describe('RF-08 — legado intocado, leitura preservada, cutover bloqueado', () => {
-  it('whenDiffIsFilteredToLegacy_thenNoDeletionOrEditExists', () => {
+  it('whenDiffIsFilteredToLegacy_thenOnlyAllowListedPathsChange', () => {
+    const changed = git(['diff', '--name-only', '--', 'frontend', 'supabase'])
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(outsideAllowList(changed)).toEqual([]);
+    expect(git(['diff', '--name-only', '--', 'supabase']).trim(), 'supabase intocado').toBe('');
     expect(git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']).trim()).toBe(
       '',
     );
-    expect(git(['diff', '--name-only', '--', 'frontend', 'supabase']).trim()).toBe('');
   });
 
   it('whenLegacyFilesAreInspected_thenTheyStillExistUnchanged', () => {
@@ -38,6 +70,37 @@ describe('RF-08 — legado intocado, leitura preservada, cutover bloqueado', () 
     expect(readFileSync(LEGACY_TRANSACTIONS, 'utf8')).toContain('executeInternalTransfer');
     expect(existsSync(LEGACY_SCREEN), 'tela de contas').toBe(true);
     expect(readFileSync(LEGACY_SCREEN, 'utf8')).not.toMatch(/\/transactions\/transfer/);
+  });
+
+  it('whenTransactionsServiceIsInspected_thenFacadeUsesHttpAndNoLegacyCrud', () => {
+    const facade = readFileSync(LEGACY_TRANSACTIONS, 'utf8');
+    const client = readFileSync(LEGACY_TX_HTTP, 'utf8');
+    expect(facade).toContain('executeInternalTransfer');
+    expect(facade).not.toMatch(/@supabase/);
+    expect(client).toContain('fetchWithAuth');
+    expect(client).toContain('/transactions');
+    expect(client).not.toMatch(/@supabase/);
+    // CRUD legado via Supabase proibido; Supabase só seria aceito em compute/recalc.
+    const source = `${facade}\n${client}`;
+    const markers = [
+      'export async function listTransactions',
+      'export async function createTransaction',
+      'export async function updateTransaction',
+      'export async function deleteTransaction',
+      'export async function setTransactionReconciled',
+      'export async function transferInternal',
+      'export async function computeTransactionTotals',
+      'export async function recalcTransaction',
+    ];
+    const hits = markers
+      .map((m) => ({ m, i: source.indexOf(m) }))
+      .filter(({ i }) => i >= 0)
+      .sort((a, b) => a.i - b.i);
+    for (const { m, i } of hits) {
+      if (/compute|recalc/i.test(m)) continue;
+      const slice = source.slice(i, hits.find((h) => h.i > i)?.i ?? source.length);
+      expect(slice, `${m} não pode usar Supabase legado`).not.toMatch(/supabase|from\(['"]transactions['"]\)/);
+    }
   });
 
   it('whenReadAndWriteRoutesAreInspected_thenExistingOnesAreStillDeclared', () => {
