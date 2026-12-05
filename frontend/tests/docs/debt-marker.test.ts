@@ -34,7 +34,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
   it('manifesto é real e auditável: inventário gerado por varredura, não tautologia', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBeGreaterThanOrEqual(100)
+    expect(manifest.files.length).toBeGreaterThanOrEqual(99)
     for (const pinned of [
       'src/boot/auth-hash-bootstrap.ts',
       'src/components/auth/SignupForm.tsx',

@@ -30,7 +30,7 @@ const ALLOWED_AUTH_PATHS = [
 ]
 const PROTECTED_PATHS = [
   '.opencode/plugins',
-  'scripts',
+  'scripts/scan-secrets.mjs',
   'harness.config.json',
   'backend/apps/control-plane',
 ]

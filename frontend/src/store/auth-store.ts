@@ -32,6 +32,7 @@ interface AuthState {
   reLoginRequired: boolean
   init: () => Promise<void>
   retryInit: () => Promise<void>
+  syncFromMemory: () => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -114,6 +115,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         initialized: true,
       })
     }
+  },
+
+  async syncFromMemory() {
+    // Após login no contrato v1, a sessão já está em memória. Busca o
+    // e-mail real via /auth/me antes de autenticar o store.
+    const me = await getMe()
+    if (!me.ok) {
+      set({ status: 'unauthenticated', user: null, error: null, reLoginRequired: true, initialized: true })
+      return
+    }
+    set({ status: 'authenticated', user: { id: me.me.id, email: me.me.email, role: me.me.role }, error: null, reLoginRequired: false, initialized: true })
   },
 
   async retryInit() {

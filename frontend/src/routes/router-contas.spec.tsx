@@ -9,6 +9,23 @@ const { getSession } = vi.hoisted(() => ({
 }))
 
 const fromMock = vi.hoisted(() => vi.fn())
+const accountRow = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Conta corrente",
+  type: "checking",
+  initialBalanceCents: 100000,
+  currentBalanceCents: 100000,
+  color: null,
+  institution: null,
+  agency: null,
+  accountNumber: null,
+  accountDigit: null,
+  isDefault: false,
+  connectionStatus: "manual",
+}
+
+const fetchMock = vi.hoisted(() => vi.fn())
+
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
@@ -40,7 +57,7 @@ function accountsFromMock() {
         Promise.resolve({
           data: [
             {
-              id: "acc-1",
+              id: "11111111-1111-4111-8111-111111111111",
               user_id: "u1",
               name: "Conta corrente",
               type: "checking",
@@ -66,6 +83,13 @@ function accountsFromMock() {
 
 describe("whenContasClicked_thenHashRouteShowsBankAccountsView", () => {
   beforeEach(() => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => ({ version: "v1", data: [accountRow] }),
+    } as Response)
+    vi.stubGlobal("fetch", fetchMock)
     getSession.mockReset()
     fromMock.mockReset()
     cleanup()

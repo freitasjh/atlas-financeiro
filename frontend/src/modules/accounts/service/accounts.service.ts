@@ -1,10 +1,18 @@
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/supabase'
-import { setDefaultAccountRequest, setDefaultAccountResponse } from '@/contract/v1'
+import {
+  accountEnvelope,
+  accountListEnvelope,
+  accountWriteConflictEnvelope,
+  createAccountRequest,
+  fieldErrorEnvelopeSchema,
+  updateAccountRequest,
+  type AccountItem,
+  type CreateAccountRequest,
+  type UpdateAccountRequest,
+} from '@/contract/v1'
 import { fetchWithAuth } from '@/session/session'
 import {
-  accountSchema,
-  accountUpdateSchema,
   deltasForAccount,
   recalcAccountBalance,
   type TxDeltaRow,
@@ -33,88 +41,88 @@ export interface AccountCreate {
 const API_BASE =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
   (import.meta.env.DEV ? 'http://localhost:3001' : '')
-const SET_DEFAULT_ACCOUNT_URL = `${API_BASE}/accounts/set-default`
+const ACCOUNTS_URL = `${API_BASE}/accounts`
 
-/**
- * Promoção de conta principal via `POST /accounts/set-default` (contrato v1).
- * Sucesso = 204 sem corpo; 401 persistente (após 1 refresh) = unauthenticated.
- */
-async function setDefaultAccount(accountId: string): Promise<void> {
-  const request = setDefaultAccountRequest.safeParse({ accountId })
-  if (!request.success) throw new Error('invalid-account-id')
+type HttpResponse = Response
 
-  const response = await fetchWithAuth(SET_DEFAULT_ACCOUNT_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request.data),
+async function sendAccounts(path: string, init: RequestInit): Promise<HttpResponse> {
+  const response = await fetchWithAuth(`${ACCOUNTS_URL}${path}`, {
+    ...init,
+    headers: {
+      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...((init.headers as Record<string, string> | undefined) ?? {}),
+    },
   })
-
   if (response.status === 401) throw new Error('unauthenticated')
-  if (response.status === 404) throw new Error('account-not-found')
-  if (!response.ok) throw new Error(`set-default-failed:${response.status}`)
+  return response
+}
 
-  // 204 sem corpo: valida o contrato vazio sem tentar ler `response.json()`.
-  setDefaultAccountResponse.parse(undefined)
+function errorForStatus(status: number, body: unknown): Error {
+  if (status === 400) {
+    const parsed = fieldErrorEnvelopeSchema.safeParse(body)
+    return new Error(parsed.success ? `invalid-field:${parsed.data.field}` : 'invalid-field')
+  }
+  if (status === 404) return new Error('account-not-found')
+  if (status === 409) {
+    const parsed = accountWriteConflictEnvelope.safeParse(body)
+    if (parsed.success && parsed.data.error === 'account-has-history') {
+      return new AccountHasHistoryError()
+    }
+    return new Error('account-conflict')
+  }
+  return new Error(`accounts-failed:${status}`)
+}
+
+function itemToRow(item: AccountItem): AccountRow {
+  return {
+    id: item.id,
+    user_id: '',
+    tenant_id: null,
+    name: item.name,
+    type: item.type,
+    initial_balance_cents: item.initialBalanceCents,
+    current_balance_cents: item.currentBalanceCents,
+    color: item.color,
+    institution: item.institution,
+    agency: item.agency,
+    account_number: item.accountNumber,
+    account_digit: item.accountDigit,
+    is_default: item.isDefault,
+    connection_status: item.connectionStatus,
+    created_at: '',
+    updated_at: '',
+  } as unknown as AccountRow
 }
 
 // FE-20 — service contas via supabase-js (único client).
 // Nunca escreve current_balance a partir de input: seed = initial (Σ=0) ou recalc.
 
 export async function listAccounts(): Promise<AccountRow[]> {
-  const { data, error } = await supabase.from('accounts').select('*').order('name')
-  if (error) throw error
-  return (data ?? []) as AccountRow[]
+  const response = await sendAccounts('', { method: 'GET' })
+  if (!response.ok) throw errorForStatus(response.status, await response.json().catch(() => null))
+  return accountListEnvelope.parse(await response.json()).data.map(itemToRow)
 }
 
 export async function createAccount(input: AccountCreate): Promise<AccountRow> {
-  const { data: user } = await supabase.auth.getUser()
-  const userId = user?.user?.id
-  if (!userId) throw new Error('unauthenticated')
-
-  // RN01 — validação única do contrato (BIGINT cents int >= 0) antes de escrever.
-  const parsed = accountSchema.parse({
+  const body: Record<string, unknown> = {
     name: input.name,
     type: input.type,
-    initial_balance_cents: input.initial_balance_cents,
+    initialBalanceCents: input.initial_balance_cents,
     color: input.color ?? null,
     institution: input.institution ?? null,
     agency: input.agency ?? null,
-    account_number: input.account_number ?? null,
-    account_digit: input.account_digit ?? null,
-    is_default: input.is_default ?? false,
-    connection_status: input.connection_status ?? 'manual',
+    accountNumber: input.account_number ?? null,
+    accountDigit: input.account_digit ?? null,
+    isDefault: input.is_default ?? false,
+    connectionStatus: input.connection_status ?? 'manual',
+  }
+  const request: CreateAccountRequest = createAccountRequest.parse(body)
+  const response = await sendAccounts('', {
+    method: 'POST',
+    body: JSON.stringify(request),
   })
-
-  // Conta principal é única por usuário (0045). A conta nasce SEM a flag e a
-  // promoção é uma RPC transacional (0046): nunca existe janela com duas
-  // principais e um insert recusado não apaga a preferência anterior.
-  // Seed derivado: sem lançamentos, saldo = inicial.
-  const { data, error } = await supabase
-    .from('accounts')
-    .insert({
-      user_id: userId,
-      name: parsed.name,
-      type: parsed.type,
-      initial_balance_cents: parsed.initial_balance_cents,
-      current_balance_cents: parsed.initial_balance_cents,
-      color: parsed.color ?? null,
-      institution: parsed.institution ?? null,
-      agency: parsed.agency ?? null,
-      account_number: parsed.account_number ?? null,
-      account_digit: parsed.account_digit ?? null,
-      is_default: false,
-      connection_status: parsed.connection_status ?? 'manual',
-    })
-    .select('*')
-    .single()
-  if (error) throw error
-
-  const row = data as AccountRow
-  if (!parsed.is_default) return row
-
-  // Erro da promoção não é engolido: a UI informa e nada fica ambíguo.
-  await setDefaultAccount(row.id)
-  return { ...row, is_default: true }
+  if (!response.ok) throw errorForStatus(response.status, await response.json().catch(() => null))
+  return itemToRow(accountEnvelope.parse(await response.json()).data)
 }
 
 export interface AccountUpdate {
@@ -141,33 +149,20 @@ function assertNonNegative(balance: number): number {
 }
 
 export async function updateAccount(id: string, patch: AccountUpdate): Promise<AccountRow> {
-  const { data: user } = await supabase.auth.getUser()
-  const userId = user?.user?.id
-  if (!userId) throw new Error('unauthenticated')
-
-  // current_balance/initial nunca entram no patch (saldo só via recalc).
-  const candidate: Record<string, unknown> = { name: patch.name, type: patch.type }
-  if (patch.institution !== undefined) candidate.institution = patch.institution
-  if (patch.agency !== undefined) candidate.agency = patch.agency
-  if (patch.account_number !== undefined) candidate.account_number = patch.account_number
-  if (patch.account_digit !== undefined) candidate.account_digit = patch.account_digit
-  const safe = accountUpdateSchema.parse(candidate)
-
-  // Ordem atômica por falha: saldo é recalculado ANTES do update e aborta se
-  // ficaria negativo — a conta não fica editada com saldo recusado pelo CHECK.
-  const balance = assertNonNegative(await computeAccountBalance(id))
-
-  const { data, error } = await supabase
-    .from('accounts')
-    .update(safe)
-    .eq('id', id)
-    .eq('user_id', userId)
-    .select('*')
-    .single()
-  if (error) throw error
-  const row = data as AccountRow
-  await writeAccountBalance(id, userId, balance)
-  return { ...row, current_balance_cents: balance }
+  const body: Record<string, unknown> = {}
+  if (patch.name !== undefined) body.name = patch.name
+  if (patch.type !== undefined) body.type = patch.type
+  if (patch.institution !== undefined) body.institution = patch.institution
+  if (patch.agency !== undefined) body.agency = patch.agency
+  if (patch.account_number !== undefined) body.accountNumber = patch.account_number
+  if (patch.account_digit !== undefined) body.accountDigit = patch.account_digit
+  const request: UpdateAccountRequest = updateAccountRequest.parse(body)
+  const response = await sendAccounts(`/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(request),
+  })
+  if (!response.ok) throw errorForStatus(response.status, await response.json().catch(() => null))
+  return itemToRow(accountEnvelope.parse(await response.json()).data)
 }
 
 // 0016 — o banco recusa a exclusão quando a cascata orfanaria compras de cartão
@@ -180,22 +175,11 @@ export class AccountHasHistoryError extends Error {
   }
 }
 
-function describeError(value: unknown): string {
-  if (value instanceof Error) return value.message
-  if (typeof value === 'object' && value !== null && 'message' in value) {
-    return String((value as { message: unknown }).message)
-  }
-  return String(value)
-}
 
 export async function deleteAccount(id: string): Promise<void> {
-  const { error } = await supabase.from('accounts').delete().eq('id', id)
-  if (!error) return
-  const message = describeError(error)
-  if (message.includes('account-has-history') || message.includes('card-has-history')) {
-    throw new AccountHasHistoryError()
-  }
-  throw error
+  const response = await sendAccounts(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (response.ok) return
+  throw errorForStatus(response.status, await response.json().catch(() => null))
 }
 
 interface TxRow {
