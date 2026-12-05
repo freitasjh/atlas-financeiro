@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen } from "@testing-library/react"
 import { I18nextProvider } from "react-i18next"
 
-const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }))
-vi.mock("@/lib/supabase", () => ({ supabase: { rpc, from } }))
+const { getDashboardKpis } = vi.hoisted(() => ({ getDashboardKpis: vi.fn() }))
+vi.mock("@/modules/dashboard/service/dashboard.http", () => ({ getDashboardKpis }))
 
 import i18n from "@/i18n"
 import enUS from "@/i18n/messages/en-US"
@@ -44,7 +44,6 @@ function kpiFixture(overrides: Record<string, unknown> = {}) {
     k1_liquidity_cents: 12550,
     k2_realized_expense_cents: 3400,
     k3_realized_income_cents: 8000,
-    k4_open_invoices_cents: 50000,
     k5_projected_balance_cents: 14000,
     mtd_current: {
       from: `${MONTH}-01`,
@@ -58,32 +57,19 @@ function kpiFixture(overrides: Record<string, unknown> = {}) {
       k2_realized_expense_cents: 3100,
       k3_realized_income_cents: 7500,
     },
+    monthlySeries: Array.from({ length: 12 }, (_, index) => ({
+      month: `2026-${String(index + 1).padStart(2, "0")}`,
+      incomeCents: index === 11 ? 8000 : 0,
+      expenseCents: index === 11 ? 3400 : 0,
+    })),
+    topCategories: [{ categoryId: "cat-a", totalCents: 3400 }],
+    hasAnyData: true,
     ...overrides,
   }
 }
 
-function renderOverview(
-  overrides: Record<string, unknown> = {},
-  options: { accounts?: number; transactions?: number } = {},
-) {
-  rpc.mockResolvedValue({ data: kpiFixture(overrides), error: null })
-  from.mockImplementation((table: string) => ({
-    select: vi.fn().mockResolvedValue(
-      table === "accounts"
-        ? { data: [], count: options.accounts ?? 1, error: null }
-        : {
-            data: Array.from({ length: options.transactions ?? 1 }, () => ({
-              amount_cents: 3400,
-              type: "expense",
-              is_transfer: false,
-              date: `${MONTH}-05`,
-              category_id: "cat-a",
-            })),
-            count: options.transactions ?? 1,
-            error: null,
-          },
-    ),
-  }))
+function renderOverview(overrides: Record<string, unknown> = {}) {
+  getDashboardKpis.mockResolvedValue(kpiFixture(overrides))
   return render(
     <I18nextProvider i18n={i18n}>
       <OverviewPage />
@@ -93,8 +79,7 @@ function renderOverview(
 
 beforeEach(async () => {
   await i18n.changeLanguage("pt-BR")
-  rpc.mockReset()
-  from.mockReset()
+  getDashboardKpis.mockReset()
 })
 
 afterEach(() => cleanup())
@@ -106,7 +91,8 @@ describe("DASH-15 — aceite executável do ADR-001 §10", () => {
 
     expect(await screen.findByText("R$ 125,50")).toBeTruthy()
     expect(SQL).toMatch(/coalesce\(sum\(a\.current_balance_cents\), 0\)::bigint/)
-    expect(rpc).toHaveBeenCalledWith("get_dashboard_kpis", { p_month: `${MONTH}-01` })
+    expect(getDashboardKpis).toHaveBeenCalledTimes(1)
+    expect(getDashboardKpis).toHaveBeenCalledWith()
   })
 
   it("2/11 · RN04: compra com invoice_id entra em K2; is_transfer=true não entra em K2/K3", async () => {
@@ -141,24 +127,20 @@ describe("DASH-15 — aceite executável do ADR-001 §10", () => {
     expect(await screen.findByText("R$ 80,00")).toBeTruthy()
   })
 
-  it("4/11 · I-02: K4=50000 exibido e K5 idêntico ao cenário sem fatura (sem K4 na fórmula)", async () => {
+  it("4/11 · I-02/D-01: K4 ausente mostra '—' e K5 não depende de fatura", async () => {
     const formula = SQL.match(/v_k5 := [^\n]+/)?.[0] ?? ""
     expect(formula).toContain("v_k1 + v_forecast_in - v_forecast_out")
     expect(formula).not.toContain("v_k4")
 
-    renderOverview({ k4_open_invoices_cents: 50000, k5_projected_balance_cents: 14000 })
+    renderOverview({ k5_projected_balance_cents: 14000 })
     expect(await screen.findByText("R$ 140,00")).toBeTruthy()
-    expect(screen.getByText("R$ 500,00")).toBeTruthy()
+    const invoices = screen.getByText(i18n.t("dashboard.openInvoices"))
+      .closest('[data-kpi="invoices"]') as HTMLElement
+    expect(invoices.textContent).toContain(i18n.t("dashboard.k4Unavailable"))
+    expect(invoices.textContent).not.toContain("R$")
     const projectedWith = screen.getByText(i18n.t("dashboard.projectedBalance"))
       .closest('[data-slot="kpi-card"]')?.textContent
-    cleanup()
-
-    renderOverview({ k4_open_invoices_cents: 0, k5_projected_balance_cents: 14000 })
-    expect(await screen.findByText("R$ 140,00")).toBeTruthy()
-    expect(screen.getByText("R$ 0,00")).toBeTruthy()
-    const projectedWithout = screen.getByText(i18n.t("dashboard.projectedBalance"))
-      .closest('[data-slot="kpi-card"]')?.textContent
-    expect(projectedWith).toBe(projectedWithout)
+    expect(projectedWith).toContain("R$ 140,00")
   })
 
   it("5/11 · RF-15: projectedBreakdown sem 'invoices'/'faturas em aberto' em pt-BR e en-US", () => {

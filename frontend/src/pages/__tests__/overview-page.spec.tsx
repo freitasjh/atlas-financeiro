@@ -5,63 +5,55 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { I18nextProvider } from "react-i18next"
 
-const { rpc, from } = vi.hoisted(() => ({
-  rpc: vi.fn(),
-  from: vi.fn(),
-}))
-
-vi.mock("@/lib/supabase", () => ({ supabase: { rpc, from } }))
+const { getDashboardKpis } = vi.hoisted(() => ({ getDashboardKpis: vi.fn() }))
+vi.mock("@/modules/dashboard/service/dashboard.http", () => ({ getDashboardKpis }))
 
 import i18n from "@/i18n"
 import { OverviewPage } from "@/pages/OverviewPage"
 
-const now = new Date()
-const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`
-const today = now.toISOString().slice(0, 10)
+const MONTH = "2026-12"
+const DAY = "2026-12-05"
 
-function kpis(overrides: Record<string, unknown> = {}) {
+function envelope(overrides: Record<string, unknown> = {}) {
   return {
-    month: `${monthKey}-01`,
-    as_of: today,
-    k1_liquidity_cents: 12509000,
-    k2_realized_expense_cents: 340000,
-    k3_realized_income_cents: 800000,
-    k4_open_invoices_cents: 50000,
-    k5_projected_balance_cents: 12700000,
-    mtd_current: {
-      from: `${monthKey}-01`,
-      to: today,
+    version: "v1",
+    data: {
+      month: `${MONTH}-01`,
+      as_of: DAY,
+      k1_liquidity_cents: 12509000,
       k2_realized_expense_cents: 340000,
       k3_realized_income_cents: 800000,
+      k5_projected_balance_cents: 12700000,
+      mtd_current: {
+        from: `${MONTH}-01`,
+        to: DAY,
+        k2_realized_expense_cents: 340000,
+        k3_realized_income_cents: 800000,
+      },
+      mtd_previous: {
+        from: "2026-11-01",
+        to: "2026-11-05",
+        k2_realized_expense_cents: 310000,
+        k3_realized_income_cents: 750000,
+      },
+      monthlySeries: Array.from({ length: 12 }, (_, index) => ({
+        month: `2026-${String(index + 1).padStart(2, "0")}`,
+        incomeCents: index === 11 ? 800000 : 0,
+        expenseCents: index === 11 ? 340000 : 0,
+      })),
+      topCategories: [{ categoryId: "cat-a", totalCents: 340000 }],
+      hasAnyData: true,
+      ...overrides,
     },
-    mtd_previous: {
-      from: "2026-10-01",
-      to: "2026-10-21",
-      k2_realized_expense_cents: 310000,
-      k3_realized_income_cents: 750000,
-    },
-    ...overrides,
   }
 }
 
-function mockSources(options: { accountCount?: number; transactions?: unknown[] } = {}) {
-  const accountCount = options.accountCount ?? 1
-  const transactions = options.transactions ?? [
-    {
-      amount_cents: 1200,
-      type: "expense",
-      is_transfer: false,
-      date: `${monthKey}-05`,
-      category_id: "cat-a",
-    },
-  ]
-  from.mockImplementation((table: string) => ({
-    select: vi.fn().mockResolvedValue(
-      table === "accounts"
-        ? { data: accountCount ? [{ id: "acc-1" }] : [], count: accountCount, error: null }
-        : { data: transactions, count: transactions.length, error: null },
-    ),
-  }))
+function mockEnvelope(options: { hasAnyData?: boolean; emptySeries?: boolean } = {}) {
+  const data = envelope(options.emptySeries
+    ? { monthlySeries: envelope().data.monthlySeries.map((p) => ({ ...p, incomeCents: 0, expenseCents: 0 })), topCategories: [] }
+    : {})
+  data.data.hasAnyData = options.hasAnyData ?? true
+  getDashboardKpis.mockResolvedValue(data.data)
 }
 
 function renderPage() {
@@ -74,26 +66,29 @@ function renderPage() {
 
 beforeEach(async () => {
   await i18n.changeLanguage("pt-BR")
-  rpc.mockReset()
-  from.mockReset()
-  rpc.mockResolvedValue({ data: kpis(), error: null })
-  mockSources()
+  getDashboardKpis.mockReset()
+  mockEnvelope()
 })
 
 afterEach(() => cleanup())
 
-describe("DASH-13 — rota / com dados reais", () => {
-  it("sem mocks/DataTable na rota e KPIs formatados a partir da RPC", async () => {
+describe("rota / com KPIs do Nest (0 Supabase)", () => {
+  it("sem mocks/DataTable na rota e sem chamada direta a Supabase/agregadores", () => {
     const source = readFileSync(join(__dirname, "..", "OverviewPage.tsx"), "utf8")
-    for (const forbidden of ["data.json", "<DataTable", "R$ 1,25M", "Novos clientes", "MRR", "NRR"]) {
-      expect(source, `mock residual: ${forbidden}`).not.toContain(forbidden)
+    for (const forbidden of [
+      "data.json", "<DataTable", "R$ 1,25M", "Novos clientes", "MRR", "NRR",
+      "supabase", "buildMonthlySeries", "buildTopCategories", "pageSize", "Authorization",
+    ]) {
+      expect(source, `residual: ${forbidden}`).not.toContain(forbidden)
     }
+  })
 
+  it("KPIs vêm do client v1, sem parâmetros na rota", async () => {
     const { container } = renderPage()
     expect(await screen.findByText("R$ 125.090,00")).toBeTruthy()
     expect(container.textContent).not.toContain("R$ 1,25M")
-    expect(container.textContent).not.toContain("Novos clientes")
-    expect(rpc).toHaveBeenCalledWith("get_dashboard_kpis", { p_month: `${monthKey}-01` })
+    expect(getDashboardKpis).toHaveBeenCalledTimes(1)
+    expect(getDashboardKpis).toHaveBeenCalledWith()
   })
 
   it("grid de 5 colunas com G1 em xl:col-span-7 e G2 em xl:col-span-5", async () => {
@@ -125,51 +120,58 @@ describe("DASH-13 — rota / com dados reais", () => {
     }
   })
 
+  it("K4 ausente no contrato: card mostra o travessão i18n, nunca moeda", async () => {
+    renderPage()
+    await screen.findByText("R$ 125.090,00")
+    const card = screen.getByText(i18n.t("dashboard.openInvoices"))
+      .closest('[data-kpi="invoices"]') as HTMLElement
+    expect(card.textContent).toContain(i18n.t("dashboard.k4Unavailable"))
+    expect(card.textContent).not.toContain("R$")
+  })
+
   it("com mtd_previous zerado não exibe badge de tendência", async () => {
-    rpc.mockResolvedValue({
-      data: kpis({
-        mtd_previous: {
-          from: "2026-10-01",
-          to: "2026-10-21",
-          k2_realized_expense_cents: 0,
-          k3_realized_income_cents: 0,
-        },
-      }),
-      error: null,
-    })
+    mockEnvelope()
+    getDashboardKpis.mockResolvedValue(envelope({
+      mtd_previous: {
+        from: "2026-11-01",
+        to: "2026-11-05",
+        k2_realized_expense_cents: 0,
+        k3_realized_income_cents: 0,
+      },
+    }).data)
     renderPage()
     await screen.findByText("R$ 125.090,00")
     expect(screen.queryByTestId("kpi-delta-chip")).toBeNull()
   })
 
   it("carregamento mostra skeleton com altura reservada", () => {
-    let resolveRpc: (value: unknown) => void = () => undefined
-    rpc.mockReturnValue(new Promise((resolve) => (resolveRpc = resolve)))
+    let resolve: (value: unknown) => void = () => undefined
+    getDashboardKpis.mockReturnValue(new Promise((done) => (resolve = done)))
     const { container } = renderPage()
 
     const grid = container.querySelector('[data-slot="kpi-grid"]')
     expect(grid?.getAttribute("aria-busy")).toBe("true")
     expect(container.querySelector(".min-h-36")?.className).toContain("motion-reduce:animate-none")
 
-    resolveRpc({ data: kpis(), error: null })
+    resolve(envelope().data)
   })
 
-  it("erro mostra dashboard.loadError + retry funcional", async () => {
-    rpc.mockResolvedValueOnce({ data: null, error: { message: "rpc indisponível" } })
-    renderPage()
+  it("503 fail-closed mostra alerta + retry funcional, sem corpo cru", async () => {
+    getDashboardKpis.mockRejectedValueOnce(new Error("dashboard-kpis-unavailable"))
+    const { container } = renderPage()
 
     const message = await screen.findByText(i18n.t("dashboard.loadError"))
     expect(message).toBeTruthy()
+    expect(container.textContent).not.toContain("dashboard-kpis-unavailable")
     const retry = screen.getByRole("button", { name: i18n.t("dashboard.retry") })
     expect(retry.className).toMatch(/min-h-11/)
     fireEvent.click(retry)
     await screen.findByText("R$ 125.090,00")
-    expect(rpc).toHaveBeenCalledTimes(2)
+    expect(getDashboardKpis).toHaveBeenCalledTimes(2)
   })
 
-  it("vazio por ausência de linhas: emptyPremium global único, sem curveEmpty/topEmpty", async () => {
-    rpc.mockResolvedValue({ data: kpis({ k1_liquidity_cents: 0, k2_realized_expense_cents: 0 }), error: null })
-    mockSources({ accountCount: 0, transactions: [] })
+  it("empty decidido por hasAnyData=false do backend", async () => {
+    mockEnvelope({ hasAnyData: false, emptySeries: true })
     renderPage()
 
     expect(await screen.findByText(i18n.t("dashboard.emptyPremium"))).toBeTruthy()
@@ -177,9 +179,18 @@ describe("DASH-13 — rota / com dados reais", () => {
     expect(screen.queryByText(i18n.t("dashboard.topEmpty"))).toBeNull()
   })
 
-  it("valor zero com linhas existentes não dispara empty global; charts mostram seus vazios locais", async () => {
-    rpc.mockResolvedValue({ data: kpis({ k1_liquidity_cents: 0, k2_realized_expense_cents: 0 }), error: null })
-    mockSources({ accountCount: 1, transactions: [] })
+  it("hasAnyData=true com séries zeradas mantém cards e mostra vazios locais", async () => {
+    const zeros = envelope().data.monthlySeries.map((point) => ({
+      ...point,
+      incomeCents: 0,
+      expenseCents: 0,
+    }))
+    getDashboardKpis.mockResolvedValue(envelope({
+      k1_liquidity_cents: 0,
+      k2_realized_expense_cents: 0,
+      monthlySeries: zeros,
+      topCategories: [],
+    }).data)
     renderPage()
 
     await screen.findAllByText("R$ 0,00")

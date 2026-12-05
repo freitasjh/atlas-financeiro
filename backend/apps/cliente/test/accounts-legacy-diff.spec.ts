@@ -25,6 +25,19 @@ const MIGRATION_006 = path.resolve(
 // Allow-list explícita da migração (ADR migração-transferência). Paths com `/`
 // final são prefixes; os demais são arquivos exatos. Qualquer outro path de
 // `frontend/` — e todo `supabase/` — continua reprovando.
+// Cutover dashboard-kpis-nest: paths adicionados SEM remover os anteriores.
+const DASHBOARD_MIGRATED_PATHS = [
+  'frontend/src/components/shadcn/dashboard/section-cards.stories.tsx',
+  'frontend/src/components/shadcn/dashboard/section-cards.tsx',
+  'frontend/src/components/shadcn/dashboard/__tests__/section-cards-k4.spec.tsx',
+  'frontend/src/i18n/messages/en-US.ts',
+  'frontend/src/i18n/messages/pt-BR.ts',
+  'frontend/src/lib/dashboard/types.ts',
+  'frontend/src/pages/OverviewPage.tsx',
+  'frontend/src/pages/__tests__/overview-dashboard-acceptance.spec.tsx',
+  'frontend/src/pages/__tests__/overview-page.spec.tsx',
+];
+
 const ALLOWED_MIGRATION_PATHS = [
   'frontend/src/contract/v1.ts',
   'frontend/src/modules/accounts/service/accounts.service.ts',
@@ -34,6 +47,7 @@ const ALLOWED_MIGRATION_PATHS = [
   'frontend/src/modules/transactions/store/',
   'frontend/docs/debt-files.json',
   'frontend/tests/',
+  ...DASHBOARD_MIGRATED_PATHS,
 ];
 
 function git(args: string[]): string {
@@ -64,6 +78,13 @@ describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado',
     expect(
       git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']).trim(),
     ).toBe('');
+  });
+
+  it('whenDashboardCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
+    for (const relative of DASHBOARD_MIGRATED_PATHS) {
+      const source = readFileSync(path.join(ROOT, relative), 'utf8');
+      expect(source, relative).not.toMatch(/@\/lib\/supabase|@supabase\/|supabase\.(rpc|from)\b/);
+    }
   });
 
   it('whenLegacyFilesAreInspected_thenTheyStillExist', () => {

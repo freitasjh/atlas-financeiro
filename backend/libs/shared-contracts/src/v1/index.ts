@@ -376,3 +376,65 @@ export const transferEnvelope = z.strictObject({
 
 export type TransferRequest = z.infer<typeof transferRequest>;
 export type TransferEnvelope = z.infer<typeof transferEnvelope>;
+
+// DASHBOARD KPIs (ADR-001 `dashboard-kpis-nest` §4/§5.2): acréscimo ADITIVO ao
+// v1. Dono exclusivamente de `Principal.sub`; nenhum campo de identidade entra
+// no payload. Todo `*_cents` é inteiro seguro (RN01); ausência de origem de
+// faturas não gera chave nem zero fabricado (D-01). Datas UTC/civil do gravador
+// (D-03), séries agregadas no backend (D-05).
+const kpiCents = z
+  .number()
+  .int()
+  .min(-Number.MAX_SAFE_INTEGER)
+  .max(Number.MAX_SAFE_INTEGER);
+const monthKey = z.string().regex(/^\d{4}-\d{2}$/);
+
+export const mtdWindowSchema = z.strictObject({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  k2_realized_expense_cents: kpiCents,
+  k3_realized_income_cents: kpiCents,
+});
+
+export const monthlySeriesPointSchema = z.strictObject({
+  month: monthKey,
+  incomeCents: kpiCents,
+  expenseCents: kpiCents,
+});
+
+export const topCategorySchema = z.strictObject({
+  categoryId: z.uuid().nullable(),
+  totalCents: kpiCents,
+});
+
+export const dashboardKpisResponse = z.strictObject({
+  month: z.iso.date(),
+  as_of: z.iso.date(),
+  k1_liquidity_cents: kpiCents,
+  k2_realized_expense_cents: kpiCents,
+  k3_realized_income_cents: kpiCents,
+  k5_projected_balance_cents: kpiCents,
+  mtd_current: mtdWindowSchema,
+  mtd_previous: mtdWindowSchema,
+  monthlySeries: z.array(monthlySeriesPointSchema).min(12).max(12),
+  topCategories: z.array(topCategorySchema).max(5),
+  hasAnyData: z.boolean(),
+});
+
+export const dashboardKpisEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: dashboardKpisResponse,
+});
+
+// Aliases pedidos pela fatia: mesmas referências, nenhuma chave duplicada.
+export const kpiResponse = dashboardKpisResponse;
+export const kpiEnvelope = dashboardKpisEnvelope;
+export const kpiSeriesSchema = monthlySeriesPointSchema;
+
+export type MtdWindow = z.infer<typeof mtdWindowSchema>;
+export type MonthlySeriesPoint = z.infer<typeof monthlySeriesPointSchema>;
+export type TopCategory = z.infer<typeof topCategorySchema>;
+export type DashboardKpisResponse = z.infer<typeof dashboardKpisResponse>;
+export type DashboardKpisEnvelope = z.infer<typeof dashboardKpisEnvelope>;
+export type KpiResponse = DashboardKpisResponse;
+export type KpiEnvelope = DashboardKpisEnvelope;

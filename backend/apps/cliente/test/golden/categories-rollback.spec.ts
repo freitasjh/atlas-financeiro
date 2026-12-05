@@ -28,14 +28,16 @@ import {
  * RF-07 — rollback aditivo. A fixture `frozen` é congelada por humano; o
  * caminho legado volta a servir e o golden repete 0 diff em status/corpo.
  *
- * O legado real de `categories` é o service Supabase do frontend
- * (`frontend/src/modules/categories/service/categories.service.ts`) falando com
- * `public.categories`. O banco legado não é montado nesta suíte; o adaptador
- * abaixo reproduz fielmente a semântica do service (dono por `user_id`,
- * `ORDER BY name`, contagem de uso em lote, `category-not-found`, delete só com
- * uso 0) sobre `cliente.categories`, sob o MESMO perfil C2 da borda
- * (`cliente_app_role` + `app.cliente_sub`). É adaptação de superfície, não de
- * contrato: os outcomes normalizados são comparados à fixture congelada.
+ * A superfície legada de `categories` hoje é a fachada HTTP
+ * (`frontend/src/modules/categories/service/categories.service.ts`), que
+ * preserva as assinaturas do antigo service Supabase e delega ao cliente v1.
+ * O banco legado não é montado nesta suíte; o adaptador abaixo reproduz
+ * fielmente a semântica congelada (dono por `user_id`, `ORDER BY name`,
+ * contagem de uso em lote, `category-not-found`, delete só com uso 0) sobre
+ * `cliente.categories`, sob o MESMO perfil C2 da borda (`cliente_app_role` +
+ * `app.cliente_sub`). É adaptação de superfície, não de contrato: os outcomes
+ * normalizados são comparados à fixture congelada. Rollback aditivo mantém a
+ * fachada e os consumidores; nenhuma substituta é apagada.
  *
  * Nenhum `DROP`/`DELETE FROM`/`TRUNCATE` no diff de rollback; nada de
  * `frontend/`/`supabase/` deletado; service legado e os 4 consumidores
@@ -447,7 +449,11 @@ describe('RF-07 — rollback aditivo (legado reassume, golden 0 diff)', () => {
     ]) {
       expect(source, `${operation} preservado no legado`).toContain(`function ${operation}`);
     }
-    expect(source, 'legado continua no Supabase').toMatch(/@\/lib\/supabase/);
+    expect(source, 'fachada legada preservada e delegando ao cliente HTTP v1').toMatch(
+      /from '\.\/categories\.http'/,
+    );
+    expect(source, 'contrato v1 preservado na fachada').toContain('@/contract/v1');
+    expect(source, 'sem acoplamento Supabase reintroduzido').not.toMatch(/@\/lib\/supabase/);
 
     expect(existsSync(STORE), 'store preservado').toBe(true);
     const store = readFileSync(STORE, 'utf8');
