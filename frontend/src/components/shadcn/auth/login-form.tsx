@@ -99,7 +99,7 @@ export function LoginForm({
     if (onSuccess) onSuccess()
     // A sessão vive em memória; o guard lê o auth store. Sem re-init, o
     // redirect para "#/" volta para /login porque `user` ainda é null.
-    await useAuthStore.getState().retryInit()
+    useAuthStore.getState().syncFromMemory()
     window.location.hash = redirectTo ?? "#/"
   }
 
