@@ -24,7 +24,9 @@
     }
   },
   "mcp": {
-    "required": []
+    "required": [
+      "composio"
+    ]
   },
   "protectedPaths": [
     ".opencode/plugins/**",
@@ -52,5 +54,33 @@
   "evidence": {
     "path": "harness/",
     "schema": ".agents/schemas/harness-report.schema.json"
+  },
+  "integrations": {
+    "jira": {
+      "enabled": false,
+      "toolkit": "jira",
+      "project_key": null,
+      "required_connection": "composio:jira",
+      "status_map": {
+        "Backlog": "Discovery",
+        "Discovery": "Discovery",
+        "Ready for Development": "Planning",
+        "Development Ready": "Planning",
+        "In Progress": "Execution",
+        "In Review": "Testing",
+        "QA": "Testing",
+        "Done": "Completed"
+      },
+      "mirror_only": true,
+      "note": "Requer composio link jira + project key real. Handoff: jira_issue_key/jira_status."
+    },
+    "github": {
+      "enabled": true,
+      "repo": "freitasjh/atlas-financeiro",
+      "base_branch": "develop",
+      "pr_title_pattern": "[{issue_key}] {title}",
+      "merge_human_only": true,
+      "note": "PRs via gh CLI; merge humano obrigatorio; compare URL no ADR."
+    }
   }
 }
