@@ -1,41 +1,35 @@
+// RF-02/RF-09 — promoção de principal via rota Nest, 1 chamada atômica.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// ADR-002 / E2.1 — wrapper de promoção de cartão principal via RPC.
-// O cliente nunca monta as duas UPDATEs: 1 round-trip, erro nomeado propagado.
-
-const sbMocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }))
-vi.mock('@/lib/supabase', () => ({
-  supabase: { from: sbMocks.from, rpc: sbMocks.rpc },
-}))
-
-beforeEach(() => {
-  sbMocks.from.mockReset()
-  sbMocks.rpc.mockReset()
+const http = vi.hoisted(() => ({ setDefaultCardHttp: vi.fn() }))
+vi.mock('../cards.http', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../cards.http')>()
+  return { ...actual, ...http }
 })
 
-describe('whenSetDefaultCardRuns_thenSingleRpcCallIsMade', () => {
-  it('chama set_default_card com p_card_id em uma única chamada, sem UPDATEs no cliente', async () => {
-    sbMocks.rpc.mockResolvedValue({ data: null, error: null })
-    const { setDefaultCard } = await import('../credit-cards.service')
-    await expect(setDefaultCard('c-1')).resolves.toBeUndefined()
-    expect(sbMocks.rpc).toHaveBeenCalledTimes(1)
-    expect(sbMocks.rpc).toHaveBeenCalledWith('set_default_card', { p_card_id: 'c-1' })
-    expect(sbMocks.from).not.toHaveBeenCalled()
+import { CardNotFoundError, setDefaultCard } from '../credit-cards.service'
+
+const CARD = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
+
+beforeEach(() => http.setDefaultCardHttp.mockReset())
+
+describe('setDefaultCard — fachada', () => {
+  it('delega a promoção em uma única chamada, sem UPDATEs no cliente', async () => {
+    http.setDefaultCardHttp.mockResolvedValue(undefined)
+    await expect(setDefaultCard(CARD)).resolves.toBeUndefined()
+    expect(http.setDefaultCardHttp).toHaveBeenCalledTimes(1)
+    expect(http.setDefaultCardHttp).toHaveBeenCalledWith(CARD)
   })
 
-  it('card-not-found vira CardNotFoundError com rótulo exato', async () => {
-    sbMocks.rpc.mockResolvedValue({ data: null, error: { message: 'card-not-found', code: 'P0001' } })
-    const { setDefaultCard, CardNotFoundError } = await import('../credit-cards.service')
-    await expect(setDefaultCard('c-404')).rejects.toBeInstanceOf(CardNotFoundError)
-    await expect(setDefaultCard('c-404')).rejects.toMatchObject({
-      name: 'CardNotFoundError',
-      message: 'card-not-found',
-    })
+  it('card-not-found preserva classe e rótulo exato', async () => {
+    http.setDefaultCardHttp.mockRejectedValueOnce(new CardNotFoundError())
+    const rejected = setDefaultCard(CARD)
+    await expect(rejected).rejects.toBeInstanceOf(CardNotFoundError)
+    await expect(rejected).rejects.toMatchObject({ message: 'card-not-found' })
   })
 
   it('erro desconhecido propaga sem mascarar', async () => {
-    sbMocks.rpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
-    const { setDefaultCard } = await import('../credit-cards.service')
-    await expect(setDefaultCard('c-1')).rejects.toMatchObject({ message: 'connection reset' })
+    http.setDefaultCardHttp.mockRejectedValueOnce(new Error('connection reset'))
+    await expect(setDefaultCard(CARD)).rejects.toMatchObject({ message: 'connection reset' })
   })
 })

@@ -43,6 +43,8 @@ describe('RF-04 — contrato v1 de transactions', () => {
       accountId: '22222222-2222-4222-8222-222222222222',
       categoryId: null,
       installmentPlanId: null,
+      invoiceId: null,
+      installmentNumber: null,
       amountCents: 12_34,
       type: 'expense',
       description: '',

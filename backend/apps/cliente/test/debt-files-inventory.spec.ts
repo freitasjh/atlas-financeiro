@@ -38,7 +38,7 @@ const MIGRATED_AUTH: readonly string[] = [
   'src/store/auth-store.ts',
 ];
 
-/** Saídas do CRUD accounts→Nest e categories-cutover (fachada HTTP, sem token). */
+/** Saídas do CRUD accounts→Nest, categories e cards-cutover (fachada HTTP, sem token). */
 const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/modules/accounts/service/__tests__/accounts-create.spec.ts',
   'src/modules/accounts/service/__tests__/accounts-update.spec.ts',
@@ -47,6 +47,12 @@ const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/modules/categories/pages/CategoriesScreen.tsx',
   'src/modules/accounts/hooks/useCategoryNames.ts',
   'src/modules/accounts/hooks/useOfxLookups.ts',
+  'src/modules/credit-cards/pages/CardsScreen.tsx',
+  'src/modules/credit-cards/service/credit-cards.service.ts',
+  'src/modules/credit-cards/service/__tests__/card-purchase.spec.ts',
+  'src/modules/credit-cards/service/__tests__/credit-cards-guards.spec.ts',
+  'src/modules/credit-cards/service/__tests__/credit-cards.service.spec.ts',
+  'src/modules/credit-cards/service/__tests__/set-default-card.spec.ts',
 ];
 
 /** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
@@ -68,13 +74,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (96 entradas + 6 saídas migradas + 7 HTTP Nest)', () => {
+describe('AUTH-13 — inventário de dívida honesto (90 entradas + 6 saídas migradas + 13 HTTP Nest)', () => {
   it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(96);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(96);
+    expect(manifest.files).toHaveLength(90);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(90);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);

@@ -152,8 +152,9 @@ async function throwForStatus(response: Response): Promise<never> {
   throw new Error(`transactions-failed:${response.status}`)
 }
 
-// O contrato não expõe user_id/fitid/invoice_id/split_group_id; a projeção
-// preenche os campos legados que os adapters/statement ainda consomem.
+// O contrato não expõe user_id/fitid/split_group_id; a projeção preenche os
+// campos legados que os adapters/statement ainda consomem. `invoice_id` e
+// `installment_number` vêm do item v1 e alimentam a tabela da fatura.
 function itemToRow(item: TransactionItem): TransactionRow {
   return {
     id: item.id,
@@ -167,9 +168,9 @@ function itemToRow(item: TransactionItem): TransactionRow {
     dedup_hash: null,
     description: item.description,
     fitid: null,
-    installment_number: null,
+    installment_number: item.installmentNumber,
     installment_plan_id: item.installmentPlanId,
-    invoice_id: null,
+    invoice_id: item.invoiceId,
     is_transfer: item.isTransfer,
     reconciled: item.reconciled,
     split_group_id: null,
@@ -194,6 +195,8 @@ function transferRow(
       accountId,
       categoryId: null,
       installmentPlanId: null,
+      invoiceId: null,
+      installmentNumber: null,
       amountCents,
       type,
       description,

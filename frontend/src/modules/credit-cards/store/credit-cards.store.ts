@@ -4,6 +4,7 @@ import {
   deleteCreditCard,
   listCreditCards,
   listInvoicesByCard,
+  setDefaultCard,
   updateCreditCard,
   type CreditCardRow,
   type InvoiceRow,
@@ -11,7 +12,7 @@ import {
 import type { CreditCardInput, CreditCardUpdateInput } from '../model/credit-card'
 
 // C1.3 — store cartões (zustand): load/create/update/delete + silent + cache
-// de faturas por cartão. Saldo/devedor exibido vem do banco (recalc/RPC).
+// de faturas por cartão. Saldo/devedor exibido vem das rotas Nest (v1).
 
 interface LoadOptions {
   // `silent` não troca o status (evita skeleton em refresh pós-mutação).
@@ -30,6 +31,7 @@ interface CreditCardsState {
   create: (input: CreditCardInput) => Promise<CreditCardRow>
   update: (id: string, patch: CreditCardUpdateInput) => Promise<CreditCardRow>
   remove: (id: string) => Promise<void>
+  setDefault: (id: string) => Promise<void>
   selectCard: (id: string) => void
 }
 
@@ -88,6 +90,11 @@ export const useCreditCardsStore = create<CreditCardsState>((set, get) => ({
     const invoicesByCard = { ...get().invoicesByCard }
     delete invoicesByCard[id]
     set({ cards: get().cards.filter((c) => c.id !== id), invoicesByCard })
+  },
+
+  async setDefault(id) {
+    await setDefaultCard(id)
+    set({ cards: get().cards.map((c) => ({ ...c, is_default: c.id === id })) })
   },
 
   selectCard(id) {

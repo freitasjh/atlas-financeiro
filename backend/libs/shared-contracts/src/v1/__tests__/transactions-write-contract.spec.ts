@@ -118,6 +118,8 @@ describe('RF-07 — contrato v1 de escrita de transactions', () => {
       accountId: ACCOUNT,
       categoryId: null,
       installmentPlanId: null,
+      invoiceId: null,
+      installmentNumber: null,
       amountCents: 100,
       type: 'expense',
       description: '',

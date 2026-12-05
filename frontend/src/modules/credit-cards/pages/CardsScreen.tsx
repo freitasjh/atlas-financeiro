@@ -23,8 +23,8 @@ import { useCategoriesStore } from '@/modules/categories/store/categories.store'
 import { useAccountsStore } from '@/modules/accounts/store/accounts.store'
 import { useTransactionsStore } from '@/modules/transactions/store/transactions.store'
 
-// /cartoes alimentada pelo Supabase via stores + adapters.
-// Dinheiro em BIGINT cents; pagamento via RPC (valor calculado no servidor).
+// /cartoes alimentada pelas fachadas v1 via stores + adapters.
+// Dinheiro em BIGINT cents; pagamento e saldo decididos no servidor.
 
 // Alvo de pagamento: modo consolidado ('') nunca paga — exige seleção de
 // cartão antes de abrir o diálogo (evita quitar a fatura errada do ciclo).
@@ -53,6 +53,7 @@ export function CardsScreen() {
   const createCard = useCreditCardsStore((state) => state.create)
   const updateCard = useCreditCardsStore((state) => state.update)
   const removeCard = useCreditCardsStore((state) => state.remove)
+  const setDefault = useCreditCardsStore((state) => state.setDefault)
 
   const loadAccounts = useAccountsStore((state) => state.load)
   const accountRows = useAccountsStore((state) => state.accounts)
@@ -202,9 +203,12 @@ export function CardsScreen() {
     if (isConsolidated) throw new Error('select-card-first')
     await payInvoice({ invoiceId: target.id, accountId, date })
     toast.success(t('cards.transfer.success'))
+    // Saldo é debitado na mesma transação do pagamento (servidor): recarregar
+    // contas pela fachada Nest reflete o débito sem recalc local (R-G).
     await Promise.all([
       loadInvoices(target.credit_card_id, { silent: true }),
       loadTransactions({ pageSize: 1000, silent: true }),
+      loadAccounts({ silent: true }),
     ])
   }
 
@@ -235,7 +239,14 @@ export function CardsScreen() {
     await Promise.all([
       loadInvoices(selectedCardId, { silent: true }),
       loadTransactions({ pageSize: 1000, silent: true }),
+      loadAccounts({ silent: true }),
     ])
+  }
+
+  async function handleSetPrincipal(id: string): Promise<void> {
+    await setDefault(id)
+    setPrincipalCardId(id)
+    toast.success(t('cards.saved'))
   }
 
   function handleExport() {
@@ -304,7 +315,7 @@ export function CardsScreen() {
       onUpdateCard={handleUpdate}
       onDeleteCard={handleDelete}
       onArchiveCard={(id) => setArchivedIds((previous) => [...previous, id])}
-      onSetPrincipal={setPrincipalCardId}
+      onSetPrincipal={(id) => void handleSetPrincipal(id)}
       onPayInvoice={handlePay}
       onPurchase={handlePurchase}
     />

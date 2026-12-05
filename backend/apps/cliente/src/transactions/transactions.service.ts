@@ -36,13 +36,15 @@ export const CATEGORY_NOT_FOUND = 'category-not-found';
 /** `40P01` deadlock / `40001` serialização ⇒ 409 sem retry (ADR-001 §5). */
 const WRITE_CONFLICT_CODES = new Set(['40P01', '40001']);
 
-type Tx = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
 interface TransactionRowShape {
   id: string;
   accountId: string;
   categoryId: string | null;
   installmentPlanId: string | null;
+  invoiceId: string | null;
+  installmentNumber: number | null;
   amountCents: number;
   type: string;
   description: string;
@@ -56,6 +58,8 @@ const ROW_COLUMNS = {
   accountId: transactions.accountId,
   categoryId: transactions.categoryId,
   installmentPlanId: transactions.installmentPlanId,
+  invoiceId: transactions.invoiceId,
+  installmentNumber: transactions.installmentNumber,
   amountCents: transactions.amountCents,
   type: transactions.type,
   description: transactions.description,
@@ -91,6 +95,8 @@ function toItem(row: TransactionRowShape, today: string): TransactionItem {
     accountId: row.accountId,
     categoryId: row.categoryId,
     installmentPlanId: row.installmentPlanId,
+    invoiceId: row.invoiceId,
+    installmentNumber: row.installmentNumber,
     amountCents: row.amountCents,
     type: asTransactionType(row.type),
     description: row.description,
@@ -120,6 +126,73 @@ function isWriteConflict(error: unknown): boolean {
 
 function conflict(error: 'account-negative-balance' | 'transaction-conflict'): ConflictException {
   return new ConflictException(transactionWriteConflictEnvelope.parse({ version: 'v1', error }));
+}
+
+/** Lock determinístico das contas em `id ASC`, com o saldo-base do recalc. */
+export async function lockAccountsForBalance(
+  tx: Tx,
+  userId: string,
+  accountIds: readonly string[],
+): Promise<Map<string, number>> {
+  const ids = [...new Set(accountIds)].sort();
+  if (ids.length === 0) throw new NotFoundException(ACCOUNT_NOT_FOUND);
+  const rows = await tx
+    .select({ id: accounts.id, initialBalanceCents: accounts.initialBalanceCents })
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), inArray(accounts.id, ids)))
+    .orderBy(asc(accounts.id))
+    .for('update');
+  if (rows.length !== ids.length) throw new NotFoundException(ACCOUNT_NOT_FOUND);
+  return new Map(rows.map((row) => [row.id, row.initialBalanceCents]));
+}
+
+/**
+ * ÚNICA fórmula de `current_balance_cents`: `initial + Σ deltas`, em UMA query.
+ * Compras no cartão (não-transfer com `invoice_id`) não debitam caixa;
+ * quitação (`is_transfer` com `invoice_id`) debita UMA vez; transferência pura
+ * é neutra. Qualquer módulo que altere saldo chama aqui, dentro da transação.
+ */
+export async function recalcAccountBalances(
+  tx: Tx,
+  userId: string,
+  accountIds: readonly string[],
+  asOf: string,
+  initial: ReadonlyMap<string, number>,
+): Promise<void> {
+  const ids = [...new Set(accountIds)].sort();
+  const rows = await tx
+    .select({
+      accountId: transactions.accountId,
+      delta: sql<string>`COALESCE(SUM(CASE
+        WHEN ${transactions.isTransfer} AND ${transactions.invoiceId} IS NOT NULL
+          THEN -${transactions.amountCents}
+        WHEN ${transactions.isTransfer} THEN 0
+        WHEN ${transactions.invoiceId} IS NOT NULL THEN 0
+        WHEN ${transactions.type} = 'income' THEN ${transactions.amountCents}
+        ELSE -${transactions.amountCents}
+      END), 0)::bigint`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        lte(transactions.date, asOf),
+        inArray(transactions.accountId, ids),
+      ),
+    )
+    .groupBy(transactions.accountId);
+
+  const deltas = new Map<string, number>();
+  for (const row of rows) deltas.set(row.accountId, toSafeInteger(row.delta));
+
+  for (const id of ids) {
+    const balance = (initial.get(id) ?? 0) + (deltas.get(id) ?? 0);
+    if (balance < 0) throw conflict('account-negative-balance');
+    await tx
+      .update(accounts)
+      .set({ currentBalanceCents: balance })
+      .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
+  }
 }
 
 /**
@@ -444,16 +517,7 @@ export class TransactionsService {
     userId: string,
     accountIds: readonly string[],
   ): Promise<Map<string, number>> {
-    const ids = [...new Set(accountIds)].sort();
-    if (ids.length === 0) throw new NotFoundException(ACCOUNT_NOT_FOUND);
-    const rows = await tx
-      .select({ id: accounts.id, initialBalanceCents: accounts.initialBalanceCents })
-      .from(accounts)
-      .where(and(eq(accounts.userId, userId), inArray(accounts.id, ids)))
-      .orderBy(asc(accounts.id))
-      .for('update');
-    if (rows.length !== ids.length) throw new NotFoundException(ACCOUNT_NOT_FOUND);
-    return new Map(rows.map((row) => [row.id, row.initialBalanceCents]));
+    return lockAccountsForBalance(tx, userId, accountIds);
   }
 
   /** Lock da linha da transação: serializa update/delete/`reconciled` do mesmo id. */
@@ -481,11 +545,7 @@ export class TransactionsService {
     if (rows.length === 0) throw new NotFoundException(CATEGORY_NOT_FOUND);
   }
 
-  /**
-   * Recalc em UMA query agregada para todas as contas afetadas:
-   * `initial + Σ (income ? +amount : -amount)`, `is_transfer = false`,
-   * `date <= asOf`. Saldo negativo ⇒ 409 e rollback de tudo.
-   */
+  /** Fórmula única exportada: usada também pelo módulo `cards`. */
   private async recalcBalances(
     tx: Tx,
     userId: string,
@@ -493,34 +553,7 @@ export class TransactionsService {
     asOf: string,
     initial: ReadonlyMap<string, number>,
   ): Promise<void> {
-    const ids = [...new Set(accountIds)].sort();
-    const rows = await tx
-      .select({
-        accountId: transactions.accountId,
-        delta: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'income' THEN ${transactions.amountCents} ELSE -${transactions.amountCents} END), 0)::bigint`,
-      })
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.isTransfer, false),
-          lte(transactions.date, asOf),
-          inArray(transactions.accountId, ids),
-        ),
-      )
-      .groupBy(transactions.accountId);
-
-    const deltas = new Map<string, number>();
-    for (const row of rows) deltas.set(row.accountId, toSafeInteger(row.delta));
-
-    for (const id of ids) {
-      const balance = (initial.get(id) ?? 0) + (deltas.get(id) ?? 0);
-      if (balance < 0) throw conflict('account-negative-balance');
-      await tx
-        .update(accounts)
-        .set({ currentBalanceCents: balance })
-        .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
-    }
+    await recalcAccountBalances(tx, userId, accountIds, asOf, initial);
   }
 
   private listWhere(userId: string, query: ListTransactionsQuery) {

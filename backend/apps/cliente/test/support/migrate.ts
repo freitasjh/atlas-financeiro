@@ -28,6 +28,7 @@ const TRANSFER_MIGRATION = path.resolve(
   process.cwd(),
   'migrations/007_cliente_transferencia.sql',
 );
+const CARDS_MIGRATION = path.resolve(process.cwd(), 'migrations/008_cliente_cards.sql');
 
 /** Três arquivos de teste aplicam o mesmo DDL em paralelo; lock de sessão evita corrida. */
 export const CLIENTE_MIGRATION_LOCK_KEY = 881234567;
@@ -42,6 +43,7 @@ export const CLIENTE_TRANSACTIONS_WRITE_MIGRATION_NAME =
 export const CLIENTE_ACCOUNTS_FRONTEND_MIGRATION_NAME =
   '006_cliente_accounts_frontend.sql';
 export const CLIENTE_TRANSFER_MIGRATION_NAME = '007_cliente_transferencia.sql';
+export const CLIENTE_CARDS_MIGRATION_NAME = '008_cliente_cards.sql';
 
 /**
  * Tabela de controle do guard de teste. O prefixo `__test_` deixa explícito que
@@ -256,4 +258,15 @@ export async function applyClienteAccountsFrontendMigration(pool: Pool): Promise
 export async function applyClienteTransferMigration(pool: Pool): Promise<void> {
   const sql = stripOuterTransaction(readFileSync(TRANSFER_MIGRATION, 'utf8'));
   await applyGuardedSql(pool, CLIENTE_TRANSFER_MIGRATION_NAME, sql);
+}
+
+/**
+ * ADR-001 cards-invoices-nest RF-03/RF-07 — aplicada SOMENTE pelas suítes de
+ * cartões: a `004` tem asserção de 12 colunas e suítes de outras fatias ainda
+ * conferem o schema ponto-no-tempo. A `008` roda depois da `007`, sem editar
+ * nenhuma migration aplicada.
+ */
+export async function applyCardsMigration(pool: Pool): Promise<void> {
+  const sql = stripOuterTransaction(readFileSync(CARDS_MIGRATION, 'utf8'));
+  await applyGuardedSql(pool, CLIENTE_CARDS_MIGRATION_NAME, sql);
 }

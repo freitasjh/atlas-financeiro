@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/shadcn/ui/select'
 import { formatCentsBRL } from '@/lib/utils'
+import { todayLocalISO } from '../model/credit-card'
 import type { InvoiceRow } from '../service/credit-cards.service'
 
 export interface PayAccountOption {
@@ -33,20 +34,14 @@ interface PayInvoiceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   invoice: InvoiceRow | null
-  // Devedor calculado no banco (selectedRemainingCents): exibição apenas; a RPC
-  // recalcula o valor no servidor — o cliente nunca monta o valor.
+  // Devedor calculado no servidor (selectedRemainingCents): exibição apenas;
+  // a rota de pagamento decide o valor — o cliente nunca monta o valor.
   remainingCents: number
   accounts: PayAccountOption[]
   defaultAccountId?: string
   serverError?: string | null
   isPaying?: boolean
   onConfirm: (accountId: string, date: string) => Promise<void>
-}
-
-function todayLocalISO(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 function serverErrorKey(message: string | null | undefined): string | null {
@@ -60,8 +55,8 @@ function serverErrorKey(message: string | null | undefined): string | null {
   return 'cards.transfer.error'
 }
 
-// Pagamento via RPC pay_invoice: conta débito (Select w-full) + data; valor em
-// destaque tabular-nums apenas para conferência.
+// Pagamento via POST /invoices/:id/pay: conta débito (Select w-full) + data;
+// valor em destaque tabular-nums apenas para conferência.
 export function PayInvoiceDialog({
   open,
   onOpenChange,
@@ -160,6 +155,7 @@ export function PayInvoiceDialog({
               ref={dateRef}
               type="date"
               value={date}
+              max={todayLocalISO()}
               onChange={(event) => setDate(event.target.value)}
               aria-invalid={dateError ? true : undefined}
               className="h-10 w-full font-mono tabular-nums"

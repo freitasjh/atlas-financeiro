@@ -4,7 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '@/i18n'
-import { DEFAULT_CARD_THEME, type CreditCardView } from '../../model/credit-card'
+import {
+  DEFAULT_CARD_THEME,
+  todayLocalISO,
+  type CreditCardView,
+} from '../../model/credit-card'
 import { routeInvoice } from '../../model/invoice-routing'
 import {
   InvoiceAlreadyPaidError,
@@ -123,6 +127,11 @@ describe('whenDialogRenders_thenFieldsAndContainmentFollowAtlas', () => {
         expect(button.className).toContain('min-h-11')
       }
     }
+  })
+
+  it('data da compra não pode passar do dia civil local', async () => {
+    await renderDialog()
+    expect(date().getAttribute('max')).toBe(todayLocalISO())
   })
 })
 

@@ -95,6 +95,19 @@ export async function seedWriteFixtures(pool: Pool, seed: WriteSeed): Promise<vo
     );
   }
   for (const row of seed.transactions ?? []) {
+    if (row.installmentPlanId) {
+      const table = await pool.query<{ reg: string | null }>(
+        "SELECT to_regclass('cliente.installment_plans') AS reg",
+      );
+      if (table.rows[0]?.reg) {
+        await pool.query(
+          `INSERT INTO cliente.installment_plans
+             (id, user_id, description, total_amount_cents, total_installments)
+           VALUES ($1, $2, 'fixture', 0, 2) ON CONFLICT (id) DO NOTHING`,
+          [row.installmentPlanId, row.userId],
+        );
+      }
+    }
     await pool.query(
       `INSERT INTO cliente.transactions
          (id, user_id, account_id, category_id, installment_plan_id, amount_cents,

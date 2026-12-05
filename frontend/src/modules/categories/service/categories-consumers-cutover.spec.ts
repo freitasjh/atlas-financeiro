@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // RF-04/RF-07 — guarda de contenção (substituta de categories-consumers.spec.ts).
-// Consumidores fora do escopo permanecem na origem atual; hooks migrados e
-// helper legado de `rules` são verificados pelo lado de fora do módulo.
+// Budgets/transactions permanecem na origem atual; cards migrou para cards.http
+// (substituta nomeada) e hooks/helper legado são verificados de fora do módulo.
 
 const legacy = ['supa', 'base'].join('')
 const categoryQuery = ['from', "('categories')"].join('')
@@ -38,12 +38,17 @@ describe('RF-08 — consumidores fora do escopo contidos', () => {
     )
   })
 
-  it('credit-cards segue lendo categorias na origem legada', () => {
+  it('credit-cards trocou a guarda de consumidor pela substituta cards.http (v1)', () => {
+    // cards-invoices-nest RF-09: a fachada delegou ao cliente HTTP v1; a
+    // validação de categoria do dono agora vive na borda Nest (RF-06).
     const text = source('frontend/src/modules/credit-cards/service/credit-cards.service.ts')
       .toLowerCase()
       .replace(/\s+/g, '')
-    expect(text.includes(legacy)).toBe(true)
-    expect(text.includes(`${legacy}.${categoryQuery}`)).toBe(true)
+    expect(text.includes(legacy)).toBe(false)
+    expect(text.includes(`${legacy}.${categoryQuery}`)).toBe(false)
+    expect(source('frontend/src/modules/credit-cards/service/cards.http.ts')).toContain(
+      'fetchWithAuth',
+    )
   })
 
   it('dashboard segue sem import direto do store de categorias', () => {

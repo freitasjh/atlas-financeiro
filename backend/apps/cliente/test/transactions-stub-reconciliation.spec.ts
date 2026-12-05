@@ -92,11 +92,13 @@ describe('RF-07 — reconciliação do stub de 3 colunas', () => {
         WHERE table_schema = 'cliente' AND table_name = 'transactions'
         ORDER BY column_name`,
     );
-    expect(columns.rows).toHaveLength(13);
+    // 004 (12) + 007 (split_group_id) + 008 (invoice_id, installment_number).
+    expect(columns.rows).toHaveLength(15);
     expect(columns.rows.map((row) => row.column_name)).toContain('installment_plan_id');
     expect(columns.rows.map((row) => row.column_name)).toContain('split_group_id');
+    expect(columns.rows.map((row) => row.column_name)).toContain('invoice_id');
+    expect(columns.rows.map((row) => row.column_name)).toContain('installment_number');
     expect(columns.rows.map((row) => row.column_name)).not.toContain('tenant_id');
-    expect(columns.rows.map((row) => row.column_name)).not.toContain('invoice_id');
   });
 
   it('whenThreeColumnStubPrecedesTheMigration_thenAssertionFailsHigh', async () => {

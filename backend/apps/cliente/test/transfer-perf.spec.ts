@@ -108,7 +108,9 @@ describe('NFR-04 — locks + recalc agregado sem N+1', () => {
 
   it('whenRecalcSourceIsInspected_thenSingleQueryWithInArrayAndNoLoop', () => {
     const source = readFileSync(SERVICE, 'utf8');
-    const recalc = source.slice(source.indexOf('private async recalcBalances'));
+    const start = source.indexOf('export async function recalcAccountBalances');
+    expect(start, 'helper compartilhado de recalc').toBeGreaterThanOrEqual(0);
+    const recalc = source.slice(start, source.indexOf('@Injectable()', start));
     expect(recalc).toMatch(/\.select\(/);
     expect(recalc).toMatch(/inArray\(transactions\.accountId/);
     expect(recalc).not.toMatch(/for\s*\(\s*const\s+id\s+of[\s\S]*?\.select\(/);

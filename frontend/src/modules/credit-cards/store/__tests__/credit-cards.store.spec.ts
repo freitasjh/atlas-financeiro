@@ -7,6 +7,7 @@ const svc = vi.hoisted(() => ({
   createCreditCard: vi.fn(),
   updateCreditCard: vi.fn(),
   deleteCreditCard: vi.fn(),
+  setDefaultCard: vi.fn(),
   listInvoicesByCard: vi.fn(),
 }))
 vi.mock('@/modules/credit-cards/service/credit-cards.service', () => svc)
@@ -47,6 +48,7 @@ function reset() {
   svc.createCreditCard.mockReset()
   svc.updateCreditCard.mockReset()
   svc.deleteCreditCard.mockReset()
+  svc.setDefaultCard.mockReset()
   svc.listInvoicesByCard.mockReset()
 }
 
@@ -111,6 +113,23 @@ describe('whenStoreMutates_thenLocalStateReconciles', () => {
     const state = useCreditCardsStore.getState()
     expect(state.cards).toHaveLength(0)
     expect(state.invoicesByCard).not.toHaveProperty('a')
+  })
+
+  it('setDefault delega uma vez e atualiza a principal local após sucesso', async () => {
+    useCreditCardsStore.setState({
+      cards: [card({ id: 'a', is_default: true }), card({ id: 'b', is_default: false })],
+    })
+    svc.setDefaultCard.mockResolvedValue(undefined)
+    await useCreditCardsStore.getState().setDefault('b')
+    expect(svc.setDefaultCard).toHaveBeenCalledWith('b')
+    expect(useCreditCardsStore.getState().cards.map((c) => c.is_default)).toEqual([false, true])
+  })
+
+  it('setDefault falho não altera a principal local', async () => {
+    useCreditCardsStore.setState({ cards: [card({ id: 'a', is_default: true })] })
+    svc.setDefaultCard.mockRejectedValueOnce(new Error('card-not-found'))
+    await expect(useCreditCardsStore.getState().setDefault('a')).rejects.toThrow('card-not-found')
+    expect(useCreditCardsStore.getState().cards[0].is_default).toBe(true)
   })
 
   it('falha em remove propaga sem limpar o estado local', async () => {
