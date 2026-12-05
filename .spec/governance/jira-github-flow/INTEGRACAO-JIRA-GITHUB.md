@@ -38,7 +38,9 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 1. `workflow-state.json` é a **fonte de verdade** de fase; Jira é espelho.
 2. Nenhuma transição para `Done` sem merge humano em `develop`.
 3. Nenhuma transição sem a evidência do portão correspondente anexada na issue.
-4. Bugfix usa a esteira `BugAnalysis → BugFix → BugReview` com os mesmosestados de kanban.
+4. Bugfix usa a esteira `BugAnalysis → BugFix → BugReview` com os mesmos estados de kanban.
+5. **Histórico obrigatório:** a cada portão (PRD aprovado, RESEARCH, ADR, SPEC/TASKS, implementação, review, QA, merge), publicar um **comentário na issue Jira** com: artefato + caminho, veredito, comando→exit→resultado, riscos e próximo passo. Descrição inicial e link do PRD não bastam. Sem comentário do portão, a transição não é considerada espelhada.
+6. **Comentário final de merge:** incluir `merge_sha`, PR, gate P5/P6 e dívidas pendentes (ex.: RF-05, E2, cutover).
 
 ## 3. Mapeamento de objetos
 
@@ -71,7 +73,7 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 ### 4.4 Novo script `scripts/jira-sync.mjs`
 - Usar `composio execute JIRA_GET_ISSUE` / `JIRA_EDIT_ISSUE` / `JIRA_ADD_COMMENT_TO_ISSUE` (slugs reais a conferir com `--get-schema`).
 - Ler `workflow-state.json.current_feature` + `gates` e calcular status alvo via `status_map`.
-- Anexar evidência curta: comando → exit → contagem de testes; NUNCA segredo, DSN ou token.
+- Anexar evidência curta via `addOrEditJiraIssueComment`: comando → exit → contagem de testes; NUNCA segredo, DSN ou token. Publicar 1 comentário por portão; idem no merge.
 - Idempotente; `--dry-run` obrigatório antes do primeiro uso real.
 
 ### 4.5 Handoff schema
