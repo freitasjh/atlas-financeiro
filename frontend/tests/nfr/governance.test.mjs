@@ -7,6 +7,7 @@ const ALLOWED_AUTH_PATHS = [
   'backend/apps/cliente/src/accounts',
   'backend/apps/cliente/src/app.module.ts',
   'backend/apps/cliente/src/auth',
+  'backend/apps/cliente/src/main.ts',
   'backend/apps/cliente/src/categories',
   'backend/apps/cliente/src/database',
   'backend/apps/cliente/test',

@@ -232,6 +232,34 @@ describe("session — fechamento (HITL 2026-12-05)", () => {
     expect(storedRefreshToken()).toBeNull()
   })
 
+  it("refresh concorrente (boot LoginPage + RequireSession): 1 fetch, ambos ok, sequencial usa giro", async () => {
+    const fresh = accessToken()
+    const rotated = accessToken("user-1", "user")
+    localStorage.setItem(REFRESH_STORAGE_KEY, "refresh-salvo")
+    let resolveFirst!: (value: Response) => void
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((resolve) => { resolveFirst = resolve }),
+    )
+    fetchMock.mockImplementationOnce(async () => response(200, loginBody(rotated, "refresh-girado")))
+
+    const [first, second] = await Promise.all([
+      (() => { const p = refreshSession(); resolveFirst(response(200, loginBody(fresh, "refresh-novo"))); return p })(),
+      refreshSession(),
+    ])
+
+    expect(first).toEqual({ ok: true })
+    expect(second).toEqual({ ok: true })
+    const refreshCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes("/auth/refresh"))
+    expect(refreshCalls).toHaveLength(1)
+
+    await expect(refreshSession()).resolves.toEqual({ ok: true })
+    const refreshCallsAfter = fetchMock.mock.calls.filter(([url]) => String(url).includes("/auth/refresh"))
+    expect(refreshCallsAfter).toHaveLength(2)
+    const [, secondInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(String(secondInit.body))).toEqual({ refreshToken: "refresh-novo" })
+    expect(storedRefreshToken()).toBe("refresh-girado")
+  })
+
   it("initSession sem refresh exige login sem chamar rede", async () => {
     await expect(initSession()).resolves.toEqual({ status: "login-required" })
     expect(fetchMock).not.toHaveBeenCalled()

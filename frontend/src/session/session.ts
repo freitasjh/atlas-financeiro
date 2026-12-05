@@ -78,7 +78,10 @@ interface MemorySession {
 
 // Estado de módulo: volta vazio a cada reload. Só o refresh opaco persiste
 // (REFRESH_STORAGE_KEY); o F5 restaura a sessão via `initSession()`.
+// Single-flight: concorrentes do boot (LoginPage + RequireSession) partilham
+// a mesma Promise — 1 fetch com o refresh opaco, sem reuso que revoga a família.
 let memory: MemorySession | null = null
+let inflightRefresh: Promise<RefreshResult> | null = null
 
 export function setSession(access: string, refresh: string | null = null): void {
   memory = { access, refresh }
@@ -97,6 +100,7 @@ export function authorizationHeader(): string | null {
 
 export function clearSession(): void {
   memory = null
+  inflightRefresh = null
   writeStoredRefresh(null)
 }
 
@@ -170,7 +174,9 @@ export type RefreshResult =
  * (transitório — o guard oferece retry sem derrubar a sessão).
  */
 export async function refreshSession(): Promise<RefreshResult> {
-  const stored = storedRefreshToken() ?? memory?.refresh ?? null
+  if (inflightRefresh) return inflightRefresh
+  const run = (async (): Promise<RefreshResult> => {
+    const stored = storedRefreshToken() ?? memory?.refresh ?? null
   if (!stored) {
     onUnauthorized()
     return { ok: false, reason: 'login-required' }
@@ -209,6 +215,13 @@ export async function refreshSession(): Promise<RefreshResult> {
     return { ok: true }
   } catch {
     return { ok: false, reason: 'network-error' }
+  }
+  })()
+  inflightRefresh = run
+  try {
+    return await run
+  } finally {
+    inflightRefresh = null
   }
 }
 
