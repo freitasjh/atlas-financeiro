@@ -1,59 +1,50 @@
 // @vitest-environment happy-dom
-// O3 amarelo (a) — useOfxLookups: categories + rules reais do usuário,
-// fallback vazio honesto em erro/fechado.
+// DEBT-SUPABASE (inventário) — useOfxLookups: categorias via fachada HTTP e
+// `rules` via helper legado; fallback vazio honesto em erro/fechado.
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 
-const sbMocks = vi.hoisted(() => ({ from: vi.fn() }))
-
-vi.mock('@/lib/supabase', () => ({
-  supabase: { from: sbMocks.from },
+const svc = vi.hoisted(() => ({
+  listCategories: vi.fn(),
+  loadLegacyRules: vi.fn(),
 }))
+vi.mock('@/modules/categories/service/categories.service', () => ({
+  listCategories: svc.listCategories,
+}))
+vi.mock('../useOfxLegacyRules', () => ({ loadLegacyRules: svc.loadLegacyRules }))
 
 import { useOfxLookups } from '../useOfxLookups'
 
 beforeEach(() => {
-  sbMocks.from.mockReset()
+  svc.listCategories.mockReset()
+  svc.loadLegacyRules.mockReset()
 })
 
-function queryMock(result: { data: unknown; error: unknown }) {
-  const chain = { select: vi.fn(), order: vi.fn(), eq: vi.fn() }
-  chain.select.mockReturnValue(chain)
-  chain.order.mockResolvedValue(result)
-  chain.eq.mockReturnValue(chain)
-  return chain
-}
-
 describe('whenLookupsLoad_thenCategoriesAndRules', () => {
-  it('busca categories (id,name) e rules (keyword,target,priority) com RLS do client', async () => {
-    const catQuery = queryMock({
-      data: [{ id: 'c1', name: 'Alimentação' }],
-      error: null,
-    })
-    const ruleQuery = queryMock({
-      data: [{ keyword: 'ifood', target_category_id: 'c1', priority: 0 }],
-      error: null,
-    })
-    sbMocks.from.mockImplementation((table: string) => {
-      if (table === 'categories') return catQuery
-      if (table === 'rules') return ruleQuery
-      throw new Error(table)
-    })
+  it('categorias vêm da fachada e rules do helper legado', async () => {
+    svc.listCategories.mockResolvedValue([{ id: 'c1', name: 'Alimentação' }])
+    svc.loadLegacyRules.mockResolvedValue([
+      { keyword: 'ifood', category_id: 'c1', priority: 0 },
+    ])
     const { result } = renderHook(() => useOfxLookups(true))
     await waitFor(() => expect(result.current.loaded).toBe(true))
     expect(result.current.categories).toEqual([{ id: 'c1', name: 'Alimentação' }])
     expect(result.current.rules).toEqual([
       { keyword: 'ifood', category_id: 'c1', priority: 0 },
     ])
+    expect(svc.listCategories).toHaveBeenCalledTimes(1)
+    expect(svc.loadLegacyRules).toHaveBeenCalledTimes(1)
   })
 
   it('modal fechado não consulta nada', () => {
     renderHook(() => useOfxLookups(false))
-    expect(sbMocks.from).not.toHaveBeenCalled()
+    expect(svc.listCategories).not.toHaveBeenCalled()
+    expect(svc.loadLegacyRules).not.toHaveBeenCalled()
   })
 
   it('erro honesto: fallback vazio sem quebrar', async () => {
-    sbMocks.from.mockImplementation(() => queryMock({ data: null, error: { message: 'x' } }))
+    svc.listCategories.mockRejectedValue(new Error('login-required'))
+    svc.loadLegacyRules.mockRejectedValue(new Error('unavailable'))
     const { result } = renderHook(() => useOfxLookups(true))
     await waitFor(() => expect(result.current.loaded).toBe(true))
     expect(result.current.categories).toEqual([])

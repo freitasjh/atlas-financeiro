@@ -7,6 +7,8 @@ import {
   DEBT_MARKER,
   debtHits,
   debtManifest,
+  DEBT_DECLARED_OUTSIDE_INVENTORY,
+  DEBT_MIGRATED_FROM_INVENTORY,
   frontendPath,
   secretPatternHits,
   type FrontendFile,
@@ -31,10 +33,10 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: 99 entradas com token (não tautologia)', () => {
+  it('manifesto é real e auditável: 96 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBe(99)
+    expect(manifest.files.length).toBe(96)
     for (const pinned of [
       'src/boot/auth-hash-bootstrap.ts',
       'src/components/auth/SignupForm.tsx',
@@ -49,13 +51,24 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     for (const rel of manifest.files) {
       const abs = frontendPath(rel)
       expect(existsSync(abs), `${rel} inexistente`).toBe(true)
+      if (DEBT_MIGRATED_FROM_INVENTORY.includes(rel)) {
+        expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} ainda acoplado`).toBe(
+          false,
+        )
+        continue
+      }
+      expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} sem acoplamento`).toBe(true)
+    }
+    for (const rel of DEBT_DECLARED_OUTSIDE_INVENTORY) {
+      const abs = frontendPath(rel)
+      expect(existsSync(abs), `${rel} inexistente`).toBe(true)
       expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} sem acoplamento`).toBe(true)
     }
     expect(doc()).toContain(DEBT_MANIFEST_PATH)
     expect(doc().includes('confinado a frontend/src/**')).toBe(false)
   })
 
-  it('httpMigratedToNest: 3 specs existem, sem token e fora do manifesto', () => {
+  it('httpMigratedToNest: 7 paths existem, sem token e fora do manifesto', () => {
     const raw = JSON.parse(readFileSync(frontendPath(DEBT_MANIFEST_PATH), 'utf8')) as {
       files: string[]
       httpMigratedToNest?: { path: string; motivo: string }[]
@@ -65,6 +78,10 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
       'src/modules/accounts/service/__tests__/accounts-create.spec.ts',
       'src/modules/accounts/service/__tests__/accounts-update.spec.ts',
       'src/modules/accounts/service/__tests__/delete-account.spec.ts',
+      'src/modules/categories/service/categories.service.ts',
+      'src/modules/categories/pages/CategoriesScreen.tsx',
+      'src/modules/accounts/hooks/useCategoryNames.ts',
+      'src/modules/accounts/hooks/useOfxLookups.ts',
     ])
     const token = 'supa' + 'base'
     for (const entry of migrated) {

@@ -20,6 +20,7 @@ interface CategoryBlockedDialogProps {
   categoryId: string
   categoryName: string
   usageCount: number
+  usageUnavailable?: boolean
   isSystem: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -29,6 +30,7 @@ export function CategoryBlockedDialog({
   categoryId,
   categoryName,
   usageCount,
+  usageUnavailable = false,
   isSystem,
   onOpenChange,
 }: CategoryBlockedDialogProps) {
@@ -47,14 +49,16 @@ export function CategoryBlockedDialog({
           <DialogDescription>
             {isSystem
               ? t('categories.blockedSystem')
-              : t('categories.blockedInUse', { count: usageCount })}
+              : usageUnavailable
+                ? t('categories.removeError')
+                : t('categories.blockedInUse', { count: usageCount })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex min-w-0 w-full items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-foreground">{categoryName}</p>
-            {!isSystem ? (
+            {!isSystem && !usageUnavailable ? (
               <p className="font-mono text-xs tabular-nums text-amber-600 dark:text-amber-400">
                 {t('categories.blockedCount', { count: usageCount })}
               </p>

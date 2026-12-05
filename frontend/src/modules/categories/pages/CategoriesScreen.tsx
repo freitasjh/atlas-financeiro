@@ -9,6 +9,7 @@ import { useCategoriesStore } from '../store/categories.store'
 import {
   CategoryInUseError,
   CategorySystemProtectedError,
+  UsageSourceMissingError,
   countCategoriesUsage,
   countCategoryUsage,
 } from '../service/categories.service'
@@ -26,16 +27,24 @@ export function CategoriesScreen() {
   const remove = useCategoriesStore((state) => state.remove)
 
   const [usage, setUsage] = useState<Map<string, number>>(new Map())
+  const [usageUnavailable, setUsageUnavailable] = useState(false)
 
   const refreshUsage = useCallback(async (ids: string[]) => {
     if (ids.length === 0) {
       setUsage(new Map())
+      setUsageUnavailable(false)
       return
     }
     try {
       setUsage(await countCategoriesUsage(ids))
-    } catch {
-      // Contagem é enriquecimento: falha não quebra a tela (default 0).
+      setUsageUnavailable(false)
+    } catch (e) {
+      // 503 é fail-closed: uso indisponível ≠ 0 e exclusão permanece bloqueada.
+      if (e instanceof UsageSourceMissingError) {
+        setUsageUnavailable(true)
+        return
+      }
+      // Outra falha de enriquecimento não derruba a lista.
       setUsage(new Map())
     }
   }, [])
@@ -93,6 +102,7 @@ export function CategoriesScreen() {
       } catch (e) {
         // Preserva o código legível por máquina: a View detecta 'category-in-use'
         // para abrir o BlockedDialog honesto (corrida) e traduz o toast lá.
+        if (e instanceof UsageSourceMissingError) throw new Error(t('categories.removeError'))
         if (e instanceof CategoryInUseError) throw new Error('category-in-use')
         if (e instanceof CategorySystemProtectedError) throw new Error('category-system-protected')
         const message = e instanceof Error ? e.message : ''
@@ -114,7 +124,8 @@ export function CategoriesScreen() {
     <CategoriesView
       categories={categories}
       status={status}
-      // Erro cru do Supabase nunca renderiza: apresentação sempre via chave i18n.
+      usageUnavailable={usageUnavailable}
+      // Erro cru da origem nunca renderiza: apresentação sempre via chave i18n.
       error={status === 'error' ? t('categories.loadError') : null}
       onRetry={() => {
         void reload()

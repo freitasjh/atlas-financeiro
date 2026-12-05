@@ -2,10 +2,13 @@
 // QA-OFX-02 (P3) — regressão: adapter usa nome da categoria, nunca UUID cru.
 // P1.3 — confirmação OFX migrou para /contas/importar; reload pós-confirm
 // volta no Batch 2 (P2.3) com testes próprios da página.
+// DEBT-SUPABASE (inventário): o mock de cliente permanece; o lookup de
+// categorias agora vem da fachada HTTP via fetchWithAuth (envelope v1).
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, waitFor } from '@testing-library/react'
 
 const sbMocks = vi.hoisted(() => ({ from: vi.fn() }))
+const fetchMock = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase', () => ({
   supabase: { from: sbMocks.from },
 }))
@@ -60,7 +63,8 @@ function txRow(overrides: Record<string, unknown> = {}) {
     amount_cents: 2599,
     type: 'expense',
     description: 'Mercado',
-    category_id: '11111111-2222-3333-4444-555555555555',
+    // UUID v4 válido: o contrato v1 rejeita variante inválida no strictObject.
+    category_id: '11111111-2222-4333-8444-555555555555',
     date: '2026-11-13',
     is_transfer: false,
     transfer_destination_account_id: null,
@@ -77,13 +81,31 @@ function txRow(overrides: Record<string, unknown> = {}) {
   } as never
 }
 
-function categoriesOk(rows: Array<{ id: string; name: string }>) {
-  const chain = { select: vi.fn(), order: vi.fn() }
-  chain.select.mockReturnValue(chain)
-  chain.order.mockResolvedValue({ data: rows, error: null })
-  sbMocks.from.mockImplementation((table: string) => {
-    if (table === 'categories') return chain
-    throw new Error(`unexpected-table:${table}`)
+function json(body: unknown, status = 200) {
+  return { status, ok: status >= 200 && status < 300, json: async () => body }
+}
+
+function categoriesFetch(rows: Array<{ id: string; name: string }>) {
+  fetchMock.mockReset()
+  fetchMock.mockImplementation(async (input: unknown, init?: RequestInit) => {
+    const url = String(input)
+    const method = init?.method ?? 'GET'
+    if (/\/categories\/[^/]+\/usage$/.test(url) && method === 'GET') {
+      return json({ version: 'v1', data: { usageCount: 0 } })
+    }
+    if (/\/categories(?:\?|$)/.test(url) && method === 'GET') {
+      return json({
+        version: 'v1',
+        data: rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          type: 'expense',
+          color: null,
+          usageCount: 0,
+        })),
+      })
+    }
+    return json({ version: 'v1', data: [] })
   })
 }
 
@@ -91,10 +113,12 @@ beforeEach(() => {
   cleanup()
   captured.props = null
   sbMocks.from.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
 })
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
 })
 
 describe('whenCategoryNameProvided_thenAdapterShowsNameNotUuid', () => {
@@ -118,7 +142,7 @@ describe('whenCategoryNameProvided_thenAdapterShowsNameNotUuid', () => {
 // página /contas/importar (Batch 2).
 describe('whenPickerEntryPreserved_thenScreenStillWiresAccountsView', () => {
   it('repassa contas e handlers de CRUD/transfer ao AccountsView', async () => {
-    categoriesOk([])
+    categoriesFetch([])
     const loadAccounts = vi.fn(async () => {})
     const loadTransactions = vi.fn(async () => {})
     useAccountsStore.setState({ accounts: [accountRow('acc-1')], status: 'ready', error: null, load: loadAccounts })
@@ -149,13 +173,9 @@ describe('whenCategoryLookupPending_thenNoUuidFlash', () => {
   })
 
   it('tela pendente não exibe UUID cru antes do lookup resolver', async () => {
-    // Lookup pendente: promise que nunca resolve durante a asserção.
-    const chain = { select: vi.fn(), order: vi.fn(() => new Promise(() => {})) }
-    chain.select.mockReturnValue(chain)
-    sbMocks.from.mockImplementation((table: string) => {
-      if (table === 'categories') return chain
-      throw new Error(`unexpected-table:${table}`)
-    })
+    // Lookup pendente: GET /categories nunca resolve durante a asserção.
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(() => new Promise(() => {}))
     const loadAccounts = vi.fn(async () => {})
     const loadTransactions = vi.fn(async () => {})
     useAccountsStore.setState({ accounts: [accountRow('acc-1')], status: 'ready', error: null, load: loadAccounts })
@@ -179,7 +199,7 @@ describe('whenCategoryLookupPending_thenNoUuidFlash', () => {
 
 describe('whenStatementRenders_thenCategoryShowsNameNotUuid', () => {
   it('resolve category_id via lookup único e exibe o nome', async () => {
-    categoriesOk([{ id: '11111111-2222-3333-4444-555555555555', name: 'Alimentação' }])
+    categoriesFetch([{ id: '11111111-2222-4333-8444-555555555555', name: 'Alimentação' }])
     const loadAccounts = vi.fn(async () => {})
     const loadTransactions = vi.fn(async () => {})
     useAccountsStore.setState({ accounts: [accountRow('acc-1')], status: 'ready', error: null, load: loadAccounts })
@@ -194,9 +214,9 @@ describe('whenStatementRenders_thenCategoryShowsNameNotUuid', () => {
     } as never)
 
     render(<BankAccountsScreen />)
-    // Lookup único de categorias (sem N+1): 1 query na tabela categories.
+    // Lookup único de categorias (sem N+1): 1 GET /categories.
     await waitFor(() => {
-      const calls = sbMocks.from.mock.calls.filter((c) => c[0] === 'categories')
+      const calls = fetchMock.mock.calls.filter((c) => /\/categories$/.test(String(c[0])))
       expect(calls).toHaveLength(1)
     })
     await waitFor(() => {
@@ -211,7 +231,7 @@ describe('whenStatementRenders_thenCategoryShowsNameNotUuid', () => {
 // B-A12 — a tela repassa o estado dos lançamentos ao extrato (nunca vazio falso).
 describe('whenTransactionsStoreFails_thenScreenForwardsStateAndRetry', () => {
   it('propaga transactionsStatus=error e um retry que recarrega', async () => {
-    categoriesOk([])
+    categoriesFetch([])
     const loadAccounts = vi.fn(async () => {})
     const loadTransactions = vi.fn(async () => {})
     useAccountsStore.setState({ accounts: [accountRow('acc-1')], status: 'ready', error: null, load: loadAccounts })
@@ -236,7 +256,7 @@ describe('whenTransactionsStoreFails_thenScreenForwardsStateAndRetry', () => {
   })
 
   it('propaga o total real do store para o rodapé honesto (D2)', async () => {
-    categoriesOk([])
+    categoriesFetch([])
     const loadAccounts = vi.fn(async () => {})
     const loadTransactions = vi.fn(async () => {})
     useAccountsStore.setState({ accounts: [accountRow('acc-1')], status: 'ready', error: null, load: loadAccounts })
@@ -257,7 +277,7 @@ describe('whenTransactionsStoreFails_thenScreenForwardsStateAndRetry', () => {
   })
 
   it('propaga transactionsStatus=loading durante o fetch inicial', async () => {
-    categoriesOk([])
+    categoriesFetch([])
     const loadAccounts = vi.fn(async () => {})
     const loadTransactions = vi.fn(async () => {})
     useAccountsStore.setState({ accounts: [accountRow('acc-1')], status: 'ready', error: null, load: loadAccounts })

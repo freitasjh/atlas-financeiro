@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { RouterProvider } from "react-router-dom"
 
+// DEBT-SUPABASE (inventário): o mock de auth permanece; categorias agora vêm
+// da fachada HTTP via fetchWithAuth, com envelope v1.
 const { getSession } = vi.hoisted(() => ({
   getSession: vi.fn(),
 }))
 
-const fromMock = vi.hoisted(() => vi.fn())
 const getUserMock = vi.hoisted(() => vi.fn())
+const fetchMock = vi.hoisted(() => vi.fn())
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
@@ -20,7 +22,7 @@ vi.mock("@/lib/supabase", () => ({
         data: { subscription: { unsubscribe: vi.fn() } },
       })),
     },
-    from: fromMock,
+    from: vi.fn(),
   },
 }))
 
@@ -29,38 +31,35 @@ import { createAppRouter } from "@/router"
 import { useAuthStore } from "@/store/auth-store"
 import { useCategoriesStore } from "@/modules/categories/store/categories.store"
 
-function supabaseMocks() {
-  getUserMock.mockResolvedValue({ data: { user: { id: "u1" } } })
-  fromMock.mockImplementation((table: string) => {
-    if (table === "categories") {
-      const eqLevel = {
-        order: () => Promise.resolve({ data: [], error: null }),
-        in: () => Promise.resolve({ data: [], error: null }),
-        eq: () => Promise.resolve({ count: 0, error: null }),
-      }
-      return { select: () => ({ eq: () => eqLevel }) }
+function json(body: unknown, status = 200) {
+  return { status, ok: status >= 200 && status < 300, json: async () => body }
+}
+
+function fetchMocks() {
+  fetchMock.mockReset()
+  fetchMock.mockImplementation(async (input: unknown, init?: RequestInit) => {
+    const url = String(input)
+    const method = init?.method ?? "GET"
+    if (/\/categories\/[^/]+\/usage$/.test(url) && method === "GET") {
+      return json({ version: "v1", data: { usageCount: 0 } })
     }
-    if (table === "transactions") {
-      const eqLevel = {
-        in: () => Promise.resolve({ data: [], error: null }),
-        eq: () => Promise.resolve({ count: 0, error: null }),
-        order: () => Promise.resolve({ data: [], error: null }),
-      }
-      return { select: () => ({ eq: () => eqLevel }) }
+    if (/\/categories(?:\?|$)/.test(url) && method === "GET") {
+      return json({ version: "v1", data: [] })
     }
-    return {
-      select: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }),
+    if (/\/auth\/me$/.test(url)) {
+      return json({ version: "v1", data: { id: "u1", email: "a@b.com", role: "admin" } })
     }
+    return json({ version: "v1", data: [] })
   })
 }
 
 describe("whenCategoriasRouteLoads_thenCategoriesScreenRenders", () => {
   beforeEach(() => {
     getSession.mockReset()
-    fromMock.mockReset()
     getUserMock.mockReset()
     cleanup()
     window.location.hash = ""
+    vi.stubGlobal("fetch", fetchMock)
     useAuthStore.setState({
       status: "authenticated",
       initialized: true,
@@ -72,7 +71,11 @@ describe("whenCategoriasRouteLoads_thenCategoriesScreenRenders", () => {
     getSession.mockResolvedValue({
       data: { session: { user: { id: "u1", email: "a@b.com" } } },
     })
-    supabaseMocks()
+    fetchMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it("navegação direta em /#/categorias renderiza a tela com handle title", { timeout: 20000 }, async () => {
@@ -88,10 +91,11 @@ describe("whenCategoriasRouteLoads_thenCategoriesScreenRenders", () => {
       { timeout: 10000 },
     )
 
-    // Empty global honesto (sem seed demo).
+    // Empty global honesto (sem seed demo) e leitura via GET /categories.
     await waitFor(
       () => {
         expect(screen.getByText(/nenhuma categoria ainda/i)).toBeTruthy()
+        expect(fetchMock.mock.calls.some((c) => /\/categories$/.test(String(c[0])))).toBe(true)
       },
       { timeout: 10000 },
     )

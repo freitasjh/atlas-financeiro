@@ -14,10 +14,9 @@ import {
 import { fetchWithAuth } from '@/session/session'
 import type { CategoryView } from '../model/category.adapter'
 
-// RF-08 — cliente HTTP v1 das 5 operações congeladas (SPEC §5.4) em SOMBRA.
-// Nada aqui fia store/tela: a ativação exige HITL de cutover (ADR §9) e a
-// fatia de `transactions` (R3). Tipagem exclusivamente por `@/contract/v1`;
-// nenhum tipo do schema `public` do banco atravessa esta borda.
+// RF-01 — cliente v1 ativo no cutover (RF-01): as 5 operações congeladas
+// (SPEC §5.4) são consumidas pela fachada. Tipagem exclusivamente por
+// `@/contract/v1`; nenhum tipo do schema `public` do banco atravessa esta borda.
 // Desvio do contrato: `fetchOwned` não tem rota no contrato congelado; posse é
 // validada no servidor (404) e a leitura unitária exposta é `GET /categories/:id/usage`.
 
@@ -43,8 +42,9 @@ export class CategoryInUseError extends Error {
 export class CategoryFieldError extends Error {
   readonly field: string
 
-  constructor(field: string, message: string) {
-    super(`${field}: ${message}`)
+  constructor(field: string, _message: string) {
+    // Nomeia o campo sem ecoar a mensagem crua do corpo (RF-05/NFR-03).
+    super(`invalid-field:${field}`)
     this.name = 'CategoryFieldError'
     this.field = field
   }
@@ -158,7 +158,7 @@ export async function deleteCategory(id: string): Promise<void> {
 
 /**
  * Projeção parcial (id/name/type/color_hex), não a `CategoryRow` legada.
- * Compatível com a fiação futura; sem tipos do schema `public` — a borda só
+ * Projeção usada pela fachada; sem tipos do schema `public` — a borda só
  * conhece o contrato v1.
  */
 export interface CategoryRowProjection {

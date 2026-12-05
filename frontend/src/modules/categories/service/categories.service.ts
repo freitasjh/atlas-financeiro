@@ -1,25 +1,28 @@
-import { supabase } from '@/lib/supabase'
-import type { Database } from '@/types/supabase'
+import type { CategoryResponse } from '@/contract/v1'
+import type { CategoryRow } from '../model/category.adapter'
+import type { CategoryInput, CategoryPatchInput } from '../model/category'
 import {
-  buildUsageCounts,
-  categorySchema,
-  categoryUpdateSchema,
-  isSystem,
-  type CategoryInput,
-  type CategoryPatchInput,
-} from '../model/category'
+  createCategory as httpCreate,
+  deleteCategory as httpDelete,
+  getCategoryUsage,
+  listCategories as httpList,
+  updateCategory as httpUpdate,
+} from './categories.http'
 
-export type CategoryRow = Database['public']['Tables']['categories']['Row']
+// RF-01/RF-02 — API pública congelada: mesmas assinaturas e retornos, agora
+// delegando ao cliente HTTP. Rollback aditivo não apaga esta substituta.
 
-export class CategoryInUseError extends Error {
-  readonly usageCount: number
-  constructor(usageCount: number) {
-    super('category-in-use')
-    this.name = 'CategoryInUseError'
-    this.usageCount = usageCount
-  }
-}
+export type { CategoryRow } from '../model/category.adapter'
 
+export {
+  CategoryFieldError,
+  CategoryInUseError,
+  UsageSourceMissingError,
+  type UsageSourceMissingReason,
+} from './categories.http'
+export type { CategoryInput, CategoryPatchInput } from '../model/category'
+
+/** Compatibilidade: o contrato v1 não tem `is_system`; classe sem efeito. */
 export class CategorySystemProtectedError extends Error {
   constructor() {
     super('category-system-protected')
@@ -27,119 +30,53 @@ export class CategorySystemProtectedError extends Error {
   }
 }
 
-async function requireUserId(): Promise<string> {
-  const { data: user } = await supabase.auth.getUser()
-  const userId = user?.user?.id
-  if (!userId) throw new Error('unauthenticated')
-  return userId
+/** CategoryResponse (v1) → CategoryRow legada. `user_id` é sentinela, nunca dono. */
+function toRow(response: CategoryResponse): CategoryRow {
+  return {
+    id: response.id,
+    user_id: '',
+    parent_id: null,
+    name: response.name,
+    type: response.type,
+    icon_code: null,
+    color_hex: response.color,
+    spending_limit_cents: 0,
+    created_at: '',
+  } as CategoryRow
 }
 
-async function fetchOwned(id: string, userId: string): Promise<CategoryRow> {
-  const { data, error } = await supabase
-    .from('categories')
-    .select('*')
-    .eq('id', id)
-    .eq('user_id', userId)
-    .maybeSingle()
-  if (error) throw error
-  if (!data) throw new Error('category-not-found')
-  return data as CategoryRow
-}
-
-function assertEditable(row: CategoryRow): void {
-  if (isSystem(row)) throw new CategorySystemProtectedError()
-}
-
-/** Lista categorias do tenant ordenadas por nome (RLS: auth.uid() = user_id). */
+/** Lista ordenada por nome, como no contrato legado (pt-BR). */
 export async function listCategories(): Promise<CategoryRow[]> {
-  const userId = await requireUserId()
-  const { data, error } = await supabase
-    .from('categories')
-    .select('*')
-    .eq('user_id', userId)
-    .order('name', { ascending: true })
-  if (error) throw error
-  return (data ?? []) as CategoryRow[]
+  const rows = await httpList()
+  return rows
+    .map(toRow)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
 }
 
 export async function createCategory(input: CategoryInput): Promise<CategoryRow> {
-  const userId = await requireUserId()
-  const parsed = categorySchema.parse(input)
-  // Colunas permitidas: name/type/color_hex. parent_id nunca escrito
-  // (modelo plano); is_system não existe no schema — sem literal.
-  const { data, error } = await supabase
-    .from('categories')
-    .insert({
-      user_id: userId,
-      name: parsed.name,
-      type: parsed.type,
-      color_hex: parsed.color,
-    })
-    .select('*')
-    .single()
-  if (error) throw error
-  return data as CategoryRow
+  return toRow(await httpCreate(input))
 }
 
 export async function updateCategory(id: string, patch: CategoryPatchInput): Promise<CategoryRow> {
-  const userId = await requireUserId()
-  const current = await fetchOwned(id, userId)
-  assertEditable(current)
-  const safe = categoryUpdateSchema.parse(patch)
-  const payload: Record<string, unknown> = {}
-  if (safe.name !== undefined) payload.name = safe.name
-  if (safe.type !== undefined) payload.type = safe.type
-  if (safe.color !== undefined) payload.color_hex = safe.color
-  const { data, error } = await supabase
-    .from('categories')
-    .update(payload)
-    .eq('id', id)
-    .eq('user_id', userId)
-    .select('*')
-    .single()
-  if (error) throw error
-  return data as CategoryRow
+  return toRow(await httpUpdate(id, patch))
 }
 
-/**
- * Exclusão com bloqueio no servidor: revalida o uso no momento de excluir
- * (contagem head) e recusa com `category-in-use`. NUNCA cascade silencioso —
- * a FK é ON DELETE SET NULL e o service barra antes de chegar nela.
- */
 export async function deleteCategory(id: string): Promise<void> {
-  const userId = await requireUserId()
-  const current = await fetchOwned(id, userId)
-  assertEditable(current)
-  const usage = await countCategoryUsage(id, userId)
-  if (usage > 0) throw new CategoryInUseError(usage)
-  const { error } = await supabase.from('categories').delete().eq('id', id).eq('user_id', userId)
-  if (error) throw error
+  await httpDelete(id)
 }
 
-/** Contagem de lançamentos vinculados (head count, sem trazer linhas). */
-export async function countCategoryUsage(categoryId: string, userId?: string): Promise<number> {
-  const owner = userId ?? (await requireUserId())
-  const { count, error } = await supabase
-    .from('transactions')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', owner)
-    .eq('category_id', categoryId)
-  if (error) throw error
-  return count ?? 0
+/** Dono é resolvido no backend; `userId` existe só para compatibilidade. */
+export async function countCategoryUsage(_categoryId: string, _userId?: string): Promise<number> {
+  return getCategoryUsage(_categoryId)
 }
 
-/**
- * Contagens de uso para várias categorias em UMA query (sem N+1).
- * Categorias sem uso ausentam-se do Map — o adapter aplica default 0.
- */
+/** Mapa derivado de UMA GET /categories — sem endpoint de lote inventado. */
 export async function countCategoriesUsage(categoryIds: string[]): Promise<Map<string, number>> {
   if (categoryIds.length === 0) return new Map()
-  const userId = await requireUserId()
-  const { data, error } = await supabase
-    .from('transactions')
-    .select('category_id')
-    .eq('user_id', userId)
-    .in('category_id', categoryIds)
-  if (error) throw error
-  return buildUsageCounts((data ?? []) as Array<{ category_id: string | null }>)
+  const wanted = new Set(categoryIds)
+  const counts = new Map<string, number>()
+  for (const response of await httpList()) {
+    if (wanted.has(response.id)) counts.set(response.id, response.usageCount)
+  }
+  return counts
 }
