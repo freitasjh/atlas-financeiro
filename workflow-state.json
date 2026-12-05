@@ -2,9 +2,9 @@
   "current_feature": "migracao-accounts-frontend",
   "current_phase": "Completed",
   "previous_phase": "Execution",
-  "next_phase": "Testing",
+  "next_phase": "Discovery",
   "type": "feature",
-  "last_update": "2026-12-05T00:25:24Z",
+  "last_update": "2026-12-05T00:26:36Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -4546,8 +4546,9 @@
       "evidence": "VERIFY E2 local: H1-H10 medidos, C2 13/13, backend 343 testes, build/typecheck/gate verdes."
     },
     "P5_P6": {
-      "status": "not_evidenced",
-      "note": "VERIFY/merge formais pendentes; PR ainda nao aberta."
+      "status": "approved",
+      "at": "2026-12-04",
+      "evidence": "PR #19 mergeada em develop@a9ab9c8; backend 501 testes, build/typecheck/gate verdes; review APPROVED. RF-09 BLOQUEADO por R1; E2 aberto."
     },
     "history": [
       {
