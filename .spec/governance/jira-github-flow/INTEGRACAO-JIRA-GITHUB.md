@@ -1,14 +1,14 @@
 # Integração Jira ↔ GitHub ↔ Harness — proposta para a equipe de harness
 
 > **Data:** 2026-12-05 · **Autor:** orquestrador (insumo, não decisão de arquitetura)
-> **Status:** proposta — requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json`
+> **Status:** mapa validado contra o Jira em 2026-12-05 (tradução automática aplicada). Requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json` Requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json`
 > **Escopo de escrita desta unidade:** somente `.spec/governance/jira-github-flow/**` e `harness.config.json`
 
 ## 1. Diagnóstico
 
 | Item | Estado hoje |
 |---|---|
-| Jira (Composio) | `composio whoami` OK (`joaohf2@gmail.com`), **toolkit jira sem conexão** — `JIRA_GET_ALL_PROJECTS` falha com `No active connection found`. |
+| Jira | **Acesso real confirmado** via Atlassian MCP: cloud `8d017064-10d1-4a2c-8b3b-3d909c0e6747` (`nexionsystem.atlassian.net`), read-write. Projeto **AF / atlas-financeiro** (id 10033). Kanban com 0 issues. Status atuais: `Backlog`, `Comprometido`, `Desenvolvendo`, `Em teste`, `Finalizado` — **serão alterados pelo usuário** para o mapa proposto abaixo. |
 | GitHub | `gh` autenticado; repositório `freitasjh/atlas-financeiro`; PRs #1–#24 mergeadas em `develop`. |
 | Regras de Jira no harness | **nenhuma**. `grep -ri jira .agents/rules` retorna apenas um arquivo de layout sem relação. |
 | Regras de GitHub no harness | **nenhuma** como regra; branch/PR/merge vivo apenas no `prd-adr-pipeline.md` e no `AGENTS.md`. |
@@ -27,10 +27,12 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 | `Discovery` / `Research` | Discovery | P0 | PRD aprovado §16 + RESEARCH com fonte |
 | `Ready for Development` | Planning | P1→P2 | ADR-INDEX + ADR; SPEC `spec-gate` PASS |
 | `Development Ready` | Planning | P2→P3 | TASKS `tasks-gate` PASS + `<!-- scope: adr/<ID> -->` |
-| `In Progress` | Execution | P3 | branch `adr/...` criada; implementação TDD |
-| `In Review` | Testing | P4 | `code-reviewer` parecer + harness H1–H6 |
-| `QA` | Testing | P5 | QA independente `READY_FOR_P5` |
-| `Done` | Completed | P6 | merge humano + archive + traceability ≥80% |
+| `Em andamento` (= *In Progress*, id 10037) | Execution | P3 | branch `adr/...` criada; implementação TDD |
+| `Em análise` (= *In Review*, id 10046) | Testing | P4 | `code-reviewer` parecer + harness H1–H6 |
+| `Quality` (= *QA*, id 10048) | Testing | P5 | QA independente `READY_FOR_P5` |
+| `Fechada` (= *Done*, id 6) | Completed | P6 | merge humano + archive + traceability ≥80% |
+
+**Tradução automática do Jira (confirmada via API em 2026-12-05):** `In Progress → Em andamento`, `In Review → Em análise`, `QA → Quality`, `Done → Fechada`. (`GQ` id 10047 é status extra do projeto, fora do mapa.) O harness usa `status_aliases` em `harness.config.json` para aceitar ambos os nomes. Categorias validadas via `listJiraStatuses` em 2026-12-05: `Em andamento` e `indeterminate` (corrigido pelo usuário).
 
 **Regras de ouro**
 1. `workflow-state.json` é a **fonte de verdade** de fase; Jira é espelho.
@@ -78,15 +80,15 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 
 ## 5. Pré-condições operacionais (bloqueantes)
 
-1. **Conectar Jira:** usuário precisa rodar `composio link jira` e autorizar. Até lá, integração fica `enabled: false` no config e o harness segue sem transição automática.
-2. **Descobrir project key real:** `JIRA_GET_ALL_PROJECTS` → localizar "Atlas Financeiro" → preencher `integrations.jira.project_key`.
-3. **Confirmar workflow do Jira:** nomes exatos de status podem divergir do mapa; ajustar `status_map` após leitura via API.
-4. **GitHub:** confirmar se a organização permite automação de PR via `gh` com o token atual (já usado nas PRs #1–#24).
+1. ~~Conectar Jira~~ resolvido: Atlassian MCP conectado (accountId `70121:c576bdb8-4d33-4e3a-bd5e-7584f41ff4cf`).
+2. ~~Project key~~ resolvido: `AF` (atlas-financeiro).
+3. ~~Alterar workflow no Jira~~ **concluído pelo usuário**: `Ready for Development`, `Development Ready` e os equivalentes traduzidos estão ativos. Validei via `listJiraStatuses(mode=project, projectKey=AF)`.
+4. **GitHub:** `gh` autenticado e operando (PRs #1–#26).
 
 ## 6. Riscos
 
 - Jira como segunda fonte de verdade → divergência com `workflow-state.json`. Mitigação: espelho unidirecional.
-- Ferramenta Composio sem conexão → gate `BLOCKED_JIRA` se habilitado sem setup. Mitigação: `enabled:false` até conexão.
+- Atlassian MCP indisponível ou workflow ainda não alterado → gate `BLOCKED_JIRA`. Mitigação: verificar `atlassianUserInfo()` e os status antes de transicionar; nunca promover fase sem evidência.
 - Status customizados do projeto podem não aceitar transições diretas (ex.: `In Review → Done` exige `QA`). Mitigação: validar com `JIRA_GET_TRANSITIONS` e ajustar mapa.
 
 ## 7. Handoff
