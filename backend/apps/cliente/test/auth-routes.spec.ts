@@ -124,10 +124,12 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
     return family;
   }
 
-  it('whenRoutesEnumerated_thenExactlyThreeAuthRoutes', () => {
+  it('whenRoutesEnumerated_thenExactlyFiveAuthRoutes', () => {
     expect(authRoutes(app)).toEqual([
       { method: 'GET', path: '/auth/check' },
+      { method: 'GET', path: '/auth/me' },
       { method: 'POST', path: '/auth/login' },
+      { method: 'POST', path: '/auth/logout' },
       { method: 'POST', path: '/auth/refresh' },
     ]);
     expect(authRoutes(app).some((route) => route.path === '/auth/sign-in')).toBe(false);
@@ -142,7 +144,7 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
     expect(refresh.status, 'refresh público não deve cair no AuthGuard').toBe(400);
     expect((await request(server).post('/auth/sign-in').send({})).status).toBe(404);
     expect((await request(server).post('/cadastro').send({})).status).toBe(404);
-    expect((await request(server).post('/auth/logout').send({})).status).toBe(404);
+    expect((await request(server).post('/auth/logout').send({})).status, 'logout guardado exige token').toBe(401);
     expect((await request(server).get('/auth/check')).status, 'check permanece guardado').toBe(401);
   });
 

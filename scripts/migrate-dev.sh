@@ -23,9 +23,10 @@ apply() {
   echo "[migrate] OK: $label"
 }
 
-apply "$ROOT/backend/migrations/001_cliente_auth.sql" "$CLIENTE_DATABASE_URL" "001_cliente_auth.sql"
-apply "$ROOT/backend/migrations/002_cliente_categories.sql" "$CLIENTE_DATABASE_URL" "002_cliente_categories.sql"
-apply "$ROOT/backend/migrations/003_cliente_accounts.sql" "$CLIENTE_DATABASE_URL" "003_cliente_accounts.sql"
+for migration in "$ROOT"/backend/migrations/*.sql; do
+  name="$(basename "$migration")"
+  apply "$migration" "$CLIENTE_DATABASE_URL" "$name"
+done
 
 echo "[migrate] migrations aplicadas."
 

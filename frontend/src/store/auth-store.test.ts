@@ -2,12 +2,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 import {
-  authorizationHeader,
   clearSession,
   CLIENTE_APP_IDENTITY,
   currentSession,
   JWT_ALGORITHM,
+  REFRESH_STORAGE_KEY,
   setSession,
+  storedRefreshToken,
 } from "@/session/session"
 import { useAuthStore, SESSION_INIT_TIMEOUT_MS } from "@/store/auth-store"
 
@@ -23,6 +24,14 @@ function accessToken(role = "admin"): string {
     sub: "user-1",
     role,
   })}.assinatura`
+}
+
+function refreshBody(access = accessToken(), refresh = "refresh-novo") {
+  return { version: "v1", data: { accessToken: access, refreshToken: refresh, expiresIn: 900 } }
+}
+
+function meBody() {
+  return { version: "v1", data: { id: "user-1", email: "voce@empresa.com.br", role: "admin" } }
 }
 
 function response(status: number, body: unknown = {}): Response {
@@ -46,18 +55,46 @@ function resetStore() {
 
 const fetchMock = vi.fn()
 
-describe("AUTH-10 — wrapper em memória ligado ao contrato v1", () => {
+/** happy-dom 21 não expõe o global: espelho em memória por teste. */
+function installMemoryStorage(): void {
+  const store = new Map<string, string>()
+  vi.stubGlobal("localStorage", {
+    get length() {
+      return store.size
+    },
+    key: (index: number) => [...store.keys()][index] ?? null,
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, String(value))
+    },
+    removeItem: (key: string) => {
+      store.delete(key)
+    },
+    clear: () => {
+      store.clear()
+    },
+  })
+}
+
+describe("auth-store — boot com initSession + getMe", () => {
   beforeEach(() => {
+    installMemoryStorage()
     resetStore()
     clearSession()
+    localStorage.clear()
     fetchMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
   })
 
   afterEach(() => {
     vi.useRealTimers()
-    vi.unstubAllGlobals()
     clearSession()
+    try {
+      localStorage.clear()
+    } catch {
+      // sem storage no ambiente: nada a limpar
+    }
+    vi.unstubAllGlobals()
   })
 
   it("whenReload_thenLoginRequiredAndNoticeShown", async () => {
@@ -66,49 +103,61 @@ describe("AUTH-10 — wrapper em memória ligado ao contrato v1", () => {
     expect(currentSession()).toBeNull()
     expect(useAuthStore.getState().status).toBe("unauthenticated")
     expect(useAuthStore.getState().reLoginRequired).toBe(true)
-    // Sem memória: nenhuma chamada de rede — a checagem depends do token local.
+    // Sem refresh salvo: nenhuma chamada de rede.
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it("whenUnauthorized_thenMemoryCleared", async () => {
-    setSession(accessToken(), "refresh-opaco")
-    fetchMock.mockResolvedValue(response(401))
+  it("whenMemorySession_thenEmailComesFromMe", async () => {
+    const token = accessToken("admin")
+    setSession(token, "refresh-opaco")
+    fetchMock.mockResolvedValue(response(200, meBody()))
+
+    await useAuthStore.getState().init()
+
+    expect(useAuthStore.getState().status).toBe("authenticated")
+    expect(useAuthStore.getState().user).toEqual({
+      id: "user-1",
+      email: "voce@empresa.com.br",
+      role: "admin",
+    })
+    expect(useAuthStore.getState().reLoginRequired).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain("/auth/me")
+    expect(init.headers).toEqual({ Authorization: `Bearer ${token}` })
+  })
+
+  it("whenStoredRefreshOnly_thenSilentRefreshBeforeMe", async () => {
+    const fresh = accessToken("user")
+    localStorage.setItem(REFRESH_STORAGE_KEY, "refresh-salvo")
+    fetchMock
+      .mockResolvedValueOnce(response(200, refreshBody(fresh, "refresh-novo")))
+      .mockResolvedValueOnce(
+        response(200, { version: "v1", data: { id: "user-1", email: "voce@empresa.com.br", role: "user" } }),
+      )
+
+    await useAuthStore.getState().init()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/auth/refresh")
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/auth/me")
+    expect(useAuthStore.getState().status).toBe("authenticated")
+    expect(useAuthStore.getState().user?.email).toBe("voce@empresa.com.br")
+    expect(storedRefreshToken()).toBe("refresh-novo")
+  })
+
+  it("whenMeRejectsAfterFailedRefresh_thenMemoryCleared", async () => {
+    setSession(accessToken(), "refresh-revogado")
+    fetchMock
+      .mockResolvedValueOnce(response(401))
+      .mockResolvedValueOnce(response(401))
 
     await useAuthStore.getState().init()
 
     expect(currentSession()).toBeNull()
-    expect(authorizationHeader()).toBeNull()
+    expect(storedRefreshToken()).toBeNull()
     expect(useAuthStore.getState().status).toBe("unauthenticated")
     expect(useAuthStore.getState().reLoginRequired).toBe(true)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it("whenCheckSucceeds_thenUserComesFromAccessClaims", async () => {
-    setSession(accessToken("admin"), "refresh-opaco")
-    fetchMock.mockResolvedValue(
-      response(200, { authorized: true, context: "cliente", role: "admin" }),
-    )
-
-    await useAuthStore.getState().init()
-
-    expect(useAuthStore.getState().status).toBe("authenticated")
-    expect(useAuthStore.getState().user).toEqual({ id: "user-1", email: null, role: "admin" })
-    expect(useAuthStore.getState().reLoginRequired).toBe(false)
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toContain("/auth/check")
-    expect(init.headers).toEqual({ Authorization: "Bearer " + accessToken("admin") })
-  })
-
-  it("whenForbidden_thenNoRefreshAndSessionSurvives", async () => {
-    const token = accessToken()
-    setSession(token, "refresh-opaco")
-    fetchMock.mockResolvedValue(response(403))
-
-    await useAuthStore.getState().init()
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(currentSession()?.access).toBe(token)
-    expect(useAuthStore.getState().status).toBe("authenticated")
   })
 
   it("whenNetworkFails_thenErrorStateIsRetryable", async () => {
@@ -146,37 +195,47 @@ describe("AUTH-10 — wrapper em memória ligado ao contrato v1", () => {
     await useAuthStore.getState().init()
     expect(useAuthStore.getState().status).toBe("error")
 
-    fetchMock.mockResolvedValue(
-      response(200, { authorized: true, context: "cliente", role: "user" }),
-    )
+    fetchMock.mockResolvedValue(response(200, meBody()))
     await useAuthStore.getState().retryInit()
 
     expect(useAuthStore.getState().status).toBe("authenticated")
-    expect(useAuthStore.getState().user?.role).toBe("user")
+    expect(useAuthStore.getState().user?.email).toBe("voce@empresa.com.br")
   })
 
-  it("whenSignOut_thenOnlyLocalMemoryIsClearedWithoutFetch", async () => {
+  it("whenSignOut_thenBackendLogoutBestEffortAndLocalCleared", async () => {
     setSession(accessToken(), "refresh-opaco")
-    const before = fetchMock.mock.calls.length
+    fetchMock.mockResolvedValue(response(200, { version: "v1", data: { revoked: true } }))
 
     await useAuthStore.getState().signOut()
 
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/auth/logout")
     expect(currentSession()).toBeNull()
-    expect(fetchMock.mock.calls.length).toBe(before)
+    expect(storedRefreshToken()).toBeNull()
     expect(useAuthStore.getState().status).toBe("unauthenticated")
   })
 
-  it("whenStorageInspected_thenZeroWrites", async () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem")
-    const cookieBefore = document.cookie
+  it("whenSignOutOffline_thenLocalStillCleared", async () => {
     setSession(accessToken(), "refresh-opaco")
-    fetchMock.mockResolvedValue(response(200, { authorized: true, context: "cliente", role: "admin" }))
+    fetchMock.mockRejectedValue(new Error("offline"))
+
+    await expect(useAuthStore.getState().signOut()).resolves.toBeUndefined()
+
+    expect(currentSession()).toBeNull()
+    expect(storedRefreshToken()).toBeNull()
+    expect(useAuthStore.getState().status).toBe("unauthenticated")
+  })
+
+  it("whenStorageInspected_thenAccessNeverPersistedOnlyRefresh", async () => {
+    const token = accessToken()
+    setSession(token, "refresh-opaco")
+    fetchMock.mockResolvedValue(response(200, meBody()))
 
     await useAuthStore.getState().init()
-    await useAuthStore.getState().signOut()
 
-    expect(setItem).not.toHaveBeenCalled()
-    expect(document.cookie).toBe(cookieBefore)
-    setItem.mockRestore()
+    expect(localStorage.getItem(REFRESH_STORAGE_KEY)).toBe("refresh-opaco")
+    for (let i = 0; i < localStorage.length; i += 1) {
+      expect(localStorage.getItem(localStorage.key(i) as string)).not.toContain(token)
+    }
   })
 })

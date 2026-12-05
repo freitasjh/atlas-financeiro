@@ -11,7 +11,7 @@ import {
   type CreateCategoryRequest,
   type UpdateCategoryRequest,
 } from '@/contract/v1'
-import { authorizationHeader, onUnauthorized } from '@/session/session'
+import { fetchWithAuth } from '@/session/session'
 import type { CategoryView } from '../model/category.adapter'
 
 // RF-08 — cliente HTTP v1 das 5 operações congeladas (SPEC §5.4) em SOMBRA.
@@ -71,15 +71,14 @@ interface SendOptions {
 }
 
 async function send(path: string, options: SendOptions): Promise<Response> {
-  const authorization = authorizationHeader()
+  // Auth via wrapper: injeta o Bearer, tenta 1 refresh em 401 e limpa em
+  // 401 persistente. Sem Authorization manual aqui.
   const headers: Record<string, string> = {}
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (authorization) headers.Authorization = authorization
 
-  return fetch(`${CATEGORIES_URL}${path}`, {
+  return fetchWithAuth(`${CATEGORIES_URL}${path}`, {
     method: options.method,
     headers,
-    credentials: 'omit',
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
   })
 }
@@ -94,7 +93,7 @@ async function safeJson(response: Response): Promise<unknown> {
 
 async function throwForStatus(response: Response): Promise<never> {
   if (response.status === 401) {
-    onUnauthorized()
+    // O wrapper já tentou 1 refresh e limpou em 401 persistente.
     throw new Error('login-required')
   }
   if (response.status === 400) {

@@ -1,10 +1,10 @@
 {
-  "current_feature": "migracao-accounts-frontend",
-  "current_phase": "Completed",
-  "previous_phase": "Execution",
-  "next_phase": "Discovery",
+  "current_feature": "auth-sessao-completa",
+  "current_phase": "Execution",
+  "previous_phase": "Discovery",
+  "next_phase": "Testing",
   "type": "feature",
-  "last_update": "2026-12-05T00:26:36Z",
+  "last_update": "2026-12-05T01:22:38Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -4532,13 +4532,13 @@
   "gates": {
     "P1_P2": {
       "status": "approved",
-      "at": "2026-12-04",
-      "evidence": "HITL 2026-12-04 aprovou SPEC do ADR-001 migracao-accounts-frontend; spec-gate 9/9."
+      "at": "2026-12-05",
+      "evidence": "HITL 2026-12-05 aprovou fechamento da sessao (refresh+me+logout+persistencia); escopo sessao completa."
     },
     "P2_P3": {
       "status": "approved",
-      "at": "2026-12-04",
-      "evidence": "HITL 2026-12-04 aprovou TASKS; tasks-gate 9/9; scope adr/ADR-001."
+      "at": "2026-12-05",
+      "evidence": "HITL autorizou implementacao backend+frontend; branch fix/auth-sessao-completa."
     },
     "P5": {
       "status": "approved",

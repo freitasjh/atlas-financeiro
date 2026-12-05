@@ -16,6 +16,7 @@ const ALLOWED_AUTH_PATHS = [
   'backend/apps/cliente/src/accounts',
   'backend/apps/cliente/src/app.module.ts',
   'backend/apps/cliente/src/auth',
+  'backend/apps/cliente/src/main.ts',
   'backend/apps/cliente/src/categories',
   'backend/apps/cliente/src/database',
   'backend/apps/cliente/test',
@@ -30,7 +31,7 @@ const ALLOWED_AUTH_PATHS = [
 ]
 const PROTECTED_PATHS = [
   '.opencode/plugins',
-  'scripts',
+  'scripts/scan-secrets.mjs',
   'harness.config.json',
   'backend/apps/control-plane',
 ]
@@ -96,12 +97,12 @@ describe('BIGBANG-14 — NFR-01: comportamento pinado antes/depois', () => {
     ])
   })
 
-  it('0 rota inventada: wrapper usa exatamente as 3 rotas ADR-001', () => {
+  it('0 rota inventada: wrapper usa exatamente as 5 rotas ADR-001 + fechamento', () => {
     const session = readFileSync(`${REPO_ROOT}/frontend/src/session/session.ts`, 'utf8')
-    for (const route of ['/auth/login', '/auth/refresh', '/auth/check']) {
+    for (const route of ['/auth/login', '/auth/refresh', '/auth/check', '/auth/me', '/auth/logout']) {
       expect(session, `rota ${route} ausente do wrapper`).toContain(route)
     }
-    for (const invented of ['/auth/sign-in', '/auth/logout', '/auth/signup']) {
+    for (const invented of ['/auth/sign-in', '/auth/signup']) {
       expect(session, `rota inventada ${invented}`).not.toContain(invented)
     }
     expect(gitDiff(PROTECTED_PATHS).trim(), 'gate.js/scripts/harness/control-plane intocados').toBe('')

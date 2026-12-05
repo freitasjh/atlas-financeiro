@@ -320,3 +320,34 @@ export type AccountListEnvelope = z.infer<typeof accountListEnvelope>;
 export type CreateAccountRequest = z.infer<typeof createAccountRequest>;
 export type UpdateAccountRequest = z.infer<typeof updateAccountRequest>;
 export type AccountWriteConflictEnvelope = z.infer<typeof accountWriteConflictEnvelope>;
+
+// SESSÃO (fechamento): acréscimo ADITIVO ao v1. Dono lido de `Principal.sub`
+// (AuthGuard); nenhum identificador de dono entra no payload — `sub`/`user_id`
+// caem no `strictObject` (400 nomeando o campo). Sem PII além do próprio usuário.
+// Logout revoga a FAMÍLIA do refresh apresentado (mesma `revokeFamily` usada no
+// reuso em `refresh-service.ts`); revogar todas as famílias do `sub` foi
+// descartado por expulsar outras sessões/dispositivos sem necessidade.
+export const meResponse = z.strictObject({
+  id: z.string().min(1),
+  email: z.email(),
+  role: z.string().min(1),
+});
+
+export const meEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: meResponse,
+});
+
+export const logoutRequest = z.strictObject({
+  refreshToken: z.string().min(1),
+});
+
+export const logoutResponse = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({ revoked: z.literal(true) }),
+});
+
+export type MeResponse = z.infer<typeof meResponse>;
+export type MeEnvelope = z.infer<typeof meEnvelope>;
+export type LogoutRequest = z.infer<typeof logoutRequest>;
+export type LogoutResponse = z.infer<typeof logoutResponse>;

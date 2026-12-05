@@ -1,70 +1,50 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AccountHasHistoryError, deleteAccount } from '../accounts.service'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, setSession } from '@/session/session'
 
-// RF03 / P2-saneamento iteração 3 — guard de conta no banco (0016).
-// `authenticated` recebe `account-has-history` (cascata orfanaria compras de
-// cartão) e o serviço traduz para erro tipado; a UI nunca mostra o cru.
+const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111'
+const fetchMock = vi.fn()
 
-const sbMocks = vi.hoisted(() => ({ from: vi.fn() }))
-vi.mock('@/lib/supabase', () => ({
-  supabase: { from: sbMocks.from, auth: { getUser: vi.fn() } },
-}))
-
-function setupDelete(error: { message: string } | null, deleted: string[]): void {
-  sbMocks.from.mockImplementation((table: string) => {
-    if (table !== 'accounts') throw new Error(`tabela inesperada: ${table}`)
-    return {
-      delete: () => ({
-        eq: async (_column: string, id: string) => {
-          if (error) return { error }
-          deleted.push(id)
-          return { error: null }
-        },
-      }),
-    }
-  })
+function jsonResponse(status: number, body: unknown = null): Response {
+  return { status, ok: status >= 200 && status < 300, json: async () => body } as Response
 }
 
-describe('whenDatabaseGuardRejectsAccountDelete_thenMappedToAccountHasHistory', () => {
+describe('accounts HTTP — delete', () => {
   beforeEach(() => {
-    sbMocks.from.mockReset()
+    fetchMock.mockReset()
+    setSession('access-token', null)
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => {
+    clearSession()
+    vi.unstubAllGlobals()
   })
 
-  it('account-has-history vira AccountHasHistoryError', async () => {
-    setupDelete({ message: 'account-has-history' }, [])
-
-    const promise = deleteAccount('acc-1')
-
-    await expect(promise).rejects.toBeInstanceOf(AccountHasHistoryError)
-    await expect(promise).rejects.toMatchObject({ name: 'AccountHasHistoryError' })
+  it('204 remove sem ler corpo', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(204))
+    const { deleteAccount } = await import('@/modules/accounts/service/accounts.service')
+    await expect(deleteAccount(ACCOUNT_ID)).resolves.toBeUndefined()
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toMatch(new RegExp(`/accounts/${ACCOUNT_ID}$`))
+    expect(init.method).toBe('DELETE')
   })
 
-  it('card-has-history (cascata) vira AccountHasHistoryError', async () => {
-    setupDelete({ message: 'card-has-history' }, [])
+  it('409 account-has-history e account-conflict', async () => {
+    const { deleteAccount } = await import('@/modules/accounts/service/accounts.service')
 
-    await expect(deleteAccount('acc-1')).rejects.toBeInstanceOf(AccountHasHistoryError)
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(409, { version: 'v1', error: 'account-has-history' }),
+    )
+    await expect(deleteAccount(ACCOUNT_ID)).rejects.toThrow('account-has-history')
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(409, { version: 'v1', error: 'account-conflict' }),
+    )
+    await expect(deleteAccount(ACCOUNT_ID)).rejects.toThrow('account-conflict')
   })
 
-  it('erro desconhecido é propagado sem virar AccountHasHistoryError', async () => {
-    setupDelete({ message: 'permission denied for table accounts' }, [])
-
-    const promise = deleteAccount('acc-1')
-
-    await expect(promise).rejects.toThrow(/permission denied/)
-    await expect(promise).rejects.not.toBeInstanceOf(AccountHasHistoryError)
-  })
-})
-
-describe('whenAccountHasNoHistory_thenDeleteSucceeds', () => {
-  beforeEach(() => {
-    sbMocks.from.mockReset()
-  })
-
-  it('sem erro do banco, o id é apagado e nada é lançado', async () => {
-    const deleted: string[] = []
-    setupDelete(null, deleted)
-
-    await expect(deleteAccount('acc-1')).resolves.toBeUndefined()
-    expect(deleted).toEqual(['acc-1'])
+  it('404 account-not-found', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(404, { statusCode: 404 }))
+    const { deleteAccount } = await import('@/modules/accounts/service/accounts.service')
+    await expect(deleteAccount(ACCOUNT_ID)).rejects.toThrow('account-not-found')
   })
 })

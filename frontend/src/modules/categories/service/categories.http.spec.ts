@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // 409/400 do contrato congelado (SPEC §5.4). Nada aqui fia store ou tela.
 
 const sessionMocks = vi.hoisted(() => ({
-  authorizationHeader: vi.fn(),
-  onUnauthorized: vi.fn(),
+  fetchWithAuth: vi.fn(),
 }))
 vi.mock('@/session/session', () => sessionMocks)
 
@@ -37,6 +36,8 @@ const category: CategoryResponse = {
 
 const fetchMock = vi.fn()
 
+let authHeader: string | null = 'Bearer token-1'
+
 function stub(status: number, body?: unknown): void {
   fetchMock.mockResolvedValueOnce({
     status,
@@ -60,8 +61,21 @@ function headersOf(callIndex = 0): Record<string, string> {
 beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
-  sessionMocks.authorizationHeader.mockReset().mockReturnValue('Bearer token-1')
-  sessionMocks.onUnauthorized.mockReset()
+  // Emula o wrapper real: injeta o Bearer e delega ao fetch (o retry em 401
+  // vive em `session.test.ts`; aqui a borda é a chamada com auth).
+  sessionMocks.fetchWithAuth.mockReset()
+  sessionMocks.fetchWithAuth.mockImplementation(
+    (url: string, init: RequestInit = {}) =>
+      fetchMock(url, {
+        credentials: 'omit',
+        ...init,
+        headers: {
+          ...((init.headers ?? {}) as Record<string, string>),
+          ...(authHeader ? { Authorization: authHeader } : {}),
+        },
+      }),
+  )
+  authHeader = 'Bearer token-1'
 })
 
 afterEach(() => {
@@ -82,7 +96,7 @@ describe('categories.http — transporte conforme o contrato v1', () => {
   })
 
   it('omite Authorization quando não há sessão em memória', async () => {
-    sessionMocks.authorizationHeader.mockReturnValue(null)
+    authHeader = null
     stub(200, { version: 'v1', data: [] })
 
     await expect(listCategories()).resolves.toEqual([])
@@ -155,11 +169,23 @@ describe('categories.http — transporte conforme o contrato v1', () => {
 })
 
 describe('categories.http — mapeamento de falhas do contrato', () => {
-  it('401 limpa a sessão via onUnauthorized e falha com login-required', async () => {
+  it('401 do wrapper falha com login-required (retry/limpeza no wrapper)', async () => {
     stub(401)
 
     await expect(listCategories()).rejects.toThrow('login-required')
-    expect(sessionMocks.onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(sessionMocks.fetchWithAuth).toHaveBeenCalledTimes(1)
+  })
+
+  it('propaga o sucesso após retry do wrapper (401→refresh→200)', async () => {
+    // O wrapper já resolveu o 401 com 1 refresh; o service só vê o 200 final.
+    sessionMocks.fetchWithAuth.mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      json: async () => ({ version: 'v1', data: [category] }),
+    })
+
+    await expect(listCategories()).resolves.toEqual([category])
+    expect(sessionMocks.fetchWithAuth).toHaveBeenCalledTimes(1)
   })
 
   it('404 vira category-not-found', async () => {

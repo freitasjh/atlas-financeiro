@@ -1,6 +1,10 @@
 import { create } from "zustand"
 
-import { clearSession, currentSession, decodeClaims, refreshCheck } from "@/session/session"
+import {
+  getMe,
+  initSession,
+  logout,
+} from "@/session/session"
 
 export type AuthStatus = "idle" | "loading" | "authenticated" | "unauthenticated" | "error"
 
@@ -28,6 +32,7 @@ interface AuthState {
   reLoginRequired: boolean
   init: () => Promise<void>
   retryInit: () => Promise<void>
+  syncFromMemory: () => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -38,22 +43,32 @@ function friendlyAuthError(err: unknown): string {
   return "Falha ao carregar sessão"
 }
 
-function userFromMemory(role?: string): AuthUser | null {
-  const session = currentSession()
-  if (!session) return null
-  const claims = decodeClaims(session.access)
-  const id = claims?.sub
-  if (typeof id !== "string" || !id) return null
-  const effectiveRole = role ?? (typeof claims?.role === "string" ? claims.role : null)
-  return { id, email: null, role: effectiveRole }
+type ResolvedSession =
+  | { kind: "authenticated"; user: AuthUser }
+  | { kind: "login-required" }
+  | { kind: "network-error" }
+
+/**
+ * Boot: `initSession()` restaura via refresh silencioso (F5) e `getMe()`
+ * resolve o e-mail real. Falha transitória preserva a memória e vira `error`
+ * com retry no guard — nunca autentica sem o e-mail real.
+ */
+async function resolveSessionUser(): Promise<ResolvedSession> {
+  const boot = await initSession()
+  if (boot.status === "login-required") return { kind: "login-required" }
+  if (boot.status === "network-error") return { kind: "network-error" }
+
+  const me = await getMe()
+  if (me.ok) return { kind: "authenticated", user: { id: me.me.id, email: me.me.email, role: me.me.role } }
+  return me.reason === "login-required" ? { kind: "login-required" } : { kind: "network-error" }
 }
 
 /** Checagem com teto de tempo: pendurar nunca deixa a tela branca. */
-async function checkSessionWithTimeout(): Promise<Awaited<ReturnType<typeof refreshCheck>>> {
+async function resolveSessionWithTimeout(): Promise<ResolvedSession> {
   let timerId: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
-      refreshCheck(),
+      resolveSessionUser(),
       new Promise<never>((_, reject) => {
         timerId = setTimeout(
           () => reject(new Error(SESSION_INIT_TIMEOUT_RAW)),
@@ -77,16 +92,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (get().initialized) return
     set({ status: "loading" })
     try {
-      const result = await checkSessionWithTimeout()
-      if (result.ok) {
+      const result = await resolveSessionWithTimeout()
+      if (result.kind === "authenticated") {
         set({
           status: "authenticated",
-          user: userFromMemory(result.role),
+          user: result.user,
           error: null,
           reLoginRequired: false,
           initialized: true,
         })
-      } else if (result.reason === "login-required") {
+      } else if (result.kind === "login-required") {
         set({ status: "unauthenticated", user: null, error: null, reLoginRequired: true, initialized: true })
       } else {
         // Falha transitória: memória é preservada; guard oferece retry.
@@ -102,14 +117,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  async syncFromMemory() {
+    // Após login no contrato v1, a sessão já está em memória. Busca o
+    // e-mail real via /auth/me antes de autenticar o store.
+    const me = await getMe()
+    if (!me.ok) {
+      set({ status: 'unauthenticated', user: null, error: null, reLoginRequired: true, initialized: true })
+      return
+    }
+    set({ status: 'authenticated', user: { id: me.me.id, email: me.me.email, role: me.me.role }, error: null, reLoginRequired: false, initialized: true })
+  },
+
   async retryInit() {
     set({ initialized: false, status: "idle", error: null, reLoginRequired: false })
     await get().init()
   },
 
   async signOut() {
-    // Não existe rota de logout no contrato v1: limpa só a memória local.
-    clearSession()
+    // Best-effort: revoga a família do refresh no backend; mesmo sem rede a
+    // sessão local é encerrada.
+    await logout()
     set({ status: "unauthenticated", user: null, error: null })
   },
 }))
