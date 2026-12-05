@@ -1,14 +1,14 @@
 # Integração Jira ↔ GitHub ↔ Harness — proposta para a equipe de harness
 
 > **Data:** 2026-12-05 · **Autor:** orquestrador (insumo, não decisão de arquitetura)
-> **Status:** proposta — requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json`
+> **Status:** proposta revisada com acesso real ao Jira (2026-12-05) — requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json`
 > **Escopo de escrita desta unidade:** somente `.spec/governance/jira-github-flow/**` e `harness.config.json`
 
 ## 1. Diagnóstico
 
 | Item | Estado hoje |
 |---|---|
-| Jira (Composio) | `composio whoami` OK (`joaohf2@gmail.com`), **toolkit jira sem conexão** — `JIRA_GET_ALL_PROJECTS` falha com `No active connection found`. |
+| Jira | **Acesso confirmado** via Atlassian MCP: cloud `8d017064-10d1-4a2c-8b3b-3d909c0e6747` (`nexionsystem.atlassian.net`), read-write. Projeto **AF / atlas-financeiro** (id 10033, next-gen, lead João Henrique Freitas). Kanban com **0 issues** em 2026-12-05. |
 | GitHub | `gh` autenticado; repositório `freitasjh/atlas-financeiro`; PRs #1–#24 mergeadas em `develop`. |
 | Regras de Jira no harness | **nenhuma**. `grep -ri jira .agents/rules` retorna apenas um arquivo de layout sem relação. |
 | Regras de GitHub no harness | **nenhuma** como regra; branch/PR/merge vivo apenas no `prd-adr-pipeline.md` e no `AGENTS.md`. |
@@ -21,16 +21,17 @@
 
 O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SKILL.md`. O Jira deve ser o **espelho visível** desse fluxo, não uma fonte paralela de verdade.
 
-| Etapa Jira | Fase canônica | Portão | Gatilho (saída) |
+| Etapa Jira (real, projeto `AF`) | Fase canônica | Portão | Gatilho (saída) |
 |---|---|---|---|
-| `Backlog` | Discovery | — | Demanda registrada; PICCO emitido |
-| `Discovery` / `Research` | Discovery | P0 | PRD aprovado §16 + RESEARCH com fonte |
-| `Ready for Development` | Planning | P1→P2 | ADR-INDEX + ADR; SPEC `spec-gate` PASS |
-| `Development Ready` | Planning | P2→P3 | TASKS `tasks-gate` PASS + `<!-- scope: adr/<ID> -->` |
-| `In Progress` | Execution | P3 | branch `adr/...` criada; implementação TDD |
-| `In Review` | Testing | P4 | `code-reviewer` parecer + harness H1–H6 |
-| `QA` | Testing | P5 | QA independente `READY_FOR_P5` |
-| `Done` | Completed | P6 | merge humano + archive + traceability ≥80% |
+| `Backlog` (id 10033, new) | Discovery | — | Demanda registrada; PICCO emitido |
+| `Comprometido` (id 10034, indeterminate) | Discovery → Planning | P0→P1 | PRD aprovado §16 + RESEARCH com fonte; ADR-INDEX aberto |
+| `Desenvolvendo` (id 10035, indeterminate) | Planning → Execution | P1→P2→P3 | ADR + SPEC + TASKS aprovados; branch `adr/...` criada |
+| `Em teste` (id 10036, indeterminate) | Testing | P4→P5 | `code-reviewer` parecer + harness H1–H6 + QA `READY_FOR_P5` |
+| `Finalizado` (id 10037, done) | Completed | P6 | merge humano + archive + traceability ≥80% |
+
+**Nota sobre o projeto real:** os status acima foram lidos via `listJiraStatuses(mode=project, projectKey=AF)`. Os nomes do mapa anterior (em inglês) **não existem** no projeto e foram substituídos. O fluxo lógico P0–P6 permanece o mesmo; só a tradução para os status do Jira mudou.
+
+**Work types reais:** Subtask, Epic, História, Bug, Tarefa (`Story` não existe — use `História`).
 
 **Regras de ouro**
 1. `workflow-state.json` é a **fonte de verdade** de fase; Jira é espelho.
@@ -78,10 +79,12 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 
 ## 5. Pré-condições operacionais (bloqueantes)
 
-1. **Conectar Jira:** usuário precisa rodar `composio link jira` e autorizar. Até lá, integração fica `enabled: false` no config e o harness segue sem transição automática.
-2. **Descobrir project key real:** `JIRA_GET_ALL_PROJECTS` → localizar "Atlas Financeiro" → preencher `integrations.jira.project_key`.
-3. **Confirmar workflow do Jira:** nomes exatos de status podem divergir do mapa; ajustar `status_map` após leitura via API.
-4. **GitHub:** confirmar se a organização permite automação de PR via `gh` com o token atual (já usado nas PRs #1–#24).
+1. ~~Conectar Jira~~ **resolvido**: Atlassian MCP conectado (accountId `70121:c576bdb8-4d33-4e3a-bd5e-7584f41ff4cf`).
+2. ~~Descobrir project key~~ **resolvido**: `AF` (atlas-financeiro).
+3. ~~Confirmar workflow~~ **resolvido**: status reais mapeados na tabela acima.
+4. **Github:** `gh` autenticado e operando (PRs #1–#25).
+5. **Limite de acesso:** tenho permissão para criar/editar/transicionar issues, **não para alterar o esquema do workflow** (criar/renomear status). Se o time quiser os nomes em inglês do mapa original, a mudança precisa ser feita por administrador do Jira. Até lá, o harness deve usar os status reais.
+6. **Kanban vazio:** 0 issues no projeto AF — nada a migrar; a integração passa a valer para issues futuras.
 
 ## 6. Riscos
 

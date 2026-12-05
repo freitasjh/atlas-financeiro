@@ -25,7 +25,8 @@
   },
   "mcp": {
     "required": [
-      "composio"
+      "atlassian",
+      "github"
     ]
   },
   "protectedPaths": [
@@ -57,22 +58,29 @@
   },
   "integrations": {
     "jira": {
-      "enabled": false,
+      "enabled": true,
       "toolkit": "jira",
-      "project_key": null,
+      "project_key": "AF",
       "required_connection": "composio:jira",
       "status_map": {
         "Backlog": "Discovery",
-        "Discovery": "Discovery",
-        "Ready for Development": "Planning",
-        "Development Ready": "Planning",
-        "In Progress": "Execution",
-        "In Review": "Testing",
-        "QA": "Testing",
-        "Done": "Completed"
+        "Comprometido": "Discovery",
+        "Desenvolvendo": "Execution",
+        "Em teste": "Testing",
+        "Finalizado": "Completed"
       },
       "mirror_only": true,
-      "note": "Requer composio link jira + project key real. Handoff: jira_issue_key/jira_status."
+      "note": "Acesso via Atlassian MCP (read-write em issues). Workflow real lido via listJiraStatuses. Sem permissao de administracao do esquema.",
+      "cloud_id": "8d017064-10d1-4a2c-8b3b-3d909c0e6747",
+      "site": "nexionsystem.atlassian.net",
+      "issue_types": [
+        "Subtask",
+        "Epic",
+        "História",
+        "Bug",
+        "Tarefa"
+      ],
+      "workflow_admin_access": false
     },
     "github": {
       "enabled": true,
