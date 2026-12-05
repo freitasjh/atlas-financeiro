@@ -1,10 +1,10 @@
 {
   "current_feature": "migracao-transferencia",
-  "current_phase": "Testing",
-  "previous_phase": "Execution",
-  "next_phase": "Completed",
+  "current_phase": "Completed",
+  "previous_phase": "Testing",
+  "next_phase": "Discovery",
   "type": "feature",
-  "last_update": "2026-12-05T12:54:37Z",
+  "last_update": "2026-12-05T14:09:01Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -4547,8 +4547,8 @@
     },
     "P5_P6": {
       "status": "approved",
-      "at": "2026-12-04",
-      "evidence": "PR #19 mergeada em develop@a9ab9c8; backend 501 testes, build/typecheck/gate verdes; review APPROVED. RF-09 BLOQUEADO por R1; E2 aberto."
+      "at": "2026-12-05",
+      "evidence": "PR #23 mergeada em develop@72603b1; QA READY_FOR_P5; backend 564/2, raiz 1812; smoke browser CRUD/transfer/extrato verificado. RF-05 BLOQUEADO por R1; E2 aberto."
     },
     "history": [
       {
