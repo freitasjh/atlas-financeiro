@@ -1,7 +1,7 @@
 # Integração Jira ↔ GitHub ↔ Harness — proposta para a equipe de harness
 
 > **Data:** 2026-12-05 · **Autor:** orquestrador (insumo, não decisão de arquitetura)
-> **Status:** proposta mantida por decisão do usuário (2026-12-05) — usuário vai alterar o workflow no Jira para seguir este mapa. Requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json`
+> **Status:** mapa validado contra o Jira em 2026-12-05 (tradução automática aplicada). Requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json` Requer aplicação pela equipe de harness em `.agents/rules/**`, `.opencode/plugins/**` e `harness.config.json`
 > **Escopo de escrita desta unidade:** somente `.spec/governance/jira-github-flow/**` e `harness.config.json`
 
 ## 1. Diagnóstico
@@ -27,10 +27,12 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 | `Discovery` / `Research` | Discovery | P0 | PRD aprovado §16 + RESEARCH com fonte |
 | `Ready for Development` | Planning | P1→P2 | ADR-INDEX + ADR; SPEC `spec-gate` PASS |
 | `Development Ready` | Planning | P2→P3 | TASKS `tasks-gate` PASS + `<!-- scope: adr/<ID> -->` |
-| `In Progress` | Execution | P3 | branch `adr/...` criada; implementação TDD |
-| `In Review` | Testing | P4 | `code-reviewer` parecer + harness H1–H6 |
-| `QA` | Testing | P5 | QA independente `READY_FOR_P5` |
-| `Done` | Completed | P6 | merge humano + archive + traceability ≥80% |
+| `Em andamento` (= *In Progress*, id 10037) | Execution | P3 | branch `adr/...` criada; implementação TDD |
+| `GQ` (= *In Review*, id 10047) | Testing | P4 | `code-reviewer` parecer + harness H1–H6 |
+| `Quality` (= *QA*, id 10048) | Testing | P5 | QA independente `READY_FOR_P5` |
+| `Fechada` (= *Done*, id 6) | Completed | P6 | merge humano + archive + traceability ≥80% |
+
+**Tradução automática do Jira (confirmada via API em 2026-12-05):** `In Progress → Em andamento`, `In Review → GQ`, `QA → Quality`, `Done → Fechada`. O harness usa `status_aliases` em `harness.config.json` para aceitar ambos os nomes. ⚠️ `Em andamento` está categorizado como `done` no Jira — o gate **não** pode usar a categoria para inferir conclusão; usar apenas o nome mapeado.
 
 **Regras de ouro**
 1. `workflow-state.json` é a **fonte de verdade** de fase; Jira é espelho.
@@ -80,7 +82,7 @@ O fluxo do harness continua sendo P0→P6 em `.agents/skills/harness-workflow/SK
 
 1. ~~Conectar Jira~~ resolvido: Atlassian MCP conectado (accountId `70121:c576bdb8-4d33-4e3a-bd5e-7584f41ff4cf`).
 2. ~~Project key~~ resolvido: `AF` (atlas-financeiro).
-3. **Alterar workflow no Jira (usuário):** os status atuais (`Comprometido`, `Desenvolvendo`, `Em teste`, `Finalizado`) devem passar a seguir o mapa proposto (`Ready for Development`, `Development Ready`, `In Progress`, `In Review`, `QA`, `Done`). Eu tenho acesso de escrita em issues, **não de administração do esquema** — a alteração é do usuário.
+3. ~~Alterar workflow no Jira~~ **concluído pelo usuário**: `Ready for Development`, `Development Ready` e os equivalentes traduzidos estão ativos. Validei via `listJiraStatuses(mode=project, projectKey=AF)`.
 4. **GitHub:** `gh` autenticado e operando (PRs #1–#26).
 
 ## 6. Riscos

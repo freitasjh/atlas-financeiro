@@ -67,13 +67,13 @@
         "Discovery": "Discovery",
         "Ready for Development": "Planning",
         "Development Ready": "Planning",
-        "In Progress": "Execution",
-        "In Review": "Testing",
-        "QA": "Testing",
-        "Done": "Completed"
+        "Em andamento": "Execution",
+        "Quality": "Testing",
+        "GQ": "Testing",
+        "Fechada": "Completed"
       },
       "mirror_only": true,
-      "note": "Mapa proposto mantido por decisao do usuario; usuario vai alterar o workflow do Jira. Acesso MCP read-write em issues; sem administracao do esquema.",
+      "note": "Traducao automatica do Jira: In Progress -> Em andamento (10037), In Review -> GQ (10047), QA -> Quality (10048), Done -> Fechada (6). Em andamento e categoria done no Jira - gate deve usar aliases e nao categoria.",
       "cloud_id": "8d017064-10d1-4a2c-8b3b-3d909c0e6747",
       "site": "nexionsystem.atlassian.net",
       "issue_types": [
@@ -83,7 +83,13 @@
         "Bug",
         "Task"
       ],
-      "workflow_admin_access": false
+      "workflow_admin_access": false,
+      "status_aliases": {
+        "In Progress": "Em andamento",
+        "In Review": "GQ",
+        "QA": "Quality",
+        "Done": "Fechada"
+      }
     },
     "github": {
       "enabled": true,
