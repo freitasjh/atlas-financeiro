@@ -38,8 +38,7 @@
     "src/lib/supabase-env.ts",
     "src/lib/supabase.ts",
     "src/modules/accounts/hooks/__tests__/useOfxLookups.spec.ts",
-    "src/modules/accounts/hooks/useCategoryNames.ts",
-    "src/modules/accounts/hooks/useOfxLookups.ts",
+    "src/modules/accounts/hooks/useOfxLegacyRules.ts",
     "src/modules/accounts/pages/BankAccountsScreen.tsx",
     "src/modules/accounts/pages/__tests__/bank-accounts-screen.spec.tsx",
     "src/modules/accounts/pages/__tests__/import-ofx-page-batch2.spec.tsx",
@@ -55,9 +54,7 @@
     "src/modules/budgets/service/budgets.service.ts",
     "src/modules/categories/model/__tests__/category-adapter.spec.ts",
     "src/modules/categories/model/category.adapter.ts",
-    "src/modules/categories/pages/CategoriesScreen.tsx",
     "src/modules/categories/service/__tests__/categories.service.spec.ts",
-    "src/modules/categories/service/categories.service.ts",
     "src/modules/credit-cards/model/__tests__/credit-card-identity.spec.ts",
     "src/modules/credit-cards/model/credit-card.ts",
     "src/modules/credit-cards/pages/CardsScreen.tsx",
@@ -146,6 +143,22 @@
     {
       "path": "src/modules/accounts/service/__tests__/delete-account.spec.ts",
       "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+    },
+    {
+      "path": "src/modules/categories/service/categories.service.ts",
+      "motivo": "categories-cutover: fachada delegando ao cliente HTTP v1; sem token de acoplamento herdado."
+    },
+    {
+      "path": "src/modules/categories/pages/CategoriesScreen.tsx",
+      "motivo": "categories-cutover: tela consome a fachada HTTP; sem token de acoplamento herdado."
+    },
+    {
+      "path": "src/modules/accounts/hooks/useCategoryNames.ts",
+      "motivo": "categories-cutover: nomes via GET /categories pela fachada; sem token de acoplamento herdado."
+    },
+    {
+      "path": "src/modules/accounts/hooks/useOfxLookups.ts",
+      "motivo": "categories-cutover: categorias via fachada; regras isoladas no helper legado pinado."
     }
   ]
 }
