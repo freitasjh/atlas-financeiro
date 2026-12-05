@@ -42,6 +42,12 @@ done
 
 echo "[migrate] migrations aplicadas."
 
+# D1 — sync do guard de teste: registra o hash atual (stripOuterTransaction+sha256,
+# cf. backend/apps/cliente/test/support/migrate.ts) de cada migration em
+# cliente.__test_migrations para que o próximo test:run seja no-op.
+echo "[migrate] sincronizando guard de teste..."
+node "$ROOT/scripts/sync-test-guard.mjs"
+
 # seed de usuários default (cliente.credenciais)
 echo "[migrate] rodando seed de usuários default..."
 node "$ROOT/scripts/seed-dev.mjs"

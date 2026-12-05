@@ -84,12 +84,71 @@ describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado',
     expect(sql).not.toMatch(/\bCOPY\b/i);
   });
 
-  it('whenLegacyFrontendIsScanned_thenNoNewAccountsCrudCallWasWired', () => {
+  it('whenLegacyFrontendIsScanned_thenCrudGoesViaNestAndSupabaseOnlyInRecalc', () => {
     const source = readFileSync(LEGACY_ACCOUNTS, 'utf8');
+    // Integração accounts→Nest (PR #21): CRUD via fetchWithAuth para /accounts.
+    expect(source).toContain('fetchWithAuth');
+    expect(source).toContain('/accounts');
     expect(source).toContain("from('accounts')");
-    expect(source).toContain('/accounts/set-default');
-    expect(source).not.toMatch(/method:\s*'PATCH'/);
-    expect(source).not.toMatch(/method:\s*'DELETE'/);
-    expect(source).not.toMatch(/GET\s+\/accounts/);
+    const controller = readFileSync(CONTROLLER, 'utf8');
+    expect(controller, 'set-default preservado no Nest').toContain('set-default');
+    expect(source).toMatch(/method:\s*'GET'/);
+    expect(source).toMatch(/method:\s*'POST'/);
+    expect(source).toMatch(/method:\s*'PATCH'/);
+    expect(source).toMatch(/method:\s*'DELETE'/);
+    // Envelopes v1 no caminho HTTP.
+    for (const token of [
+      'accountEnvelope',
+      'accountListEnvelope',
+      'createAccountRequest',
+      'updateAccountRequest',
+    ]) {
+      expect(source, token).toContain(token);
+    }
+    // Supabase confinado ao recalc/saldo legado (a migrar depois): só
+    // computeAccountBalance/recalcAccount/writeAccountBalance podem tocar
+    // em from('accounts'); list/create/update/delete nunca.
+    const markers = [
+      'export async function listAccounts',
+      'export async function createAccount',
+      'export async function updateAccount',
+      'export async function deleteAccount',
+      'export async function computeAccountBalance',
+      'async function writeAccountBalance',
+      'export async function recalcAccount',
+    ];
+    const idx = markers.map((m) => ({ m, i: source.indexOf(m) }));
+    for (const { m, i } of idx) expect(i, `${m} ausente`).toBeGreaterThanOrEqual(0);
+    const ordered = [...idx].sort((a, b) => a.i - b.i);
+    const slices = new Map(
+      ordered.map((cur, k) => [cur.m, source.slice(cur.i, ordered[k + 1]?.i ?? source.length)]),
+    );
+    for (const fn of [
+      'export async function listAccounts',
+      'export async function createAccount',
+      'export async function updateAccount',
+      'export async function deleteAccount',
+    ]) {
+      expect(slices.get(fn), `${fn} não pode usar supabase`).not.toContain('supabase');
+      expect(slices.get(fn), `${fn} não pode tocar em from('accounts')`).not.toContain(
+        "from('accounts')",
+      );
+    }
+    for (const fn of [
+      'export async function computeAccountBalance',
+      'async function writeAccountBalance',
+      'export async function recalcAccount',
+    ]) {
+      expect(slices.has(fn), `${fn} ausente`).toBe(true);
+    }
+    const accountsHits = source.split("from('accounts')").length - 1;
+    expect(accountsHits).toBeGreaterThanOrEqual(1);
+    const allowedHits =
+      (slices.get('export async function computeAccountBalance')?.split("from('accounts')").length ??
+        1) -
+      1 +
+      ((slices.get('async function writeAccountBalance')?.split("from('accounts')").length ?? 1) -
+        1);
+    expect(allowedHits, 'from(accounts) fora do recalc legado').toBe(accountsHits);
   });
 });

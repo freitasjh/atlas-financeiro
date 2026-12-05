@@ -133,5 +133,19 @@
       "path": "src/store/auth-store.ts",
       "motivo": "AUTH-10: store substitu\u00eddo por sess\u00e3o em mem\u00f3ria, sem auth remota."
     }
+  ],
+  "httpMigratedToNest": [
+    {
+      "path": "src/modules/accounts/service/__tests__/accounts-create.spec.ts",
+      "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+    },
+    {
+      "path": "src/modules/accounts/service/__tests__/accounts-update.spec.ts",
+      "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+    },
+    {
+      "path": "src/modules/accounts/service/__tests__/delete-account.spec.ts",
+      "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+    }
   ]
 }
