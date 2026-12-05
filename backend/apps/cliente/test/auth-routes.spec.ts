@@ -237,6 +237,8 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
     expect(response.body.field).toBe('password');
   });
 
+  // Timeout ampliado (5s→15s): scrypt é CPU-bound e estoura sob suite paralela;
+  // isolado passa em ~5s. Precedente: security-logs.spec.ts.
   it('whenSixthRequestPerIpWithin60s_then429WithRetryAfter', async () => {
     const sub = `${PREFIX}-throttle`;
     await seed(sub, 'senha-com-12');
@@ -257,7 +259,7 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
     } finally {
       await isolated.close();
     }
-  });
+  }, 15_000);
 
   it('whenThirdConcurrentHash_then429WithRetryAfter', async () => {
     const sub = `${PREFIX}-concorrente`;

@@ -24,6 +24,10 @@ const ACCOUNTS_FRONTEND_MIGRATION = path.resolve(
   process.cwd(),
   'migrations/006_cliente_accounts_frontend.sql',
 );
+const TRANSFER_MIGRATION = path.resolve(
+  process.cwd(),
+  'migrations/007_cliente_transferencia.sql',
+);
 
 /** Três arquivos de teste aplicam o mesmo DDL em paralelo; lock de sessão evita corrida. */
 export const CLIENTE_MIGRATION_LOCK_KEY = 881234567;
@@ -37,6 +41,7 @@ export const CLIENTE_TRANSACTIONS_WRITE_MIGRATION_NAME =
   '005_cliente_transactions_escrita.sql';
 export const CLIENTE_ACCOUNTS_FRONTEND_MIGRATION_NAME =
   '006_cliente_accounts_frontend.sql';
+export const CLIENTE_TRANSFER_MIGRATION_NAME = '007_cliente_transferencia.sql';
 
 /**
  * Tabela de controle do guard de teste. O prefixo `__test_` deixa explícito que
@@ -214,6 +219,7 @@ export async function applyClienteMigration(pool: Pool): Promise<void> {
   await applyClienteTransactionsMigration(pool);
   await applyClienteTransactionsWriteMigration(pool);
   await applyClienteAccountsFrontendMigration(pool);
+  await applyClienteTransferMigration(pool);
 }
 
 /** ADR-001 RF-04 — `cliente.categories` versionada (002), pelo mesmo guard. */
@@ -244,4 +250,10 @@ export async function applyClienteTransactionsWriteMigration(pool: Pool): Promis
 export async function applyClienteAccountsFrontendMigration(pool: Pool): Promise<void> {
   const sql = stripOuterTransaction(readFileSync(ACCOUNTS_FRONTEND_MIGRATION, 'utf8'));
   await applyGuardedSql(pool, CLIENTE_ACCOUNTS_FRONTEND_MIGRATION_NAME, sql);
+}
+
+/** ADR-001 (transferência) RF-01 — `split_group_id` + índice parcial (007). */
+export async function applyClienteTransferMigration(pool: Pool): Promise<void> {
+  const sql = stripOuterTransaction(readFileSync(TRANSFER_MIGRATION, 'utf8'));
+  await applyGuardedSql(pool, CLIENTE_TRANSFER_MIGRATION_NAME, sql);
 }

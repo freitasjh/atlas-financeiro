@@ -25,6 +25,7 @@ interface DebtManifest {
   revisado_por?: string;
   data?: string;
   authMigratedToNest?: MigratedEntry[];
+  httpMigratedToNest?: MigratedEntry[];
 }
 
 /** Saídas do acoplamento de auth (AUTH-10) — nunca reintroduzir como dívida. */
@@ -35,6 +36,13 @@ const MIGRATED_AUTH: readonly string[] = [
   'src/pages/LoginPage.tsx',
   'src/store/auth-store.test.ts',
   'src/store/auth-store.ts',
+];
+
+/** Saídas do CRUD accounts→Nest (mock-supabase → mock-fetch, sem token). */
+const HTTP_MIGRATED_TO_NEST: readonly string[] = [
+  'src/modules/accounts/service/__tests__/accounts-create.spec.ts',
+  'src/modules/accounts/service/__tests__/accounts-update.spec.ts',
+  'src/modules/accounts/service/__tests__/delete-account.spec.ts',
 ];
 
 /** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
@@ -56,13 +64,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (102 entradas + 6 saídas migradas)', () => {
-  it('whenInventoryValidated_then102DebtEntriesPreserved', () => {
+describe('AUTH-13 — inventário de dívida honesto (99 entradas + 6 saídas migradas + 3 HTTP Nest)', () => {
+  it('whenInventoryValidated_then99DebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(102);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(102);
+    expect(manifest.files).toHaveLength(99);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(99);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);
@@ -95,6 +103,26 @@ describe('AUTH-13 — inventário de dívida honesto (102 entradas + 6 saídas m
     for (const entry of migrated) {
       expect(entry.motivo, `${entry.path} sem motivo`).toBeTruthy();
       expect(manifest.files, `${entry.path} reintroduzido como dívida falsa`).not.toContain(entry.path);
+
+      const abs = path.join(FRONTEND_ROOT, entry.path);
+      expect(existsSync(abs), `${entry.path} inexistente`).toBe(true);
+      expect(
+        readFileSync(abs, 'utf8').toLowerCase().includes(DEBT_TOKEN),
+        `${entry.path} ainda acoplado — não é saída migrada`,
+      ).toBe(false);
+    }
+  });
+
+  it('whenHttpMigratedToNestListed_thenExistWithoutTokenAndOutsideFiles', () => {
+    const manifest = readManifest();
+    const migrated = manifest.httpMigratedToNest ?? [];
+
+    expect(migrated.map((entry) => entry.path)).toEqual([...HTTP_MIGRATED_TO_NEST]);
+    for (const entry of migrated) {
+      expect(entry.motivo, `${entry.path} sem motivo`).toBeTruthy();
+      expect(manifest.files, `${entry.path} reintroduzido como dívida falsa`).not.toContain(
+        entry.path,
+      );
 
       const abs = path.join(FRONTEND_ROOT, entry.path);
       expect(existsSync(abs), `${entry.path} inexistente`).toBe(true);

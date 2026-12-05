@@ -31,10 +31,10 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: inventário gerado por varredura, não tautologia', () => {
+  it('manifesto é real e auditável: 99 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBeGreaterThanOrEqual(99)
+    expect(manifest.files.length).toBe(99)
     for (const pinned of [
       'src/boot/auth-hash-bootstrap.ts',
       'src/components/auth/SignupForm.tsx',
@@ -53,6 +53,29 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
     expect(doc()).toContain(DEBT_MANIFEST_PATH)
     expect(doc().includes('confinado a frontend/src/**')).toBe(false)
+  })
+
+  it('httpMigratedToNest: 3 specs existem, sem token e fora do manifesto', () => {
+    const raw = JSON.parse(readFileSync(frontendPath(DEBT_MANIFEST_PATH), 'utf8')) as {
+      files: string[]
+      httpMigratedToNest?: { path: string; motivo: string }[]
+    }
+    const migrated = raw.httpMigratedToNest ?? []
+    expect(migrated.map((e) => e.path)).toEqual([
+      'src/modules/accounts/service/__tests__/accounts-create.spec.ts',
+      'src/modules/accounts/service/__tests__/accounts-update.spec.ts',
+      'src/modules/accounts/service/__tests__/delete-account.spec.ts',
+    ])
+    const token = 'supa' + 'base'
+    for (const entry of migrated) {
+      expect(entry.motivo, `${entry.path} sem motivo`).toBeTruthy()
+      expect(raw.files, `${entry.path} reintroduzido como dívida falsa`).not.toContain(entry.path)
+      const abs = frontendPath(entry.path)
+      expect(existsSync(abs), `${entry.path} inexistente`).toBe(true)
+      expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${entry.path} ainda acoplado`).toBe(
+        false,
+      )
+    }
   })
 
   it('debtHits acusa leak plantado fora do manifesto e não acusa arquivo pinado', () => {

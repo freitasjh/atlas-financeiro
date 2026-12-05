@@ -3,21 +3,16 @@ import {
   createTransaction,
   deleteTransaction,
   listTransactions,
+  setTransactionReconciled,
   updateTransaction,
+  type ListTransactionsOptions,
   type TransactionCreate,
   type TransactionRow,
   type TransactionUpdate,
-} from '../service/transactions.service'
+} from '../service/transactions.http'
 import { useAccountsStore } from '@/modules/accounts/store/accounts.store'
 
-interface LoadOptions {
-  page?: number
-  pageSize?: number
-  search?: string
-  type?: string
-  status?: string
-  from?: string
-  to?: string
+interface LoadOptions extends ListTransactionsOptions {
   silent?: boolean
 }
 
@@ -47,7 +42,27 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
     const pageSize = options?.pageSize ?? get().pageSize
     if (!options?.silent) set({ status: 'loading', error: null })
     try {
-      const { rows, count } = await listTransactions({ ...options, page, pageSize })
+      // O contrato v1 limita pageSize a 100; callers de extrato/cards pedem 1000.
+      if (pageSize <= 100) {
+        const { rows, count } = await listTransactions({ ...options, page, pageSize })
+        set({ transactions: rows, count, page, pageSize, status: 'ready', error: null })
+        return
+      }
+      const batchSize = 100
+      const start = (page - 1) * pageSize
+      const firstBatchPage = Math.floor(start / batchSize) + 1
+      const base = (firstBatchPage - 1) * batchSize
+      const end = start + pageSize
+      const batches: TransactionRow[] = []
+      let count = 0
+      for (let batchPage = firstBatchPage; base + batches.length < end; batchPage += 1) {
+        const batch = await listTransactions({ ...options, page: batchPage, pageSize: batchSize })
+        count = batch.count
+        batches.push(...batch.rows)
+        if (batch.rows.length === 0 || base + batches.length >= count) break
+      }
+      const offset = start - base
+      const rows = batches.slice(offset, offset + pageSize)
       set({ transactions: rows, count, page, pageSize, status: 'ready', error: null })
     } catch (e) {
       set({ status: options?.silent ? get().status : 'error', error: e instanceof Error ? e.message : 'error' })
@@ -75,8 +90,18 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
   },
   async update(id, patch) {
     try {
-      const row = await updateTransaction(id, patch)
-      set({ transactions: get().transactions.map((t) => (t.id === id ? { ...t, ...row } : t)) })
+      // `reconciled` não pertence a PATCH /transactions/:id no v1: tem rota própria.
+      const { reconciled, ...rest } = patch
+      let row: TransactionRow
+      if (Object.keys(rest).length > 0) {
+        row = await updateTransaction(id, rest)
+        if (reconciled !== undefined) row = await setTransactionReconciled(id, reconciled)
+      } else if (reconciled !== undefined) {
+        row = await setTransactionReconciled(id, reconciled)
+      } else {
+        throw new Error('invalid-field:body')
+      }
+      set({ transactions: get().transactions.map((t) => (t.id === id ? row : t)) })
       return row
     } catch (e) {
       try {

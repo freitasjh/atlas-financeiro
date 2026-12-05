@@ -4,9 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * RF-08 — legado intocado: nenhum arquivo de `frontend/`/`supabase/` editado ou
- * removido, `POST /accounts/set-default` preservado e nenhum consumidor troca
- * de origem. Cutover continua bloqueado; nenhuma linha legada é copiada.
+ * RF-08 — legado protegido: só os paths da allow-list da migração podem mudar
+ * em `frontend/`; `supabase/` segue com zero diff e nenhum arquivo é removido.
+ * `POST /accounts/set-default` preservado; nenhuma linha legada é copiada.
  */
 const ROOT = path.resolve(process.cwd(), '..');
 const SRC = path.resolve(process.cwd(), 'apps/cliente/src/accounts');
@@ -22,6 +22,20 @@ const MIGRATION_006 = path.resolve(
   'migrations/006_cliente_accounts_frontend.sql',
 );
 
+// Allow-list explícita da migração (ADR migração-transferência). Paths com `/`
+// final são prefixes; os demais são arquivos exatos. Qualquer outro path de
+// `frontend/` — e todo `supabase/` — continua reprovando.
+const ALLOWED_MIGRATION_PATHS = [
+  'frontend/src/contract/v1.ts',
+  'frontend/src/modules/accounts/service/accounts.service.ts',
+  'frontend/src/modules/accounts/store/accounts.store.ts',
+  'frontend/src/modules/accounts/service/__tests__/',
+  'frontend/src/modules/transactions/service/',
+  'frontend/src/modules/transactions/store/',
+  'frontend/docs/debt-files.json',
+  'frontend/tests/',
+];
+
 function git(args: string[]): string {
   return execFileSync('git', args, {
     cwd: ROOT,
@@ -30,9 +44,23 @@ function git(args: string[]): string {
   });
 }
 
+function outsideAllowList(paths: string[]): string[] {
+  return paths.filter(
+    (p) =>
+      !ALLOWED_MIGRATION_PATHS.some((allowed) =>
+        allowed.endsWith('/') ? p.startsWith(allowed) : p === allowed,
+      ),
+  );
+}
+
 describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado', () => {
-  it('whenDiffIsFilteredToLegacy_thenNoEditOrDeletionExists', () => {
-    expect(git(['diff', '--name-only', '--', 'frontend', 'supabase']).trim()).toBe('');
+  it('whenDiffIsFilteredToLegacy_thenOnlyAllowListedPathsChange', () => {
+    const changed = git(['diff', '--name-only', '--', 'frontend', 'supabase'])
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(outsideAllowList(changed)).toEqual([]);
+    expect(git(['diff', '--name-only', '--', 'supabase']).trim(), 'supabase intocado').toBe('');
     expect(
       git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']).trim(),
     ).toBe('');
@@ -84,12 +112,71 @@ describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado',
     expect(sql).not.toMatch(/\bCOPY\b/i);
   });
 
-  it('whenLegacyFrontendIsScanned_thenNoNewAccountsCrudCallWasWired', () => {
+  it('whenLegacyFrontendIsScanned_thenCrudGoesViaNestAndSupabaseOnlyInRecalc', () => {
     const source = readFileSync(LEGACY_ACCOUNTS, 'utf8');
+    // Integração accounts→Nest (PR #21): CRUD via fetchWithAuth para /accounts.
+    expect(source).toContain('fetchWithAuth');
+    expect(source).toContain('/accounts');
     expect(source).toContain("from('accounts')");
-    expect(source).toContain('/accounts/set-default');
-    expect(source).not.toMatch(/method:\s*'PATCH'/);
-    expect(source).not.toMatch(/method:\s*'DELETE'/);
-    expect(source).not.toMatch(/GET\s+\/accounts/);
+    const controller = readFileSync(CONTROLLER, 'utf8');
+    expect(controller, 'set-default preservado no Nest').toContain('set-default');
+    expect(source).toMatch(/method:\s*'GET'/);
+    expect(source).toMatch(/method:\s*'POST'/);
+    expect(source).toMatch(/method:\s*'PATCH'/);
+    expect(source).toMatch(/method:\s*'DELETE'/);
+    // Envelopes v1 no caminho HTTP.
+    for (const token of [
+      'accountEnvelope',
+      'accountListEnvelope',
+      'createAccountRequest',
+      'updateAccountRequest',
+    ]) {
+      expect(source, token).toContain(token);
+    }
+    // Supabase confinado ao recalc/saldo legado (a migrar depois): só
+    // computeAccountBalance/recalcAccount/writeAccountBalance podem tocar
+    // em from('accounts'); list/create/update/delete nunca.
+    const markers = [
+      'export async function listAccounts',
+      'export async function createAccount',
+      'export async function updateAccount',
+      'export async function deleteAccount',
+      'export async function computeAccountBalance',
+      'async function writeAccountBalance',
+      'export async function recalcAccount',
+    ];
+    const idx = markers.map((m) => ({ m, i: source.indexOf(m) }));
+    for (const { m, i } of idx) expect(i, `${m} ausente`).toBeGreaterThanOrEqual(0);
+    const ordered = [...idx].sort((a, b) => a.i - b.i);
+    const slices = new Map(
+      ordered.map((cur, k) => [cur.m, source.slice(cur.i, ordered[k + 1]?.i ?? source.length)]),
+    );
+    for (const fn of [
+      'export async function listAccounts',
+      'export async function createAccount',
+      'export async function updateAccount',
+      'export async function deleteAccount',
+    ]) {
+      expect(slices.get(fn), `${fn} não pode usar supabase`).not.toContain('supabase');
+      expect(slices.get(fn), `${fn} não pode tocar em from('accounts')`).not.toContain(
+        "from('accounts')",
+      );
+    }
+    for (const fn of [
+      'export async function computeAccountBalance',
+      'async function writeAccountBalance',
+      'export async function recalcAccount',
+    ]) {
+      expect(slices.has(fn), `${fn} ausente`).toBe(true);
+    }
+    const accountsHits = source.split("from('accounts')").length - 1;
+    expect(accountsHits).toBeGreaterThanOrEqual(1);
+    const allowedHits =
+      (slices.get('export async function computeAccountBalance')?.split("from('accounts')").length ??
+        1) -
+      1 +
+      ((slices.get('async function writeAccountBalance')?.split("from('accounts')").length ?? 1) -
+        1);
+    expect(allowedHits, 'from(accounts) fora do recalc legado').toBe(accountsHits);
   });
 });

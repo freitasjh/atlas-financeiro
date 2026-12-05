@@ -11,14 +11,17 @@ import {
 } from './support/migrate';
 
 /**
- * RF-01 — DDL versionada de `cliente.transactions`: 12 colunas congeladas,
- * 2 índices, `GRANT SELECT` exclusivo no arquivo da `004`, RLS `ENABLE`+`FORCE`,
+ * RF-01 — DDL versionada de `cliente.transactions`: 12 colunas congeladas
+ * pela `004` + `split_group_id` da `007` (13 efetivas), 2 índices (+ parcial),
+ * `GRANT SELECT` exclusivo no arquivo da `004`, RLS `ENABLE`+`FORCE`,
  * policy de leitura sobre `app.cliente_sub` e asserção de contrato.
  *
- * Transição (SPEC §7.2): a asserção VIVA "role só tem SELECT" foi superada pela
+ * Transição (SPEC §7.2 / P7): a asserção VIVA "role só tem SELECT" foi superada pela
  * `005`; a sucessora é `transactions-write-migration.spec.ts` (grants de escrita
  * intencionais + policy `transactions_write_own`). A asserção de ARQUIVO da
- * `004` (1 `GRANT SELECT`) permanece aqui.
+ * `004` (1 `GRANT SELECT`) permanece aqui. A asserção de 12 colunas da `004`
+ * é ponto-no-tempo (avaliada quando a `004` é aplicada); o EFETIVO após a
+ * `007` tem 13 colunas — ver `transfer-migration.spec.ts`.
  */
 const CONTRACT_COLUMNS = [
   'account_id',
@@ -31,6 +34,7 @@ const CONTRACT_COLUMNS = [
   'installment_plan_id',
   'is_transfer',
   'reconciled',
+  'split_group_id',
   'type',
   'user_id',
 ];
@@ -51,9 +55,12 @@ describe('RF-01 — DDL versionada de cliente.transactions', () => {
   });
 
   it('whenMigrationIsAppliedTwice_thenNoErrorAndTableExists', async () => {
+    // P7: a asserção de 12 colunas da `004` é ponto-no-tempo — re-aplicar a
+    // `004` crua após a `007` (13 colunas) falha alto por design, sem tocar
+    // em dados. A idempotência vale pela via guardada (no-op por hash).
     await applyClienteTransactionsMigration(pool);
     const raw = stripOuterTransaction(readFileSync(MIGRATION_PATH, 'utf8'));
-    await applyClienteSql(pool, raw);
+    await expect(applyClienteSql(pool, raw)).rejects.toThrow(/schema divergente/);
 
     const probe = await pool.query<{ present: boolean }>(
       "SELECT to_regclass('cliente.transactions') IS NOT NULL AS present",

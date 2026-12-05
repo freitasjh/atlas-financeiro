@@ -7,6 +7,7 @@ import {
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, desc, eq, gte, ilike, inArray, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { transactionWriteConflictEnvelope } from '@shared/v1';
 import type {
@@ -17,6 +18,7 @@ import type {
   TransactionStatus,
   TransactionType,
   TransactionUsageEnvelope,
+  TransferRequest,
   UpdateTransactionRequest,
 } from '@shared/v1';
 import { accounts } from '../accounts/accounts.schema';
@@ -235,6 +237,88 @@ export class TransactionsService {
       const row = inserted[0] as TransactionRowShape;
       await this.recalcBalances(tx, userId, [input.accountId], asOf, initial);
       return toItem(row, asOf);
+    });
+  }
+
+  /**
+   * Transferência conta→conta (ADR-001 transferência §5): UMA transação com
+   * `set_config` → lock das 2 contas `ORDER BY id` → insert único de 2 linhas
+   * (`is_transfer=false`, `reconciled=true`, mesmo `split_group_id` do
+   * servidor) → recalc agregado das 2 contas. Suficiência é checada APÓS o
+   * insert e SOB lock (projetado < 0 ⇒ 409 + rollback total). Sem retry;
+   * `40P01`/`40001` ⇒ 409 via `write()`.
+   */
+  async transfer(
+    ownerSub: string,
+    input: TransferRequest,
+    asOf: string = utcToday(),
+  ): Promise<{ outId: string; inId: string; splitGroupId: string }> {
+    // Dono da transferência resolve para `account-not-found` (sem eco) quando
+    // o `sub` não é UUID — antes de qualquer query (SPEC §5.4 / ADR §6).
+    if (!UUID.safeParse(ownerSub).success) throw new NotFoundException(ACCOUNT_NOT_FOUND);
+    return this.write(ownerSub, async (tx, userId) => {
+      if (input.sourceAccountId === input.targetAccountId) {
+        throw new BadRequestException('targetAccountId: transfer-same-account');
+      }
+      if (input.date > asOf) {
+        throw new BadRequestException('date: transfer-future-date não é aceita');
+      }
+      const initial = await this.lockAccounts(tx, userId, [
+        input.sourceAccountId,
+        input.targetAccountId,
+      ]);
+      const splitGroupId = randomUUID();
+      const description = input.description ?? '';
+
+      const inserted = await tx
+        .insert(transactions)
+        .values([
+          {
+            userId,
+            accountId: input.sourceAccountId,
+            categoryId: null,
+            installmentPlanId: null,
+            amountCents: input.amountCents,
+            type: 'expense',
+            description,
+            date: input.date,
+            isTransfer: false,
+            reconciled: true,
+            splitGroupId,
+          },
+          {
+            userId,
+            accountId: input.targetAccountId,
+            categoryId: null,
+            installmentPlanId: null,
+            amountCents: input.amountCents,
+            type: 'income',
+            description,
+            date: input.date,
+            isTransfer: false,
+            reconciled: true,
+            splitGroupId,
+          },
+        ])
+        .returning({ id: transactions.id, accountId: transactions.accountId });
+
+      if (inserted.length !== 2) {
+        throw new Error('transfer: insert único deveria devolver 2 linhas');
+      }
+      await this.recalcBalances(
+        tx,
+        userId,
+        [input.sourceAccountId, input.targetAccountId],
+        asOf,
+        initial,
+      );
+
+      const outId = inserted.find((row) => row.accountId === input.sourceAccountId)?.id;
+      const inId = inserted.find((row) => row.accountId === input.targetAccountId)?.id;
+      if (!outId || !inId) {
+        throw new Error('transfer: linhas retornadas sem o par origem/destino');
+      }
+      return { outId, inId, splitGroupId };
     });
   }
 

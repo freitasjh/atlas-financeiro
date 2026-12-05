@@ -17,6 +17,7 @@ import {
   listTransactionsQuery,
   setTransactionReconciledRequest,
   transactionsUsageQuery,
+  transferRequest,
   updateTransactionRequest,
   type CreateTransactionRequest,
   type ListTransactionsQuery,
@@ -25,6 +26,8 @@ import {
   type TransactionListEnvelope,
   type TransactionUsageEnvelope,
   type TransactionsUsageQuery,
+  type TransferEnvelope,
+  type TransferRequest,
   type UpdateTransactionRequest,
 } from '@shared/v1';
 import { AuthGuard } from '../auth/auth.guard';
@@ -75,6 +78,18 @@ export class TransactionsController {
     return {
       version: 'v1',
       data: await this.transactions.create(request.principal.sub, body),
+    };
+  }
+
+  @Post('transfer')
+  @HttpCode(201)
+  async transfer(
+    @Body({ schema: transferRequest }) body: TransferRequest,
+    @Req() request: { principal: Principal },
+  ): Promise<TransferEnvelope> {
+    return {
+      version: 'v1',
+      data: await this.transactions.transfer(request.principal.sub, body),
     };
   }
 

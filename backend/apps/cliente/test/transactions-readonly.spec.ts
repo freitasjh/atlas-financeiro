@@ -69,7 +69,9 @@ describe('transição dos guardas de leitura (004 preservada)', () => {
       const relative = path.relative(ROOT, file).split(path.sep).join('/');
       const verbs = source.match(/@(Post|Patch|Delete)\(/g) ?? [];
       if (relative === `${RELATIVE_SRC}/transactions.controller.ts`) {
-        expect(verbs.sort()).toEqual(['@Delete(', '@Patch(', '@Patch(', '@Post(']);
+        // Leitura (`GET`/`GET usage`) + escrita (`POST`, `PATCH` ×2, `DELETE`)
+        // + transferência (`POST transfer`) — nenhuma outra rota de escrita.
+        expect(verbs.sort()).toEqual(['@Delete(', '@Patch(', '@Patch(', '@Post(', '@Post(']);
       } else {
         expect(verbs, `${relative} não pode declarar rota`).toEqual([]);
       }
