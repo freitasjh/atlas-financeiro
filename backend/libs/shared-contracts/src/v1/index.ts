@@ -351,3 +351,28 @@ export type MeResponse = z.infer<typeof meResponse>;
 export type MeEnvelope = z.infer<typeof meEnvelope>;
 export type LogoutRequest = z.infer<typeof logoutRequest>;
 export type LogoutResponse = z.infer<typeof logoutResponse>;
+
+// TRANSFERÊNCIA (ADR-001 transferência / SPEC §5.4): acréscimo ADITIVO ao v1.
+// Dono, grupo, destino, `isTransfer`, categoria, tipo e `reconciled` NUNCA
+// entram no request — caem no `strictObject` (400 nomeando o campo). O
+// `split_group_id` é gerado no servidor e sai SÓ na resposta. Conflito reusa
+// `transactionWriteConflictEnvelope`; nada novo é criado.
+export const transferRequest = z.strictObject({
+  sourceAccountId: z.uuid(),
+  targetAccountId: z.uuid(),
+  amountCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  description: z.string().trim().max(240).optional(),
+  date: z.iso.date(),
+});
+
+export const transferEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    outId: z.uuid(),
+    inId: z.uuid(),
+    splitGroupId: z.uuid(),
+  }),
+});
+
+export type TransferRequest = z.infer<typeof transferRequest>;
+export type TransferEnvelope = z.infer<typeof transferEnvelope>;

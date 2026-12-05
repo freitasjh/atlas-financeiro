@@ -30,6 +30,7 @@ const CONTRACT_COLUMNS = [
   'installment_plan_id',
   'is_transfer',
   'reconciled',
+  'split_group_id',
   'type',
   'user_id',
 ];
@@ -101,7 +102,7 @@ describe('RF-05 — migration 005 de escrita e saldo em accounts', () => {
     expect(definitions).toContain('current_balance_cents >= 0');
   });
 
-  it('whenTransactionsColumnsAreInspected_thenTheFrozenTwelveSurvive', async () => {
+  it('whenTransactionsColumnsAreInspected_thenTheFrozenTwelvePlusSplitGroupSurvive', async () => {
     const columns = await pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'cliente' AND table_name = 'transactions'
