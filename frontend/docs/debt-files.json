@@ -57,12 +57,6 @@
     "src/modules/categories/service/__tests__/categories.service.spec.ts",
     "src/modules/credit-cards/model/__tests__/credit-card-identity.spec.ts",
     "src/modules/credit-cards/model/credit-card.ts",
-    "src/modules/credit-cards/pages/CardsScreen.tsx",
-    "src/modules/credit-cards/service/__tests__/card-purchase.spec.ts",
-    "src/modules/credit-cards/service/__tests__/credit-cards-guards.spec.ts",
-    "src/modules/credit-cards/service/__tests__/credit-cards.service.spec.ts",
-    "src/modules/credit-cards/service/__tests__/set-default-card.spec.ts",
-    "src/modules/credit-cards/service/credit-cards.service.ts",
     "src/modules/landing/__tests__/landing-fe50.spec.tsx",
     "src/modules/landing/__tests__/landing-s8.spec.tsx",
     "src/modules/landing/__tests__/showcase-tabs.spec.tsx",
@@ -159,6 +153,30 @@
     {
       "path": "src/modules/accounts/hooks/useOfxLookups.ts",
       "motivo": "categories-cutover: categorias via fachada; regras isoladas no helper legado pinado."
+    },
+    {
+      "path": "src/modules/credit-cards/pages/CardsScreen.tsx",
+      "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/credit-cards/service/credit-cards.service.ts",
+      "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/credit-cards/service/__tests__/card-purchase.spec.ts",
+      "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/credit-cards/service/__tests__/credit-cards-guards.spec.ts",
+      "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/credit-cards/service/__tests__/credit-cards.service.spec.ts",
+      "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/credit-cards/service/__tests__/set-default-card.spec.ts",
+      "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
     }
   ]
 }

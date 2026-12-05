@@ -37,6 +37,8 @@ const item: TransactionItem = {
   accountId: ACC,
   categoryId: null,
   installmentPlanId: null,
+  invoiceId: null,
+  installmentNumber: null,
   amountCents: 12345,
   type: 'expense',
   description: 'Mercado',
@@ -114,6 +116,8 @@ describe('transactions.http — lista paginada', () => {
     expect(result.rows[0]).toMatchObject({
       id: ID,
       account_id: ACC,
+      invoice_id: null,
+      installment_number: null,
       category_id: null,
       installment_plan_id: null,
       amount_cents: 12345,
@@ -136,6 +140,26 @@ describe('transactions.http — lista paginada', () => {
     })
     expect(initOf().method).toBe('GET')
     expect(sessionMocks.fetchWithAuth).toHaveBeenCalledTimes(1)
+  })
+
+  it('mapeia invoiceId/installmentNumber para a linha usada pela tela de fatura', async () => {
+    const invoiceId = 'aaaaaaaa-2222-4333-8444-555555555555'
+    stub(200, {
+      version: 'v1',
+      data: {
+        items: [{ ...item, invoiceId, installmentNumber: 3 }],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      },
+    })
+
+    const result = await listTransactions()
+
+    expect(result.rows[0]).toMatchObject({
+      invoice_id: invoiceId,
+      installment_number: 3,
+    })
   })
 
   it('omite filtros vazios e usa page/pageSize padrão', async () => {

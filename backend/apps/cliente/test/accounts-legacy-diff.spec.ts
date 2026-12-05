@@ -38,6 +38,26 @@ const DASHBOARD_MIGRATED_PATHS = [
   'frontend/src/pages/__tests__/overview-page.spec.tsx',
 ];
 
+// Cutover cards-invoices-nest: paths adicionados SEM remover os anteriores.
+const CARDS_MIGRATED_PATHS = [
+  'frontend/src/modules/categories/service/categories-consumers-cutover.spec.ts',
+  'frontend/src/modules/credit-cards/components/CardPurchaseDialog.tsx',
+  'frontend/src/modules/credit-cards/components/__tests__/card-purchase-dialog.spec.tsx',
+  'frontend/src/modules/credit-cards/components/PayInvoiceDialog.tsx',
+  'frontend/src/modules/credit-cards/components/__tests__/pay-invoice-dialog.spec.tsx',
+  'frontend/src/modules/credit-cards/pages/CardsScreen.tsx',
+  'frontend/src/modules/credit-cards/pages/__tests__/cards-screen.spec.tsx',
+  'frontend/src/modules/credit-cards/service/cards.http.ts',
+  'frontend/src/modules/credit-cards/service/__tests__/cards.http.spec.ts',
+  'frontend/src/modules/credit-cards/service/__tests__/card-purchase.spec.ts',
+  'frontend/src/modules/credit-cards/service/__tests__/credit-cards-guards.spec.ts',
+  'frontend/src/modules/credit-cards/service/__tests__/credit-cards.service.spec.ts',
+  'frontend/src/modules/credit-cards/service/__tests__/set-default-card.spec.ts',
+  'frontend/src/modules/credit-cards/service/credit-cards.service.ts',
+  'frontend/src/modules/credit-cards/store/__tests__/credit-cards.store.spec.ts',
+  'frontend/src/modules/credit-cards/store/credit-cards.store.ts',
+];
+
 const ALLOWED_MIGRATION_PATHS = [
   'frontend/src/contract/v1.ts',
   'frontend/src/modules/accounts/service/accounts.service.ts',
@@ -48,6 +68,7 @@ const ALLOWED_MIGRATION_PATHS = [
   'frontend/docs/debt-files.json',
   'frontend/tests/',
   ...DASHBOARD_MIGRATED_PATHS,
+  ...CARDS_MIGRATED_PATHS,
 ];
 
 function git(args: string[]): string {
@@ -82,6 +103,13 @@ describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado',
 
   it('whenDashboardCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
     for (const relative of DASHBOARD_MIGRATED_PATHS) {
+      const source = readFileSync(path.join(ROOT, relative), 'utf8');
+      expect(source, relative).not.toMatch(/@\/lib\/supabase|@supabase\/|supabase\.(rpc|from)\b/);
+    }
+  });
+
+  it('whenCardsCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
+    for (const relative of CARDS_MIGRATED_PATHS) {
       const source = readFileSync(path.join(ROOT, relative), 'utf8');
       expect(source, relative).not.toMatch(/@\/lib\/supabase|@supabase\/|supabase\.(rpc|from)\b/);
     }

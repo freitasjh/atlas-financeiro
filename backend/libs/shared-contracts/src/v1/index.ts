@@ -133,6 +133,10 @@ export const transactionItem = z.strictObject({
   accountId: z.uuid(),
   categoryId: z.uuid().nullable(),
   installmentPlanId: z.uuid().nullable(),
+  // Acréscimo aditivo de leitura: vínculo com a fatura e ordem da parcela.
+  // `008` gravou as duas colunas; linha sem fatura/devolução tem `null`.
+  invoiceId: z.uuid().nullable(),
+  installmentNumber: z.number().int().positive().nullable(),
   amountCents: z.number().int().nonnegative(),
   type: transactionTypeSchema,
   description: z.string(),
@@ -438,3 +442,234 @@ export type DashboardKpisResponse = z.infer<typeof dashboardKpisResponse>;
 export type DashboardKpisEnvelope = z.infer<typeof dashboardKpisEnvelope>;
 export type KpiResponse = DashboardKpisResponse;
 export type KpiEnvelope = DashboardKpisEnvelope;
+
+// CARDS/INVOICES (ADR-001 cards-invoices-nest): acréscimo ADITIVO ao v1.
+// Dono, tenant, total/pago/carimbo de quitação NUNCA entram no request —
+// `strictObject` rejeita e nomeia o campo. `totalCents` só existe como valor da
+// compra, nunca como total de fatura. Sem `auth.uid()`: a borda usa `Principal.sub`.
+export const cardThemeSchema = z.enum([
+  'midnight',
+  'emerald',
+  'violet',
+  'platinum',
+  'rose_gold',
+]);
+export const cardBrandSchema = z.enum([
+  'visa',
+  'mastercard',
+  'amex',
+  'elo',
+  'hipercard',
+  'other',
+]);
+export const invoiceStatusSchema = z.enum(['open', 'closed', 'paid']);
+
+const cardCents = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const dayOfMonth = z.number().int().min(1).max(31);
+
+export const creditCardItem = z.strictObject({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(120),
+  accountId: z.uuid(),
+  limitCents: cardCents,
+  closingDay: dayOfMonth,
+  dueDay: dayOfMonth,
+  last4: z.string().nullable(),
+  holderName: z.string().nullable(),
+  expiryMmAa: z.string().nullable(),
+  theme: cardThemeSchema,
+  isDefault: z.boolean(),
+});
+
+export const creditCardEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: creditCardItem,
+});
+
+export const creditCardListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(creditCardItem),
+});
+
+export const createCreditCardRequest = z.strictObject({
+  accountId: z.uuid(),
+  name: z.string().trim().min(1).max(120),
+  limitCents: cardCents,
+  closingDay: dayOfMonth,
+  dueDay: dayOfMonth,
+  last4: z.string().regex(/^\d{4}$/).optional(),
+  holderName: z.string().trim().max(120).optional(),
+  expiryMmAa: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/).optional(),
+  theme: cardThemeSchema.optional(),
+  // Bandeira é view-only (detecção pelo BIN na tela): aceita e descarta.
+  brand: cardBrandSchema.optional(),
+});
+
+export const updateCreditCardRequest = z
+  .strictObject({
+    name: z.string().trim().min(1).max(120).optional(),
+    accountId: z.uuid().optional(),
+    limitCents: cardCents.optional(),
+    closingDay: dayOfMonth.optional(),
+    dueDay: dayOfMonth.optional(),
+    last4: z.string().regex(/^\d{4}$/).nullish(),
+    holderName: z.string().trim().max(120).nullish(),
+    expiryMmAa: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/).nullish(),
+    theme: cardThemeSchema.optional(),
+    brand: cardBrandSchema.optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'body: ao menos um campo é obrigatório',
+    path: ['body'],
+  });
+
+export const setDefaultCardRequest = z.strictObject({ cardId: z.uuid() });
+
+export const invoiceItem = z.strictObject({
+  id: z.uuid(),
+  creditCardId: z.uuid(),
+  periodStart: z.iso.date(),
+  periodEnd: z.iso.date(),
+  dueDate: z.iso.date(),
+  status: invoiceStatusSchema,
+  totalCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  paidCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  paidAt: z.iso.datetime().nullable(),
+});
+
+export const invoiceEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: invoiceItem,
+});
+
+export const invoiceListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(invoiceItem),
+});
+
+export const listInvoicesQuery = z.strictObject({
+  cardId: z.uuid().optional(),
+});
+
+export const createInvoiceRequest = z.strictObject({
+  creditCardId: z.uuid(),
+  periodStart: z.iso.date(),
+  periodEnd: z.iso.date(),
+  dueDate: z.iso.date(),
+});
+
+export const payInvoiceRequest = z.strictObject({
+  accountId: z.uuid(),
+  date: z.iso.date(),
+});
+
+export const payInvoiceEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    invoiceId: z.uuid(),
+    transferId: z.uuid(),
+  }),
+});
+
+export const invoiceTotalEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    totalCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  }),
+});
+
+export const cardTransactionItem = z.strictObject({
+  id: z.uuid(),
+  accountId: z.uuid(),
+  invoiceId: z.uuid().nullable(),
+  categoryId: z.uuid().nullable(),
+  installmentPlanId: z.uuid().nullable(),
+  installmentNumber: z.number().int().positive().nullable(),
+  amountCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  type: transactionTypeSchema,
+  description: z.string(),
+  date: z.iso.date(),
+  isTransfer: z.boolean(),
+});
+
+export const cardTransactionEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: cardTransactionItem,
+});
+
+export const cardPurchaseRequest = z.strictObject({
+  cardId: z.uuid(),
+  description: z.string().trim().min(1).max(240),
+  totalCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  date: z.iso.date().optional(),
+  categoryId: z.uuid().optional(),
+  targetInvoiceId: z.uuid().optional(),
+  competenceNote: z.string().trim().max(240).optional(),
+});
+
+export const installmentsRequest = z.strictObject({
+  cardId: z.uuid(),
+  description: z.string().trim().min(1).max(240),
+  totalCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  count: z.number().int().min(2).max(24),
+  firstDate: z.iso.date().optional(),
+  categoryId: z.uuid().optional(),
+  competenceNote: z.string().trim().max(240).optional(),
+});
+
+export const installmentsEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    planId: z.uuid(),
+    rows: z.array(cardTransactionItem),
+  }),
+});
+
+export const cardsErrorSchema = z.enum([
+  'card-not-found',
+  'card-has-history',
+  'card-conflict',
+  'invoice-not-found',
+  'invoice-already-paid',
+  'invoice-nothing-to-pay',
+  'invoice-tenant-mismatch',
+  'invoice-paid-locked',
+  'invoice-card-mismatch',
+  'purchase-invoice-paid',
+  'invoice-conflict',
+  'category-tenant-mismatch',
+  'account-not-found',
+  'plan-has-history',
+  'plan-link-immutable',
+  'invoice-link-immutable',
+]);
+
+export const cardsErrorEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  error: cardsErrorSchema,
+});
+
+export type CardTheme = z.infer<typeof cardThemeSchema>;
+export type CardBrand = z.infer<typeof cardBrandSchema>;
+export type InvoiceStatus = z.infer<typeof invoiceStatusSchema>;
+export type CreditCardItem = z.infer<typeof creditCardItem>;
+export type CreditCardEnvelope = z.infer<typeof creditCardEnvelope>;
+export type CreditCardListEnvelope = z.infer<typeof creditCardListEnvelope>;
+export type CreateCreditCardRequest = z.infer<typeof createCreditCardRequest>;
+export type UpdateCreditCardRequest = z.infer<typeof updateCreditCardRequest>;
+export type SetDefaultCardRequest = z.infer<typeof setDefaultCardRequest>;
+export type InvoiceItem = z.infer<typeof invoiceItem>;
+export type InvoiceEnvelope = z.infer<typeof invoiceEnvelope>;
+export type InvoiceListEnvelope = z.infer<typeof invoiceListEnvelope>;
+export type ListInvoicesQuery = z.infer<typeof listInvoicesQuery>;
+export type CreateInvoiceRequest = z.infer<typeof createInvoiceRequest>;
+export type PayInvoiceRequest = z.infer<typeof payInvoiceRequest>;
+export type PayInvoiceEnvelope = z.infer<typeof payInvoiceEnvelope>;
+export type InvoiceTotalEnvelope = z.infer<typeof invoiceTotalEnvelope>;
+export type CardTransactionItem = z.infer<typeof cardTransactionItem>;
+export type CardTransactionEnvelope = z.infer<typeof cardTransactionEnvelope>;
+export type CardPurchaseRequest = z.infer<typeof cardPurchaseRequest>;
+export type InstallmentsRequest = z.infer<typeof installmentsRequest>;
+export type InstallmentsEnvelope = z.infer<typeof installmentsEnvelope>;
+export type CardsError = z.infer<typeof cardsErrorSchema>;
+export type CardsErrorEnvelope = z.infer<typeof cardsErrorEnvelope>;

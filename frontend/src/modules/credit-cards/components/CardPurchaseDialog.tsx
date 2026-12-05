@@ -300,6 +300,7 @@ export function CardPurchaseDialog({
                 id="purchase-date"
                 name="date"
                 type="date"
+                max={todayLocalISO()}
                 ref={dateRef}
                 value={date}
                 onChange={(event) => setDate(event.target.value)}

@@ -218,9 +218,15 @@ describe('RF-05/NFR-04 — recalc determinístico e agregado', () => {
       await client.query('SET LOCAL enable_seqscan = off');
       // Janela seletiva (asOf bem no início do volume): prova que o índice de
       // dono+data atende o recalc; com a janela aberta o planner escolhe o
-      // índice de categoria, que não cobre `date`. Params: [user, false, asOf, ids].
+      // índice de categoria, que não cobre `date`. Localiza o parâmetro de
+      // data pelo valor capturado: a posição muda quando o filtro de
+      // transferência sai do WHERE (a quitação agora entra no CASE do delta).
       const params = [...statement.params];
-      params[2] = '2020-01-02';
+      const dateIndex = params.findIndex(
+        (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value),
+      );
+      expect(dateIndex, 'parâmetro de data capturado').toBeGreaterThanOrEqual(0);
+      params[dateIndex] = '2020-01-02';
       const plan = await client.query<{ 'QUERY PLAN': string }>(
         `EXPLAIN ${statement.query}`,
         params,

@@ -193,6 +193,8 @@ describe('RF-02 — lista paginada com dono explícito', () => {
       accountId: ACCOUNT,
       categoryId: null,
       installmentPlanId: null,
+      invoiceId: null,
+      installmentNumber: null,
       amountCents: 100,
       type: 'expense',
       description: 'Futura',

@@ -1,0 +1,8 @@
+{
+  "rf01": {
+    "status": "BLOQUEADO",
+    "motivo": "D-03: fixture reproducível do golden R1 ausente",
+    "dono": "humano + qa-engineer",
+    "data": "2026-12-05"
+  }
+}

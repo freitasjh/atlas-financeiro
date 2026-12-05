@@ -1,4 +1,14 @@
-import { bigint, boolean, date, index, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  date,
+  index,
+  integer,
+  pgSchema,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -17,6 +27,9 @@ export const transactions = clienteSchema.table(
     accountId: uuid('account_id').notNull(),
     categoryId: uuid('category_id'),
     installmentPlanId: uuid('installment_plan_id'),
+    // `008` — colunas aditivas de vínculo; nenhuma DDL é gerada aqui.
+    invoiceId: uuid('invoice_id'),
+    installmentNumber: integer('installment_number'),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     type: text('type').notNull(),
     description: text('description').notNull().default(''),

@@ -41,6 +41,7 @@ const loadCards = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const loadInvoices = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const loadAccounts = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const loadTransactions = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+const setDefaultMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 
 const CARD: CreditCardRow = {
   id: 'c-1',
@@ -95,6 +96,7 @@ vi.mock('../../store/credit-cards.store', () => ({
         create: vi.fn(),
         update: vi.fn(),
         remove: vi.fn(),
+        setDefault: setDefaultMock,
         selectCard: vi.fn(),
       }),
     { getState: () => ({ ...cardState.current, load: loadCards, loadInvoices }) },
@@ -130,6 +132,7 @@ beforeEach(() => {
   loadInvoices.mockClear()
   loadAccounts.mockClear()
   loadTransactions.mockClear()
+  setDefaultMock.mockClear()
   loadCategories.mockClear()
   txState.current = []
   payInvoiceMock.mockReset()
@@ -292,6 +295,7 @@ describe('whenPurchaseIsSubmitted_thenServiceRunsAndDataRefreshes', () => {
       expect(loadTransactions).toHaveBeenCalledWith({ pageSize: 1000, silent: true }),
     )
     expect(loadInvoices).toHaveBeenCalledWith('c-1', { silent: true })
+    expect(loadAccounts).toHaveBeenCalledWith({ silent: true })
     expect(toastMocks.success).toHaveBeenCalled()
   })
 
@@ -312,6 +316,22 @@ describe('whenPurchaseIsSubmitted_thenServiceRunsAndDataRefreshes', () => {
       expect(loadTransactions).toHaveBeenCalledWith({ pageSize: 1000, silent: true }),
     )
     expect(loadInvoices).toHaveBeenCalledWith('c-1', { silent: true })
+  })
+})
+
+describe('whenPrincipalIsSet_thenNestRouteIsUsed', () => {
+  it('Definir principal chama a store (uma vez) em vez de estado local somente', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+
+    await user.click(
+      await screen.findByRole('radio', { name: i18n.t('cards.view.walletCount', { count: 1 }) }),
+    )
+    await user.click(await screen.findByRole('button', { name: i18n.t('cards.wallet.setPrincipal') }))
+
+    expect(setDefaultMock).toHaveBeenCalledTimes(1)
+    expect(setDefaultMock).toHaveBeenCalledWith('c-1')
+    expect(toastMocks.success).toHaveBeenCalled()
   })
 })
 

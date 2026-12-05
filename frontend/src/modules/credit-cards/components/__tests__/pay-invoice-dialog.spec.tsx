@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { I18nextProvider } from 'react-i18next'
 import i18n from '@/i18n'
 import { PayInvoiceDialog } from '../PayInvoiceDialog'
+import { todayLocalISO } from '../../model/credit-card'
 import type { InvoiceRow } from '../../service/credit-cards.service'
 
 const INVOICE: InvoiceRow = {
@@ -73,6 +74,27 @@ describe('whenPayConfirmed_thenAccountAndDateAreSent', () => {
     const [accountId, date] = onConfirm.mock.calls[0] as unknown as [string, string]
     expect(accountId).toBe('acc-1')
     expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+})
+
+describe('whenPayDateIsShown_thenFutureIsBlockedInUi', () => {
+  it('input de data tem max=todayLocalISO() (dia civil local)', () => {
+    renderWithI18n(
+      <PayInvoiceDialog
+        open
+        onOpenChange={() => {}}
+        invoice={INVOICE}
+        remainingCents={100000}
+        accounts={ACCOUNTS}
+        defaultAccountId="acc-1"
+        onConfirm={vi.fn()}
+      />,
+    )
+
+    const input = document.getElementById('pay-date') as HTMLInputElement | null
+    expect(input).toBeTruthy()
+    expect(input?.type).toBe('date')
+    expect(input?.max).toBe(todayLocalISO())
   })
 })
 
