@@ -9,8 +9,9 @@ import { applyClienteMigration } from './support/migrate';
 import { createC2TestRole, dropC2TestRole, type C2TestRole } from './support/c2-role';
 
 /**
- * NFR-02 — E2 — role C2; não é afirmação de isolamento em produção; flip não executado de que `accounts` funciona
- * sob o perfil C2: login NOSUPERUSER/NOBYPASSRLS, membro INHERIT de
+ * NFR-02 — E2 — role C2; prova local E1, não produção; E2 aberto. Não é
+ * afirmação de isolamento em produção; flip não executado de que `accounts`
+ * funciona sob o perfil C2: login NOSUPERUSER/NOBYPASSRLS, membro INHERIT de
  * `cliente_app_role`, sem `SET ROLE`. A `003` + policy `accounts_own` + o
  * `set_config` do serviço fecham o `42501` medido na DECISAO-Q4 §2.1.
  */
@@ -42,6 +43,37 @@ describe('NFR-02 — accounts sob C2 (E2 — role C2; não é afirmação de iso
       [userId],
     );
     return result.rows.map((row) => row.id);
+  }
+
+  async function storedAccount(id: string): Promise<{
+    userId: string;
+    name: string;
+    initialCents: number;
+    currentCents: number;
+    isDefault: boolean;
+  } | null> {
+    const result = await admin.query<{
+      user_id: string;
+      name: string;
+      initial_cents: string;
+      current_cents: string;
+      is_default: boolean;
+    }>(
+      `SELECT user_id, name, initial_balance_cents::text AS initial_cents,
+              current_balance_cents::text AS current_cents, is_default
+         FROM cliente.accounts WHERE id = $1`,
+      [id],
+    );
+    const row = result.rows[0];
+    return row
+      ? {
+          userId: row.user_id,
+          name: row.name,
+          initialCents: Number(row.initial_cents),
+          currentCents: Number(row.current_cents),
+          isDefault: row.is_default,
+        }
+      : null;
   }
 
   async function asC2<T>(
@@ -134,6 +166,51 @@ describe('NFR-02 — accounts sob C2 (E2 — role C2; não é afirmação de iso
 
     expect(await defaultsOf(USER_A)).toEqual([A_DEFAULT]);
     expect(await defaultsOf(USER_B)).toEqual([B_DEFAULT]);
+  });
+
+  it('whenC2Lists_thenOnlyOwnRowsWithout42501', async () => {
+    const items = await service.list(USER_A);
+
+    expect(items.map((item) => item.id).sort()).toEqual([A_DEFAULT, A_SECOND].sort());
+    expect(items.every((item) => item.name === '')).toBe(true);
+    expect(items.every((item) => item.connectionStatus === 'manual')).toBe(true);
+  });
+
+  it('whenC2CreatesOwnedAccount_thenRowAndSeedCurrentEqualsInitial', async () => {
+    const item = await service.create(USER_A, {
+      name: 'conta c2',
+      type: 'checking',
+      initialBalanceCents: 12345,
+    });
+
+    expect(item.initialBalanceCents).toBe(12345);
+    expect(item.currentBalanceCents).toBe(12345);
+    await expect(storedAccount(item.id)).resolves.toMatchObject({
+      userId: USER_A,
+      name: 'conta c2',
+      initialCents: 12345,
+      currentCents: 12345,
+      isDefault: false,
+    });
+  });
+
+  it('whenC2UpdatesForeignAccount_then404AndNoMutation', async () => {
+    await expect(service.update(USER_A, B_DEFAULT, { name: 'invasao' })).rejects.toMatchObject({
+      status: 404,
+    });
+
+    await expect(storedAccount(B_DEFAULT)).resolves.toMatchObject({
+      userId: USER_B,
+      name: '',
+      isDefault: true,
+    });
+  });
+
+  it('whenC2RemovesOwnedAccountWithoutHistory_thenRowGoneWithout42501', async () => {
+    await service.remove(USER_A, A_SECOND);
+
+    await expect(storedAccount(A_SECOND)).resolves.toBeNull();
+    expect(await defaultsOf(USER_A)).toEqual([A_DEFAULT]);
   });
 
   it('whenGucIsAbsent_thenDefaultDenyReturnsZeroRows', async () => {

@@ -153,12 +153,22 @@ describe('RF-05 — migration 005 de escrita e saldo em accounts', () => {
     const columns = await pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'cliente' AND table_name = 'accounts'
-          AND column_name IN ('initial_balance_cents', 'current_balance_cents')
+          AND column_name IN ('initial_balance_cents', 'current_balance_cents',
+                              'name', 'type', 'color', 'institution', 'agency',
+                              'account_number', 'account_digit', 'connection_status')
         ORDER BY column_name`,
     );
     expect(columns.rows.map((row) => row.column_name)).toEqual([
+      'account_digit',
+      'account_number',
+      'agency',
+      'color',
+      'connection_status',
       'current_balance_cents',
       'initial_balance_cents',
+      'institution',
+      'name',
+      'type',
     ]);
   });
 
