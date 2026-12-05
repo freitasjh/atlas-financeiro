@@ -234,3 +234,89 @@ export type UpdateTransactionRequest = z.infer<typeof updateTransactionRequest>;
 export type SetTransactionReconciledRequest = z.infer<typeof setTransactionReconciledRequest>;
 export type TransactionEnvelope = z.infer<typeof transactionEnvelope>;
 export type TransactionWriteConflictEnvelope = z.infer<typeof transactionWriteConflictEnvelope>;
+
+// ACCOUNTS FRONTEND (ADR-001 accounts frontend / SPEC §5.4): acréscimo ADITIVO
+// ao v1. Dono, id, tenant e qualquer campo de saldo/principal caem no
+// `strictObject` (400 nomeando o campo); `update` só aceita metadados.
+export const accountTypeSchema = z.enum([
+  'checking',
+  'savings',
+  'cash',
+  'investment',
+  'wallet',
+  'physical_cash',
+]);
+
+export const accountConnectionStatusSchema = z.enum([
+  'connected',
+  'syncing',
+  'error',
+  'manual',
+]);
+
+export const accountItem = z.strictObject({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(120),
+  type: accountTypeSchema,
+  initialBalanceCents: z.number().int().nonnegative(),
+  currentBalanceCents: z.number().int().nonnegative(),
+  color: z.string().trim().max(32).nullable(),
+  institution: z.string().trim().max(32).nullable(),
+  agency: z.string().trim().max(16).nullable(),
+  accountNumber: z.string().trim().max(32).nullable(),
+  accountDigit: z.string().trim().max(2).nullable(),
+  isDefault: z.boolean(),
+  connectionStatus: accountConnectionStatusSchema,
+});
+
+export const accountEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: accountItem,
+});
+
+export const accountListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(accountItem),
+});
+
+export const createAccountRequest = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  type: accountTypeSchema,
+  initialBalanceCents: z.number().int().nonnegative(),
+  color: z.string().trim().max(32).nullish(),
+  institution: z.string().trim().max(32).nullish(),
+  agency: z.string().trim().max(16).nullish(),
+  accountNumber: z.string().trim().max(32).nullish(),
+  accountDigit: z.string().trim().max(2).nullish(),
+  isDefault: z.boolean().optional(),
+  connectionStatus: accountConnectionStatusSchema.optional(),
+});
+
+export const updateAccountRequest = z
+  .strictObject({
+    name: z.string().trim().min(1).max(120).optional(),
+    type: accountTypeSchema.optional(),
+    color: z.string().trim().max(32).nullish().optional(),
+    institution: z.string().trim().max(32).nullish().optional(),
+    agency: z.string().trim().max(16).nullish().optional(),
+    accountNumber: z.string().trim().max(32).nullish().optional(),
+    accountDigit: z.string().trim().max(2).nullish().optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'body: ao menos um campo é obrigatório',
+    path: ['body'],
+  });
+
+export const accountWriteConflictEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  error: z.enum(['account-has-history', 'account-conflict']),
+});
+
+export type AccountType = z.infer<typeof accountTypeSchema>;
+export type AccountConnectionStatus = z.infer<typeof accountConnectionStatusSchema>;
+export type AccountItem = z.infer<typeof accountItem>;
+export type AccountEnvelope = z.infer<typeof accountEnvelope>;
+export type AccountListEnvelope = z.infer<typeof accountListEnvelope>;
+export type CreateAccountRequest = z.infer<typeof createAccountRequest>;
+export type UpdateAccountRequest = z.infer<typeof updateAccountRequest>;
+export type AccountWriteConflictEnvelope = z.infer<typeof accountWriteConflictEnvelope>;

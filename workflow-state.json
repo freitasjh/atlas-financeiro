@@ -1,10 +1,10 @@
 {
-  "current_feature": "migracao-transactions-escrita",
+  "current_feature": "migracao-accounts-frontend",
   "current_phase": "Completed",
   "previous_phase": "Execution",
-  "next_phase": "Discovery",
+  "next_phase": "Testing",
   "type": "feature",
-  "last_update": "2026-12-04T23:32:33Z",
+  "last_update": "2026-12-05T00:25:24Z",
   "artifacts": {
     "roadmap": "ROADMAP.md",
     "proposal": ".spec/frontend/dashboard-shell-harness/PROPOSAL.md",
@@ -4533,7 +4533,7 @@
     "P1_P2": {
       "status": "approved",
       "at": "2026-12-04",
-      "evidence": "HITL 2026-12-04 aprovou SPEC do ADR-001 migracao-transactions-escrita; spec-gate 9/9."
+      "evidence": "HITL 2026-12-04 aprovou SPEC do ADR-001 migracao-accounts-frontend; spec-gate 9/9."
     },
     "P2_P3": {
       "status": "approved",
@@ -4546,9 +4546,8 @@
       "evidence": "VERIFY E2 local: H1-H10 medidos, C2 13/13, backend 343 testes, build/typecheck/gate verdes."
     },
     "P5_P6": {
-      "status": "approved",
-      "at": "2026-12-04",
-      "evidence": "PR #17 mergeada em develop@160c2f6 (2026-12-04); backend 417 testes, build/typecheck/gate verdes; review passed. RF-10 BLOQUEADO por R1; E2 aberto."
+      "status": "not_evidenced",
+      "note": "VERIFY/merge formais pendentes; PR ainda nao aberta."
     },
     "history": [
       {
