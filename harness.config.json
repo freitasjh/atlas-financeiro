@@ -68,12 +68,12 @@
         "Ready for Development": "Planning",
         "Development Ready": "Planning",
         "Em andamento": "Execution",
+        "Em análise": "Testing",
         "Quality": "Testing",
-        "GQ": "Testing",
         "Fechada": "Completed"
       },
       "mirror_only": true,
-      "note": "Traducao automatica do Jira: In Progress -> Em andamento (10037), In Review -> GQ (10047), QA -> Quality (10048), Done -> Fechada (6). Em andamento e categoria done no Jira - gate deve usar aliases e nao categoria.",
+      "note": "Traducao automatica do Jira: In Progress -> Em andamento (10037), In Review -> Em analise (10046), QA -> Quality (10048), Done -> Fechada (6). GQ (10047) e status extra do projeto, fora do mapa. Em andamento e categoria done no Jira - usar nome/alias, nunca categoria.",
       "cloud_id": "8d017064-10d1-4a2c-8b3b-3d909c0e6747",
       "site": "nexionsystem.atlassian.net",
       "issue_types": [
@@ -86,9 +86,15 @@
       "workflow_admin_access": false,
       "status_aliases": {
         "In Progress": "Em andamento",
-        "In Review": "GQ",
+        "In Review": "Em análise",
         "QA": "Quality",
         "Done": "Fechada"
+      },
+      "status_ids": {
+        "Em andamento": "10037",
+        "Em análise": "10046",
+        "Quality": "10048",
+        "Fechada": "6"
       }
     },
     "github": {
