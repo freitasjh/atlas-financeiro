@@ -166,6 +166,25 @@ describe('auth-flows.http — definição e troca', () => {
     await expect(getPasswordIntent()).resolves.toBeNull()
   })
 
+  it('após 410 e introspecção válida, GET /auth/password/intent refetch sem cache', async () => {
+    stub(410, { version: 'v1', error: 'intent-invalid' })
+    await expect(getPasswordIntent()).resolves.toBeNull()
+
+    stub(200, {
+      version: 'v1',
+      data: { intentId: INTENT_ID, origem: 'recuperacao', expiraEm: '2026-12-06T00:15:00.000Z' },
+    })
+    await expect(postRecoveryIntrospect('opaco-xyz')).resolves.toMatchObject({ intentId: INTENT_ID })
+
+    stub(200, {
+      version: 'v1',
+      data: { origem: 'recuperacao', estado: 'ativo', expiraEm: '2026-12-06T00:15:00.000Z' },
+    })
+    await expect(getPasswordIntent()).resolves.toMatchObject({ origem: 'recuperacao', estado: 'ativo' })
+    expect(lastUrl()).toMatch(/\/auth\/password\/intent$/)
+    expect(lastInit()).toMatchObject({ method: 'GET', cache: 'no-store' })
+  })
+
   it('POST /auth/password/set envia intentId/token/password e aceita ACK v1', async () => {
     stub(200, { version: 'v1', data: { updated: true } })
     await expect(postPasswordSet({ intentId: INTENT_ID, token: 'opaco', password: PASSWORD })).resolves.toBeUndefined()

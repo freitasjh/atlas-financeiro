@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "demand": "e2-isolamento-staging-local-2026-12-06 + AF-6 re-smoke bugfix/e2-auth-intent-cache",
+  "agent": "qa-engineer",
+  "phase": "Testing",
+  "gitSha": "8b8142038b6b2cf8d38c20357ec027c3f58f9e3b",
+  "commands": [
+    {
+      "cmd": "docker exec shared-postgres-dev psql -U postgres -d postgres -c 'CREATE DATABASE atlas_e2e;'",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "for f in backend/migrations/*.sql; do psql \"$CLIENTE_DATABASE_URL\" -v ON_ERROR_STOP=1 -f \"$f\"; done",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "node /tmp/opencode/atlas-financeiro/e2e/seed-e2e.cjs",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "npm --prefix backend run build",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "VITE_SUPABASE_URL=<host-local-isolado> VITE_SUPABASE_ANON_KEY=<sintetico> SUPABASE_PROJECT_REF=<sintetico> npm run build",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "curl -s -o /dev/null -w '%{http_code}' http://ip6-localhost:5175/health",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "kill 1033504; kill 1031520",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "docker exec shared-postgres-dev psql -U postgres -d postgres -c 'DROP DATABASE IF EXISTS atlas_e2e;'",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "docker exec supabase_db_atlas-financeiro psql -U postgres -d postgres -c \"DELETE FROM auth.users WHERE email='<email-de-teste>';\"",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "re-smoke: CREATE DATABASE atlas_e2e + migrations 001..011 + seed e2e6",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "npm --prefix backend run build (branch bugfix/e2-auth-intent-cache)",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "VITE_SUPABASE_URL=<host isolado> VITE_SUPABASE_ANON_KEY=<sintetico> SUPABASE_PROJECT_REF=<sintetico> npm run build (fix cache:no-store)",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    },
+    {
+      "cmd": "kill 1193760; kill 1193761; DROP DATABASE atlas_e2e; DELETE FROM auth.users WHERE email=<email-de-teste>",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:nao-medido"
+    }
+  ],
+  "counts": {
+    "unit": { "passed": 0, "failed": 0, "skipped": 0 },
+    "it": { "passed": 0, "failed": 0, "skipped": 0 },
+    "frontend": { "passed": 0, "failed": 0, "skipped": 0 }
+  },
+  "evaluation": {
+    "telas": "PASS — rodada 1: 1280x900 (scrollWidth 1265-1280) e 375x812 (scrollWidth=375) em 5 telas; rodada 2: alterar-senha e contas 1280 (1265/1280) e 375 (375/375); 0 overflow horizontal",
+    "negocio": "PASS para AF-2..AF-6 (saldos, fatura, dedup, progresso, auth signup/reset/troca); AF-6 medido no re-smoke pos-fix",
+    "logica": "PASS — cross-owner A→B sem reload: 0 vazamento de dados em 6 rotas e 0 linhas B no banco, em ambas as rodadas",
+    "perf": "nao-medido",
+    "observacao": "E2 e nao rodou suites unit/it/frontend; counts=0 nao representa falha de suite. durationMs e stdoutHash nao foram capturados; sentinelas 0/'sha256:nao-medido' sao declaradas, nao inferidas. BugReview APPROVED/0 must-fix e raiz 1880/1880 foram declarados pelo orquestrador, nao reexecutados aqui."
+  },
+  "brainStore": [],
+  "cleanup": {
+    "ports": [3011, 5175, 3015, 5177],
+    "processes": [
+      { "port": 3011, "pid": 1033504, "role": "rodada 1 - backend Nest compilado", "status": "encerrado por kill via lsof -ti :3011" },
+      { "port": 5175, "pid": 1031520, "role": "rodada 1 - proxy static/API", "status": "encerrado por kill via lsof -ti :5175" },
+      { "port": 3015, "pid": 1193760, "role": "re-smoke - backend Nest compilado", "status": "encerrado por kill via lsof -ti :3015" },
+      { "port": 5177, "pid": 1193761, "role": "re-smoke - proxy static/API", "status": "encerrado por kill via lsof -ti :5177" },
+      { "pid": 948008, "role": "Chrome network service (chrome-devtools MCP)", "status": "preservado — nao pertence ao E2E" },
+      { "pid": 1196470, "role": "Chrome network service (chrome-devtools MCP)", "status": "preservado — nao pertence ao E2E6" },
+      { "port": 3001, "pid": 884751, "role": "backend dev preexistente", "status": "preservado — nao pertence ao E2E" }
+    ],
+    "database": "atlas_e2e removido nas duas rodadas (DROP DATABASE; SELECT count(*) FROM pg_database WHERE datname='atlas_e2e' => 0)",
+    "test_data": "credenciais e linhas de teste removidas com o database; convite de signup removido de auth.users em cada rodada (DELETE 1; verificacao 0)",
+    "tempFiles": "/tmp/opencode/atlas-financeiro/e2e e /tmp/opencode/atlas-financeiro/e2e6 removidos",
+    "infraPreservada": "shared-postgres-dev :55432 e stack Supabase local :55321/:55322/:55324 nao foram derrubados (nao pertencem a esta demanda)",
+    "verificacao": "nenhum listener em 3011/5175/3015/5177 apos limpeza",
+    "note": "nenhum pkill -f executado"
+  },
+  "selfReported": true,
+  "e2e": {
+    "escopo": "staging local isolado; NENHUMA afirmacao de isolamento em producao",
+    "ambiente": {
+      "postgres": "cluster compartilhado 55432, container shared-postgres-dev, database dedicado atlas_e2e (isolamento LOGICO registrado; nao container exclusivo)",
+      "supabaseLocal": "API :55321 / DB :55322 / inbucket :55324 — usado apenas para residir o convite de teste em auth.users e resolver RPC de signup no backend",
+      "backend": "rodada 1: build de producao (exit 0) em :3011; re-smoke: mesmo build em :3015 (branch bugfix/e2-auth-intent-cache, fix working-tree); NODE_ENV nao foi definido como production para preservar CORS de localhost",
+      "frontend": "rodada 1: build de producao (exit 0; check-dist OK) em :5175; re-smoke: build com cache:'no-store' em :5177; VITE_API_URL vazio => API relativa; host Supabase sintetico resolvivel para evitar ERR_NAME_NOT_RESOLVED",
+      "isolamento": "contas A/B descartaveis (e2e-a-*/e2e-b-* e e2e6-a-*/e2e6-b-* @atlas.test), senhas apenas em arquivos temporarios fora do repo, nunca no chat",
+      "branch_re_smoke": "bugfix/e2-auth-intent-cache @ gitSha 8b8142038b6b2cf8d38c20357ec027c3f58f9e3b (fix como working-tree diff, nao committado)",
+      "fix_sha256": "023309467d66dcd3e8bc4ccefd50df9a246ceb9ea85b279793ffc0da95367ffe"
+    },
+    "fingerprints": {
+      "backend_main_js_sha256": "5375b74ac0a9a1d10c2c304a0a4ace7ffbc9addb6a55bf8e554351170c35a740",
+      "dist_index_html_sha256": "f5689ae67005009d6b4c03db184e33fe899cf7c017fb2c94659100035053e765",
+      "dist_index_js_sha256": "1ebe37c3cf8f4a8506b11f171e9f0bc06eecd45183c2a14553351bd99057bebb",
+      "dist_router_js_sha256": "67d05e0eaf65be31a36851e660b21a4ef3e11479e8a96c7b702028fbeec86e4d"
+    },
+    "fingerprints_re_smoke": {
+      "backend_main_js_sha256": "5375b74ac0a9a1d10c2c304a0a4ace7ffbc9addb6a55bf8e554351170c35a740",
+      "dist_index_html_sha256": "3c78e1d11e17eda7db441277f29bc1e03a76d3ac7abee1584678c0d69f104bb9",
+      "dist_index_js_sha256": "a5ff64c418dafcab255c3d8f5870ea7cca57165d61ccedd28369ea1a41e54d5b",
+      "dist_router_js_sha256": "3f517b03abdb485e01e20c605456262f27762a1601e9449f6bd02f52919db3fc"
+    },
+    "portas_e_pids": {
+      "rodada1": { "backend": { "port": 3011, "pid": 1033504 }, "frontend_proxy": { "port": 5175, "pid": 1031520 } },
+      "re_smoke": { "backend": { "port": 3015, "pid": 1193760 }, "frontend_proxy": { "port": 5177, "pid": 1193761 } },
+      "postgres_compartilhado": 55432,
+      "supabase_local": [55321, 55322, 55324]
+    },
+    "fluxos": {
+      "AF-1": {
+        "nome": "auth — login/logout",
+        "veredito": "PASS",
+        "medicoes": ["POST /auth/login => 200", "GET /auth/me => 200", "POST /auth/logout => 200", "B login => 200"],
+        "divergencia": "n/a",
+        "nota": "AF-1 basica; cadastro/recuperacao/troca estao em AF-6"
+      },
+      "AF-2": {
+        "nome": "contas/categorias/transacoes/dashboard",
+        "veredito": "PASS",
+        "medicoes": ["POST /accounts => 201", "POST /categories => 201", "POST /transactions => 201", "GET /dashboard/kpis => 200", "UI saldo R$ 975,00 / gasto R$ 25,00"],
+        "divergencia_cents": 0,
+        "ui_cents": 97500,
+        "db_cents": 97500,
+        "nota": "conta E2A Carteira criada com R$ 1.000,00; despesa de R$ 25,00"
+      },
+      "AF-3": {
+        "nome": "cartoes/faturas com pagamento e saldo",
+        "veredito": "PASS",
+        "medicoes": ["POST /credit-cards => 201", "POST /credit-cards/purchases => 201", "POST /invoices/<id>/pay => 200", "UI apos pagamento R$ 967,00"],
+        "divergencia_cents": 0,
+        "ui_cents": 96700,
+        "db_cents": 96700,
+        "fatura": { "total_cents": 800, "paid_cents": 800, "status": "paid" },
+        "nota": "compra 800c nao-transfer; quitação 800c is_transfer=true com invoice_id"
+      },
+      "AF-4": {
+        "nome": "OFX com dedup",
+        "veredito": "PASS_COM_RESSALVA",
+        "medicoes": ["POST /ofx/import #1 => 201: 3 novos / 0 duplicados", "POST /ofx/import #2 => 201: 0 novos / 3 duplicados", "UI saldo R$ 3.227,60", "3 linhas OFX no banco"],
+        "divergencia_cents": 0,
+        "ui_cents": 322760,
+        "db_cents": 322760,
+        "ressalva": "pre-check da UI mostrou '3 novos' tambem na 2a importacao: fetchExistingHashes() retorna Set vazia por desenho; dedup real so no confirm, no backend"
+      },
+      "AF-5": {
+        "nome": "budgets com progresso",
+        "veredito": "PASS",
+        "medicoes": ["POST /budgets => 201", "UI 50% / gasto R$ 25,00 / teto R$ 50,00", "DB limit_cents=5000, spent_cents=2500"],
+        "divergencia_cents": 0,
+        "nota": "quirk preexistente: campo 'Teto (R$)' interpreta entrada como centimos (5000 -> R$ 50,00)"
+      },
+      "AF-6": {
+        "nome": "signup / recuperacao / troca",
+        "veredito": "PASS (re-smoke pos-fix)",
+        "rodada1_pre_fix": "BLOQUEADO — GET /auth/password/intent 410 em cache e SetPasswordPage em /link-expirado?motivo=sem-sessao",
+        "medicoes_rodada2": [
+          "POST /auth/signup => 201 (credencial role=admin)",
+          "POST /auth/recovery/request => 202",
+          "POST /auth/recovery/introspect => 200 com Set-Cookie HttpOnly/SameSite=Lax/Max-Age=900",
+          "GET /auth/password/intent => 200 (0 410 em cache); SetPasswordPage renderizada, sem link-expirado",
+          "POST /auth/password/set => 200; login nova senha => 200; login senha inicial => 401; token DB estado=usado/consumido_em preenchido",
+          "POST /auth/password/change senha errada => 2x 401 (401 -> refresh -> 401), envelope {version:'v1',error:'password-invalid'} sem PII",
+          "tentativa certa imediata => 401 generico (sessao invalidada pelo probe); re-login 200; change certo => 200; UI 'Senha alterada'",
+          "re-login senha final => 200; login senha anterior => 401 (familia revogada)"
+        ],
+        "divergencia": "n/a",
+        "nota": "Primeira tentativa com token no hash (forma nao canonica) nao foi reconhecida pelo bootstrap: 0 introspect e 1x410; reexecucao com o link emitido pela borda (token na search) mediu 0 410. Nao e falha do fix."
+      }
+    },
+    "contadores_rede": {
+      "rodada1": {
+        "janela_final_inspecionada": { "total_requests": 19, "http_200": 17, "http_410": 2, "http_401": 0, "http_403": 0, "http_500": 0 },
+        "observacao": "410 do intent sem cookie/cached; 0 401 em pagina limpa"
+      },
+      "rodada2_re_smoke": {
+        "pagina_limpa": { "total_requests": 6, "http_200": 6, "http_401": 0, "http_403": 0, "http_500": 0, "http_410": 0 },
+        "probes_intencionais": { "password_change_errada": 2, "password_change_certa_apos_sessao_invalidada": 1, "login_senha_inicial": 1, "login_senha_antiga": 1, "status": 401 },
+        "tentativa_link_hash": "1x 410 (bootstrap nao reconheceu token no hash) — procedimento corrigido para link na search"
+      },
+      "agregado_integral": "NAO_MEDIDO nas duas rodadas",
+      "observacao": "Nao reivindico 0 global: contagens sao por janela inspecionada; 401s medidos foram todos probes negativos intencionais"
+    },
+    "console": {
+      "rodada1_paginas_limpas": "0 ERROR / 0 WARN; apenas issues do Chrome (autocomplete count 1; form field sem id/name count 3..19)",
+      "rodada1_AF6_pre_fix": "1 [error] Failed to load resource: 410 Gone (2 ocorrencias)",
+      "rodada2_paginas_limpas": "0 ERROR / 0 WARN / 0 mensagens",
+      "rodada2_probes": "[error] 401 apenas nos probes negativos intencionais; [verbose] de DOM nao e ERROR/WARN",
+      "tentativa_descartada": "build anterior com host Supabase sintetico nao-resolvivel gerou ERR_NAME_NOT_RESOLVED; build foi refeito e essa evidencia nao entra no veredito final"
+    },
+    "cross_owner": {
+      "cenario": "A logado -> logout via menu Sair -> login B na mesma aba, sem reload",
+      "resultado": "0 vazamento: nenhuma das strings E2A Carteira / E2A Mercado / E2A Card / Credito QA 4 / E2A Compra 800 / Quitacao de fatura apareceu em 6 rotas",
+      "db_por_dono": {
+        "accounts": { "A": 1, "B": 0 },
+        "categories": { "A": 1, "B": 0 },
+        "transactions": { "A": 6, "B": 0 },
+        "credit_cards": { "A": 1, "B": 0 },
+        "invoices": { "A": 1, "B": 0 },
+        "budgets": { "A": 1, "B": 0 }
+      },
+      "veredito": "PASS"
+    },
+    "cross_owner_re_smoke": {
+      "cenario": "A (conta E2E6 Carteira A) -> logout -> login B na mesma aba, sem reload",
+      "resultado": "0 vazamento de 'E2E6 Carteira A' ou 'e2e6-a-' em 6 rotas",
+      "db_por_dono": { "accounts": { "A": 1, "B": 0 }, "categories": { "A": 0, "B": 0 }, "transactions": { "A": 0, "B": 0 }, "credit_cards": { "A": 0, "B": 0 }, "invoices": { "A": 0, "B": 0 }, "budgets": { "A": 0, "B": 0 } },
+      "veredito": "PASS"
+    },
+    "responsive": {
+      "rodada1_1280x900": "scrollWidth 1280 (overview/ofx/budgets) e 1265 (accounts/cards); innerWidth 1280; 0 overflow",
+      "rodada1_375x812": "emulate viewport 375x812x1,mobile: scrollWidth=375, innerWidth=375 nas 5 telas; 0 overflow",
+      "rodada2_1280x900": "alterar-senha e contas: scrollWidth=1265; innerWidth=1280; 0 overflow",
+      "rodada2_375x812": "alterar-senha e contas: scrollWidth=375; innerWidth=375; 0 overflow"
+    },
+    "screenshots": [
+      "harness/e2-overview-1280.png",
+      "harness/e2-overview-375.png",
+      "harness/e2-accounts-1280.png",
+      "harness/e2-accounts-375.png",
+      "harness/e2-cards-1280.png",
+      "harness/e2-cards-375.png",
+      "harness/e2-ofx-1280.png",
+      "harness/e2-ofx-375.png",
+      "harness/e2-budgets-1280.png",
+      "harness/e2-budgets-375.png",
+      "harness/e2-ownerB-contas-1280.png",
+      "harness/e2e6-change-1280.png",
+      "harness/e2e6-change-375.png",
+      "harness/e2e6-contas-1280.png",
+      "harness/e2e6-contas-375.png"
+    ],
+    "dividas_abertas": [
+      "Golden R1 BLOQUEADO sem baseline",
+      "R-G em accounts.service.ts:217,252",
+      "envio real de e-mail pendente (adapter fake/dev em tmpdir)",
+      "allowlist de producao ainda localhost:5173 / 127.0.0.1:5173",
+      "sub no cookie pendingAuthIntent",
+      "BAIXA: getPasswordIntent() sem cache:'no-store' — REMOVIDA (runtime do re-smoke confirmou intent 200 sem 410 apos introspect 200)",
+      "BAIXA: troca de senha com senha errada gera 2 POSTs (401 -> refresh -> 401) e exige re-login antes da tentativa certa — RECONFIRMADA no re-smoke",
+      "BAIXA: pre-check de OFX sempre mostra 'novos' antes do confirm",
+      "BAIXA: BudgetDialog rotula 'Teto (R$)' mas interpreta centimos",
+      "BAIXA preexistente: WARN dev-only do TanStack em CardsScreen, nao reobservado neste build"
+    ],
+    "nao_medido": [
+      "durationMs e stdoutHash dos comandos",
+      "contagem agregada de 401/403/500 em toda a sessao (ambas as rodadas)",
+      "testes unit/it/frontend (fora do escopo E2)",
+      "isolamento em producao"
+    ],
+    "resmoke": {
+      "branch": "bugfix/e2-auth-intent-cache",
+      "gitSha": "8b8142038b6b2cf8d38c20357ec027c3f58f9e3b",
+      "fix_working_tree": "frontend/src/modules/auth/service/auth-flows.http.ts:158 cache:'no-store' no GET /auth/password/intent",
+      "fix_sha256": "023309467d66dcd3e8bc4ccefd50df9a246ceb9ea85b279793ffc0da95367ffe",
+      "bugreview": "APPROVED, 0 must-fix (declarado pelo orquestrador)",
+      "raiz": "1880/1880 (declarada pelo orquestrador, nao reexecutada)",
+      "jira": "AF-6 permanece Fechada — nao reaberta",
+      "ports": { "backend": 3015, "frontend_proxy": 5177 },
+      "pids": { "backend": 1193760, "frontend_proxy": 1193761 },
+      "veredito_AF6": "PASS",
+      "observacao": "Nenhum codigo, config, .spec, workflow-state.json ou Jira alterado pelo verificador"
+    }
+  }
+}
