@@ -53,6 +53,8 @@ const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/modules/credit-cards/service/__tests__/credit-cards-guards.spec.ts',
   'src/modules/credit-cards/service/__tests__/credit-cards.service.spec.ts',
   'src/modules/credit-cards/service/__tests__/set-default-card.spec.ts',
+  'src/modules/accounts/service/ofx-import.service.ts',
+  'src/modules/accounts/service/__tests__/ofx-import.service.spec.ts',
 ];
 
 /** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
@@ -74,13 +76,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (90 entradas + 6 saídas migradas + 13 HTTP Nest)', () => {
+describe('AUTH-13 — inventário de dívida honesto (88 entradas + 6 saídas migradas + 15 HTTP Nest)', () => {
   it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(90);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(90);
+    expect(manifest.files).toHaveLength(88);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(88);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);

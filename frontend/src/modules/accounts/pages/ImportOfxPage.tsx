@@ -170,7 +170,7 @@ export function ImportOfxPage() {
     }
   }, [picked, accountId])
 
-  // Carrega staging com dedup cruzado (RLS) + regras + seleção total de novos.
+  // Staging sem pré-marca: dedup autoritativo no POST /ofx/import.
   useEffect(() => {
     if (phase !== 'review' || !parsed || accountId === '') return
     let cancelled = false
@@ -309,6 +309,8 @@ export function ImportOfxPage() {
         resetStaging()
         clearTransfer()
         toast.success(t('accounts.ofx.successToast', { count: result.inserted }))
+        // Saldo/extrato servidos pela borda: reconcilia o cache após a escrita.
+        await load({ silent: true })
       } else {
         setReport(result)
         setConfirmError(
@@ -612,6 +614,12 @@ export function ImportOfxPage() {
             </h2>
             <p className="text-sm text-muted-foreground tabular-nums">
               {t('accounts.ofx.successSummary', { count: report?.inserted ?? 0, account: activeNickname })}
+            </p>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {t('accounts.ofx.importDone', {
+                inserted: report?.inserted ?? 0,
+                duplicates: report?.duplicates ?? 0,
+              })}
             </p>
             <div className="flex flex-col items-stretch gap-3 sm:flex-row">
               <Button type="button" onClick={handleViewStatement} className="min-h-11 text-xs font-bold">

@@ -45,9 +45,7 @@
     "src/modules/accounts/pages/__tests__/import-ofx-page-batch3.spec.tsx",
     "src/modules/accounts/pages/__tests__/import-ofx-page.spec.tsx",
     "src/modules/accounts/service/__tests__/accounts-recalc-guard.spec.ts",
-    "src/modules/accounts/service/__tests__/ofx-import.service.spec.ts",
     "src/modules/accounts/service/accounts.service.ts",
-    "src/modules/accounts/service/ofx-import.service.ts",
     "src/modules/budgets/model/budget.adapter.ts",
     "src/modules/budgets/pages/BudgetsScreen.tsx",
     "src/modules/budgets/service/__tests__/budgets.service.spec.ts",
@@ -177,6 +175,14 @@
     {
       "path": "src/modules/credit-cards/service/__tests__/set-default-card.spec.ts",
       "motivo": "cards-invoices-nest: fachada/cliente v1 via fetchWithAuth; sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/accounts/service/ofx-import.service.ts",
+      "motivo": "ofx-import-nest RF-08: fachada de assinaturas estáveis sobre ofx-import.http.ts; dedup/recalc autoritativos do Nest, 0 acoplamento herdado."
+    },
+    {
+      "path": "src/modules/accounts/service/__tests__/ofx-import.service.spec.ts",
+      "motivo": "ofx-import-nest RF-08: spec da fachada com mock do cliente HTTP, sem acoplamento herdado."
     }
   ]
 }

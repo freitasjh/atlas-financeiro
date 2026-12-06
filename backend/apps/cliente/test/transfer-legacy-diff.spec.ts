@@ -53,6 +53,16 @@ const CARDS_MIGRATED_PATHS = [
   'frontend/src/modules/credit-cards/store/credit-cards.store.ts',
 ];
 
+// Cutover ofx-import-nest: fachada HTTP, client, tela e specs — allow-list antiga preservada.
+const OFX_MIGRATED_PATHS = [
+  'frontend/src/modules/accounts/pages/ImportOfxPage.tsx',
+  'frontend/src/modules/accounts/pages/__tests__/import-ofx-page-cutover.spec.tsx',
+  'frontend/src/modules/accounts/service/ofx-import.service.ts',
+  'frontend/src/modules/accounts/service/__tests__/ofx-import.service.spec.ts',
+  'frontend/src/modules/accounts/service/ofx-import.http.ts',
+  'frontend/src/modules/accounts/service/__tests__/ofx-import.http.spec.ts',
+];
+
 const ALLOWED_MIGRATION_PATHS = [
   'frontend/src/contract/v1.ts',
   'frontend/src/modules/accounts/service/accounts.service.ts',
@@ -64,6 +74,7 @@ const ALLOWED_MIGRATION_PATHS = [
   'frontend/tests/',
   ...DASHBOARD_MIGRATED_PATHS,
   ...CARDS_MIGRATED_PATHS,
+  ...OFX_MIGRATED_PATHS,
 ];
 const LEGACY_TX_HTTP = path.join(
   ROOT,
@@ -109,6 +120,13 @@ describe('RF-08 — legado intocado, leitura preservada, cutover bloqueado', () 
 
   it('whenCardsCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
     for (const relative of CARDS_MIGRATED_PATHS) {
+      const source = readFileSync(path.join(ROOT, relative), 'utf8');
+      expect(source, relative).not.toMatch(/@\/lib\/supabase|@supabase\/|supabase\.(rpc|from)\b/);
+    }
+  });
+
+  it('whenOfxCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
+    for (const relative of OFX_MIGRATED_PATHS) {
       const source = readFileSync(path.join(ROOT, relative), 'utf8');
       expect(source, relative).not.toMatch(/@\/lib\/supabase|@supabase\/|supabase\.(rpc|from)\b/);
     }
