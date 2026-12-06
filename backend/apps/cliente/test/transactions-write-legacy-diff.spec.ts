@@ -5,9 +5,14 @@ import { describe, expect, it } from 'vitest';
 import {
   BUDGETS_MIGRATED_PATHS,
   budgetsMigratedSupabaseCalls,
-  missingBudgetRenamedGuards,
+  missingBudgetRenamedGuardsOrAuthFlows,
   outsideBudgetRenamedGuards,
 } from './support/budgets-governance';
+import {
+  AUTH_FLOWS_MIGRATED_PATHS,
+  authFlowsSupabaseCalls,
+  missingAuthFlowsSubstitutes,
+} from './support/auth-flows-governance';
 
 /**
  * RF-08 — legado protegido: só os paths da allow-list da migração podem mudar
@@ -81,6 +86,7 @@ const ALLOWED_MIGRATION_PATHS = [
   ...CARDS_MIGRATED_PATHS,
   ...OFX_MIGRATED_PATHS,
   ...BUDGETS_MIGRATED_PATHS,
+  ...AUTH_FLOWS_MIGRATED_PATHS,
 ];
 const LEGACY_TX_HTTP = path.join(
   ROOT,
@@ -117,7 +123,10 @@ describe('RF-08 — legado intocado, leitura preservada, cutover bloqueado', () 
       .split('\n')
       .filter(Boolean);
     expect(outsideBudgetRenamedGuards(deleted), 'só as 2 guards renomeadas podem sair').toEqual([]);
-    expect(missingBudgetRenamedGuards(deleted), 'as 2 renomeações devem existir').toEqual([]);
+    expect(
+      missingBudgetRenamedGuardsOrAuthFlows(deleted, ROOT),
+      'as 2 renomeações devem existir ou a substituta auth-flows deve estar presente',
+    ).toEqual([]);
   });
 
   it('whenDashboardCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
@@ -143,6 +152,11 @@ describe('RF-08 — legado intocado, leitura preservada, cutover bloqueado', () 
 
   it('whenBudgetsCutoverPathsAreInspected_thenNoSupabaseRpcOrFromIsUsed', () => {
     expect(budgetsMigratedSupabaseCalls(ROOT)).toEqual([]);
+  });
+
+  it('whenAuthFlowsCutoverPathsAreInspected_thenNoSupabaseAuthIsUsed', () => {
+    expect(missingAuthFlowsSubstitutes(ROOT), 'substituta nomeada de auth').toEqual([]);
+    expect(authFlowsSupabaseCalls(ROOT), '0 supabase.auth/functions nos paths migrados').toEqual([]);
   });
 
   it('whenLegacyFilesAreInspected_thenTheyStillExist', () => {

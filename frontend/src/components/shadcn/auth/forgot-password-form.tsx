@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 
-import { supabase } from "@/lib/supabase"
+import { postRecoveryRequest } from "@/modules/auth/service/auth-flows.http"
 
 import { Button } from "@/components/shadcn/ui/button"
 import {
@@ -49,29 +49,22 @@ export function ForgotPasswordForm({ className }: ForgotPasswordFormProps) {
 
   const onSubmit = async (values: { email: string }) => {
     setServerError(null)
-    const redirectTo = typeof window === "undefined" ? undefined : `${window.location.origin}/`
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
-        redirectTo,
-      })
-      if (error) {
-        const status = (error as { status?: number }).status
-        const message = (error.message ?? "").toLowerCase()
-        if (status === 429 || message.includes("rate")) {
-          setServerError(t("auth.forgot.errors.rateLimited"))
-        } else if (
-          message.includes("network") ||
-          message.includes("fetch") ||
-          message.includes("failed to fetch")
-        ) {
-          setServerError(t("auth.forgot.errors.network"))
-        } else {
-          setServerError(t("auth.forgot.errors.generic"))
-        }
+      const result = await postRecoveryRequest(values.email.trim())
+      if (result.status === 202) {
+        // 202 uniforme: a UI não distingue e-mail existente de inexistente.
+        setSent(true)
         return
       }
-      // AC-08: e-mail inexistente responde igual — o texto não promete cadastro.
-      setSent(true)
+      if (result.status === 429) {
+        setServerError(t("auth.forgot.errors.rateLimited"))
+        return
+      }
+      if (result.status === 0) {
+        setServerError(t("auth.forgot.errors.network"))
+        return
+      }
+      setServerError(t("auth.forgot.errors.generic"))
     } catch {
       setServerError(t("auth.forgot.errors.network"))
     }

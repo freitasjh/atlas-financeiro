@@ -8,12 +8,15 @@ import { I18nextProvider } from "react-i18next"
 import i18n from "@/i18n"
 import { PublicSignupPage } from "@/pages/PublicSignupPage"
 
-const { invoke, toastSuccess } = vi.hoisted(() => ({
-  invoke: vi.fn(),
+const { signup, toastSuccess } = vi.hoisted(() => ({
+  signup: vi.fn(),
   toastSuccess: vi.fn(),
 }))
 
-vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke } } }))
+vi.mock("@/modules/auth/service/auth-flows.http", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/auth/service/auth-flows.http")>()
+  return { ...actual, postSignup: signup }
+})
 vi.mock("sonner", () => ({ toast: { success: toastSuccess } }))
 
 function renderAt(path: string) {
@@ -31,15 +34,15 @@ async function fillAndSubmit() {
   await user.type(screen.getByLabelText(/^e-mail$/i), "nova@exemplo.com")
   await user.type(screen.getByLabelText(/nome completo/i), "Nova Pessoa")
   fireEvent.change(screen.getByLabelText(/cpf/i), { target: { value: "52998224725" } })
-  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: "senha-segura-1" } })
+  fireEvent.change(screen.getByLabelText(/^senha$/i), { target: { value: "senha-segura-15" } })
   fireEvent.click(screen.getByRole("checkbox"))
   fireEvent.click(screen.getByRole("button", { name: /criar conta/i }))
 }
 
 beforeEach(() => {
-  invoke.mockReset()
+  signup.mockReset()
   toastSuccess.mockReset()
-  invoke.mockResolvedValue({ data: { ok: true }, error: null, response: { status: 201 } })
+  signup.mockResolvedValue({ status: 201, retryAfterSeconds: null })
 })
 
 afterEach(() => cleanup())
@@ -60,14 +63,18 @@ describe("SIGN-14 — PublicSignupPage", () => {
     expect(container.querySelector("form")).toBeTruthy()
   })
 
-  it("preserva ?plano= no payload e nos links secundários", async () => {
+  it("preserva ?plano= nos links secundários e envia só o contrato v1", async () => {
     renderAt("/register?plano=full")
     expect(screen.getByRole("link", { name: /pedir convite/i }).getAttribute("href")).toContain("plano=full")
     expect(screen.getByRole("link", { name: /entrar/i }).getAttribute("href")).toContain("plano=full")
     await fillAndSubmit()
     expect(await screen.findByRole("status")).toBeTruthy()
-    const options = (invoke.mock.calls[0] as [string, { body: Record<string, unknown> }])[1]
-    expect(options.body.plano).toBe("full")
+    expect(signup).toHaveBeenCalledWith({
+      email: "nova@exemplo.com",
+      password: "senha-segura-15",
+      kind: "pf",
+      document: "52998224725",
+    })
   })
 
   it("não promete plano pago quando ?plano=pro", () => {

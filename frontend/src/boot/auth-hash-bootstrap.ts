@@ -1,43 +1,60 @@
-// Boot de auth: roda ANTES de `createHashRouter` (main.tsx importa este módulo
-// primeiro e só então importa o router dinamicamente). Lê o payload do
-// fragmento uma única vez, reescreve a URL imediatamente (tokens fora da barra
-// de endereço) e só então troca o fragmento por uma sessão em memória/cookie.
+// Boot de auth: roda ANTES de `createHashRouter`. Lê o link uma única vez,
+// reescreve a URL imediatamente (token fora da barra) e só então valida o
+// token opaco na borda Nest. Nenhuma sessão é criada aqui: access em memória
+// é responsabilidade da rota de login; o cookie HttpOnly `pendingAuthIntent`
+// é escrito pelo backend no mesmo handler da introspecção.
 
-import { authHashDestination, readAuthHashIntent } from "@/lib/auth-hash-intent"
-import { writePendingPasswordSetup } from "@/lib/pending-password-setup"
-import { supabase } from "@/lib/supabase"
+import {
+  authHashDestination,
+  readAuthIntentFromLocation,
+  sanitizeIntentReturnTo,
+} from "@/lib/auth-hash-intent"
+import { clearAuthIntentHint, clearAuthIntentProof, setAuthIntentProof, writeAuthIntentHint } from "@/lib/auth-intent-session"
+import {
+  AuthFlowRequestError,
+  postRecoveryIntrospect,
+} from "@/modules/auth/service/auth-flows.http"
 
 function replaceHashRoute(route: string): void {
   if (typeof window === "undefined") return
-  window.history.replaceState(null, "", `#${route}`)
+  // Remove também a search do link (token opaco nunca fica na barra).
+  const path = window.location.pathname.split("?")[0]
+  window.history.replaceState(null, "", `${path}#${route}`)
 }
 
-/**
- * Consome `window.location.hash` (ou o hash recebido) e devolve o controle ao
- * router. Idempotente para hash sem payload: retorna sem tocar na URL.
- */
-export async function bootstrapAuthFromHash(hash: string): Promise<void> {
-  const intent = readAuthHashIntent(hash)
+function returnToFrom(hash: string, search: string): string | null {
+  const fromSearch = new URLSearchParams((search ?? "").replace(/^\?/, "")).get("retorno")
+  const hashRaw = (hash ?? "").replace(/^#/, "")
+  const hashParams = new URLSearchParams(hashRaw.startsWith("/") ? (hashRaw.split("?")[1] ?? "") : hashRaw)
+  return sanitizeIntentReturnTo(fromSearch ?? hashParams.get("retorno"))
+}
+
+/** Consome o link de auth e devolve o controle ao router (idempotente sem payload). */
+export async function bootstrapAuthFromHash(
+  hash: string,
+  search: string = typeof window === "undefined" ? "" : window.location.search,
+): Promise<void> {
+  const intent = readAuthIntentFromLocation(hash, search)
   if (intent.kind === "none") return
 
-  const destination = authHashDestination(intent)
+  const retorno = intent.kind === "token" && intent.flow === "invite" ? returnToFrom(hash, search) : null
+  const destination = authHashDestination(intent, retorno)
   if (destination) replaceHashRoute(destination)
-
   if (intent.kind === "error") return
 
-  const { data, error } = await supabase.auth.setSession({
-    access_token: intent.accessToken,
-    refresh_token: intent.refreshToken,
-  })
-
-  if (error || !data.session) {
-    replaceHashRoute("/link-expirado?motivo=invalido")
-    return
-  }
-
-  if (intent.flow === "invite" || intent.flow === "recovery") {
-    writePendingPasswordSetup(data.session.user.id, {
-      origem: intent.flow === "recovery" ? "recuperacao" : "convite",
-    })
+  clearAuthIntentProof()
+  clearAuthIntentHint()
+  try {
+    const data = await postRecoveryIntrospect(intent.token)
+    // Cookie de UX sem material de credencial: o guard só consulta o estado
+    // no servidor quando há intenção em andamento (0 410 em página limpa).
+    setAuthIntentProof({ token: intent.token, intentId: data.intentId, origem: data.origem })
+    writeAuthIntentHint(data.origem)
+  } catch (error) {
+    const reason = error instanceof AuthFlowRequestError ? error.reason : "invalid"
+    const mapped = reason === "expired" ? "expirado" : reason === "consumed" ? "consumido" : "invalido"
+    clearAuthIntentProof()
+    clearAuthIntentHint()
+    replaceHashRoute(`/link-expirado?motivo=${mapped}`)
   }
 }

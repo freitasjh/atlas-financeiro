@@ -7,8 +7,12 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
 
-import { supabase } from "@/lib/supabase"
-import { clearPendingPasswordSetup } from "@/lib/pending-password-setup"
+import { clearAuthIntentHint, clearAuthIntentProof, getAuthIntentProof } from "@/lib/auth-intent-session"
+import {
+  AuthFlowRequestError,
+  getPasswordIntent,
+  postPasswordSet,
+} from "@/modules/auth/service/auth-flows.http"
 import { sanitizeReturnTo } from "@/internal/guard/resolve-onboarding"
 import { RouteSkeleton } from "@/routes/route-skeleton"
 
@@ -27,17 +31,9 @@ import { Input } from "@/components/shadcn/ui/input"
 type SessionCheck = "checking" | "present" | "absent"
 
 /**
- * O veredito do guard do control plane vive em memória (sem `persist`). Quem
- * chega aqui veio de `first-access`; se o store não for limpo, ao voltar para
- * `/internal` o `RequireInternalOperator` — que só chama `verify()` em
- * `unknown` — redireciona para esta tela sem consultar a Edge de novo (loop).
- *
- * Import dinâmico é obrigatório: esta página está no grafo principal, enquanto
- * a árvore `/internal` é lazy (REQ-01). Import estático traria o guard para o
- * bundle principal; o `import()` mantém o isolation e resolve para a **mesma**
- * instância do store quando o chunk já foi carregado (caso do primeiro acesso).
- * Devolve `false` se o chunk não carregar — nesse caso a página faz reload
- * completo, o que também descarta qualquer veredito em memória.
+ * O veredito do guard do control plane vive em memória (sem `persist`). Import
+ * dinâmico mantém a árvore `/internal` fora do bundle principal e resolve
+ * para a mesma instância quando o chunk já foi carregado.
  */
 async function resetInternalOperatorVerdict(): Promise<boolean> {
   try {
@@ -54,11 +50,9 @@ export function SetPasswordPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const origem = searchParams.get("origem") === "recuperacao" ? "recuperacao" : "convite"
-  // `?retorno=` só é honrado no convite (é assim que `firstAccessPath` devolve
-  // o admin a /internal). Fallback "/": tenant/recuperação nunca entram no
-  // control plane. sanitizeReturnTo barra URL livre, //host e travessia.
-  const retorno =
-    origem === "convite" ? sanitizeReturnTo(searchParams.get("retorno"), "/") : "/"
+  // `?retorno=` só é honrado no convite; sanitizeReturnTo barra URL livre,
+  // //host e travessia. Recuperação sempre cai na raiz do tenant.
+  const retorno = origem === "convite" ? sanitizeReturnTo(searchParams.get("retorno"), "/") : "/"
 
   const [sessionCheck, setSessionCheck] = React.useState<SessionCheck>("checking")
   const [showPassword, setShowPassword] = React.useState(false)
@@ -66,11 +60,12 @@ export function SetPasswordPage() {
 
   React.useEffect(() => {
     let active = true
-    supabase.auth
-      .getSession()
-      .then(({ data, error }) => {
+    void getPasswordIntent()
+      .then((intent) => {
         if (!active) return
-        setSessionCheck(!error && data.session ? "present" : "absent")
+        // Sem prova do link em memória a intenção pode estar ativa no servidor,
+        // mas falha fechado: pede para reabrir o link.
+        setSessionCheck(intent?.estado === "ativo" && getAuthIntentProof() ? "present" : "absent")
       })
       .catch(() => {
         if (active) setSessionCheck("absent")
@@ -86,7 +81,10 @@ export function SetPasswordPage() {
         password: z
           .string()
           .min(1, t("auth.setPassword.errors.empty"))
-          .min(6, t("auth.setPassword.errors.tooShort")),
+          .refine(
+            (value) => [...value].length >= 15 && [...value].length <= 64,
+            t("auth.setPassword.errors.tooShort"),
+          ),
       }),
     [t],
   )
@@ -106,69 +104,47 @@ export function SetPasswordPage() {
 
   const onSubmit = async (values: { password: string }) => {
     setServerError(null)
+    const proof = getAuthIntentProof()
+    if (!proof) {
+      navigate("/link-expirado?motivo=sem-sessao", { replace: true })
+      return
+    }
     try {
-      const { error } = await supabase.auth.updateUser({ password: values.password })
-      if (error) {
-        const status = (error as { status?: number }).status
-        const code = ((error as { code?: string }).code ?? "").toLowerCase()
-        const message = (error.message ?? "").toLowerCase()
-
-        if (status === 429 || code.includes("rate") || message.includes("rate")) {
-          setServerError(t("auth.setPassword.errors.rateLimited"))
-          return
-        }
-        if (
-          code === "weak_password" ||
-          message.includes("weak") ||
-          message.includes("password should")
-        ) {
-          setServerError(t("auth.setPassword.errors.weak"))
-          return
-        }
-        if (status === 401 || message.includes("session")) {
-          setServerError(t("auth.setPassword.errors.sessionExpired"))
-          // "1 leitura depois": o erro aparece e o redirect chega no próximo tick.
-          window.setTimeout(() => {
-            navigate("/link-expirado?motivo=sem-sessao", { replace: true })
-          }, 0)
-          return
-        }
-        if (
-          message.includes("network") ||
-          message.includes("fetch") ||
-          message.includes("failed to fetch")
-        ) {
-          setServerError(t("auth.setPassword.errors.network"))
-          return
-        }
-        setServerError(t("auth.setPassword.errors.generic"))
-        return
-      }
-
-      // 0050/C1: UPDATE de encrypted_password no Auth dispara
-      // on_auth_user_password_changed, que limpa must_change_password no mesmo
-      // commit. RPC de primeiro acesso não é chamada pelo cliente (EXECUTE
-      // revogado de authenticated) — ver regressão no spec da página.
-      clearPendingPasswordSetup()
+      await postPasswordSet({ intentId: proof.intentId, token: proof.token, password: values.password })
+      // Consumo atômico no backend: cookie da intenção já foi limpo na resposta.
+      clearAuthIntentProof()
+      clearAuthIntentHint()
       toast.success(t("auth.setPassword.successTitle"), {
         description: t("auth.setPassword.successDescription"),
       })
-
-      // 0050/C1: a flag no DB já caiu pelo trigger de encrypted_password.
-      // O cliente apenas descarta o veredito antigo — nunca chama
-      // complete_first_access (EXECUTE revogado de authenticated).
       if (await resetInternalOperatorVerdict()) {
         navigate(retorno, { replace: true })
         return
       }
-
-      // Chunk do guard indisponível: hard reload é o caminho que garante
-      // veredito novo e segunda chamada a verify-operator no hard-load.
       const destino = new URL(window.location.href)
       destino.hash = retorno
       window.location.replace(destino.toString())
-    } catch {
-      setServerError(t("auth.setPassword.errors.network"))
+    } catch (error) {
+      const reason = error instanceof AuthFlowRequestError ? error.reason : "network"
+      if (reason === "expired" || reason === "consumed" || reason === "invalid") {
+        setServerError(t(reason === "expired" ? "auth.setPassword.errors.sessionExpired" : "auth.setPassword.errors.generic"))
+        navigate(`/link-expirado?motivo=${reason === "consumed" ? "consumido" : "expirado"}`, { replace: true })
+        return
+      }
+      if (reason === "login-required") {
+        setServerError(t("auth.setPassword.errors.sessionExpired"))
+        window.setTimeout(() => navigate("/link-expirado?motivo=sem-sessao", { replace: true }), 0)
+        return
+      }
+      const key =
+        reason === "rate-limited"
+          ? "auth.setPassword.errors.rateLimited"
+          : reason === "invalid-field"
+            ? "auth.setPassword.errors.weak"
+            : reason === "network"
+              ? "auth.setPassword.errors.network"
+              : "auth.setPassword.errors.generic"
+      setServerError(t(key))
     }
   }
 
@@ -221,9 +197,7 @@ export function SetPasswordPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={
-                  showPassword ? t("auth.hidePassword") : t("auth.showPassword")
-                }
+                aria-label={t(showPassword ? "auth.hidePassword" : "auth.showPassword")}
                 aria-pressed={showPassword}
                 className="absolute right-2 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

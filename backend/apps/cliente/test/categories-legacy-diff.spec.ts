@@ -3,9 +3,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  missingBudgetRenamedGuards,
+  missingBudgetRenamedGuardsOrAuthFlows,
   outsideBudgetRenamedGuards,
 } from './support/budgets-governance';
+import {
+  authFlowsSupabaseCalls,
+  missingAuthFlowsSubstitutes,
+} from './support/auth-flows-governance';
 
 /**
  * NFR-04 — 0 deleção legada / 0 corte de dados. A fatia preserva os 4
@@ -44,7 +48,15 @@ describe('NFR-04 — nenhuma deleção legada', () => {
     const deleted = git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']);
     const removed = deleted.trim().split('\n').filter(Boolean);
     expect(outsideBudgetRenamedGuards(removed), 'só as 2 guards renomeadas podem sair').toEqual([]);
-    expect(missingBudgetRenamedGuards(removed), 'as 2 renomeações devem existir').toEqual([]);
+    expect(
+      missingBudgetRenamedGuardsOrAuthFlows(removed, ROOT),
+      'as 2 renomeações devem existir ou a substituta auth-flows deve estar presente',
+    ).toEqual([]);
+  });
+
+  it('whenAuthFlowsCutoverPathsAreInspected_thenNoSupabaseAuthIsUsed', () => {
+    expect(missingAuthFlowsSubstitutes(ROOT), 'substituta nomeada de auth').toEqual([]);
+    expect(authFlowsSupabaseCalls(ROOT), '0 supabase.auth/functions nos paths migrados').toEqual([]);
   });
 
   it('whenDefaultsMigrationInspected_thenItWasNotTouched', () => {

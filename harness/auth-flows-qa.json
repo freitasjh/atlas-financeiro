@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "demand": "auth-flows-nest-qa-AF-6",
+  "agent": "qa-engineer",
+  "phase": "Testing",
+  "gitSha": "9caab90e722b079c646d5d30ead69be4435c514b",
+  "commands": [
+    {
+      "cmd": "cd backend && npm run test:run",
+      "exitCode": 0,
+      "durationMs": 24620,
+      "stdoutHash": "sha256:6245b74fecc4680e865ed479a5f3d54bcb02812001fbfffc142b083553ff7287"
+    },
+    {
+      "cmd": "cd backend && npm run test:gate",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:259926511ce55ec852cb76d3bfbbaf586f62dd4b073815ff94d2ba6da7a2c263"
+    },
+    {
+      "cmd": "cd backend && npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:de3cfd13040f27f1b14796bbcb9365a723e0ec69444667ea1490f660810d7b42"
+    },
+    {
+      "cmd": "cd backend && npm run build",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:d99129ace2bc17763f8cdcefecebff7f355d0486e37e9efaed59432db86f0cdb"
+    },
+    {
+      "cmd": "bash scripts/check-landing-scope.sh",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:03a8148a43d97cfbe31b5a05dc40653b5d751fd733f846023933f0ea7d25a995"
+    },
+    {
+      "cmd": "npm run test:run",
+      "exitCode": 0,
+      "durationMs": 91530,
+      "stdoutHash": "sha256:98970896e1b4b0aaf887b9ac44a825a6b3758dd237aef75ace8db0a104af8152"
+    },
+    {
+      "cmd": "npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:add9f54e689e8441c68bade26a35246f0199fe868577e07a34c1ce1e3a6079b0"
+    },
+    {
+      "cmd": "npm run check:internal",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:53894f61d3c4c3288df0ed42a91ad703199e586e9b4e36baa2586d0cd82f8905"
+    }
+  ],
+  "counts": {
+    "unit": { "passed": 800, "failed": 0, "skipped": 2 },
+    "it": { "passed": 33, "failed": 0, "skipped": 0 },
+    "frontend": { "passed": 1879, "failed": 0, "skipped": 0 }
+  },
+  "e2e": {
+    "label": "prova local E1 — chrome-devtools em dev, nao E2",
+    "environment": "Supabase local subido; backend reiniciado com SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY e AUTH_FLOWS_SMOKE_DIR=/tmp/opencode/atlas-financeiro/auth-flows-smoke; convites criados em auth.users para smoke",
+    "fluxos": [
+      "signup invite-only: POST /auth/signup 201, credencial criada com sub resolvido pela RPC legacy via service_role no backend, login da nova conta 200",
+      "recovery: POST /auth/recovery/request 202; link lido de arquivo fora do repo; boot removeu token da barra; POST /auth/password/set 200; login com nova senha 200",
+      "troca autenticada: senha errada => 401 {version:'v1',error:'password-invalid'}, sem PII; senha certa => 200; re-login com nova senha 200 e senha antiga 401 (revogacao de familia)"
+    ],
+    "ledger": "harness/auth-recovery-links.jsonl: 1 linha, somente <PLACEHOLDER_TOKEN>; links reais somente no tmpdir",
+    "segredos": "0 token em log do backend, 0 token em envelope de erro/202, 0 token no ledger versionado; token apareceu apenas na URL de abertura do link e foi removido pelo boot antes da navegacao",
+    "pagina_limpa": "0 401/403/500; console 0 ERROR/WARN; 1280 sw=1280 e 375 sw=375",
+    "veredito_parcial": "READY_FOR_P5"
+  },
+  "frontend_evidence": {
+    "stories": [
+      "auth-flows-nest: signup convite, recovery por link externo e troca autenticada com revogacao"
+    ],
+    "screenshots": [
+      "harness/auth-qa6-01-signup-login-1280.png",
+      "harness/auth-qa6-02-recovery-login-1280.png",
+      "harness/auth-qa6-03-change-login-1280.png",
+      "harness/auth-qa6-04-dashboard-1280.png",
+      "harness/auth-qa6-05-dashboard-375.png"
+    ],
+    "a11y": { "violations": 0 }
+  },
+  "evaluation": {
+    "telas": "ok: 5 screenshots; 375/1280 sem overflow; pagina limpa sem ERROR/WARN",
+    "negocio": "ok: 3 fluxos executados com efeito real (credencial criada, senha trocada, sessao revogada)",
+    "logica": "ok: CORS dev regex localhost + allowlist explicita em producao, credentials:true, cookie HttpOnly Secure em producao, 0 supabase.auth/from nos paths, 0 auth.uid() no modulo; golden D-06 BLOQUEADO e E2 aberto",
+    "perf": "n-a"
+  },
+  "brainStore": ["sessoes/atlas-financeiro/2026-12-06-auth-flows-nest-qa"],
+  "cleanup": {
+    "ports": ["5173"],
+    "note": "frontend iniciado neste QA (npm PID 121854, vite PID 121926) encerrado por PID; backend :3001 reiniciado com env de smoke (novo PID 117837) preservado; Supabase local preservado; abas qa-auth6/qa-auth6b navegadas para about:blank; nenhum codigo de producao alterado"
+  },
+  "selfReported": true
+}

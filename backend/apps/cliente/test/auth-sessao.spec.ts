@@ -95,7 +95,7 @@ describe('sessão do app cliente: GET /auth/me e POST /auth/logout', () => {
   async function login(sub: string): Promise<{ accessToken: string; refreshToken: string }> {
     const response = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: `${sub}@example.test`, password: 'senha-com-12' })
+      .send({ email: `${sub}@example.test`, password: 'senha-com-15-ok' })
       .expect(200);
     return {
       accessToken: response.body.data.accessToken as string,
@@ -105,7 +105,7 @@ describe('sessão do app cliente: GET /auth/me e POST /auth/logout', () => {
 
   it('whenMeCalledWithToken_then200WithIdEmailRole', async () => {
     const sub = `${PREFIX}-me`;
-    await seed(sub, 'senha-com-12');
+    await seed(sub, 'senha-com-15-ok');
     const { accessToken } = await login(sub);
     const response = await request(app.getHttpServer())
       .get('/auth/me')
@@ -131,7 +131,7 @@ describe('sessão do app cliente: GET /auth/me e POST /auth/logout', () => {
 
   it('whenLogoutCalled_then200IdempotentAndRefreshRefused', async () => {
     const sub = `${PREFIX}-logout`;
-    await seed(sub, 'senha-com-12');
+    await seed(sub, 'senha-com-15-ok');
     const { accessToken, refreshToken } = await login(sub);
     const server = app.getHttpServer();
 

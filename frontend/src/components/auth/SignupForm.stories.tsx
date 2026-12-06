@@ -25,7 +25,7 @@ function fill(canvas: HTMLElement) {
     target: { value: "52998224725" },
   })
   fireEvent.change(canvas.querySelector<HTMLInputElement>("#signup-password")!, {
-    target: { value: "senha-segura-1" },
+    target: { value: "senha-segura-15" },
   })
   fireEvent.click(canvas.querySelector<HTMLInputElement>("#signup-accept")!)
 }

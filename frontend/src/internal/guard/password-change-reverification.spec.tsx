@@ -10,12 +10,20 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { I18nextProvider } from "react-i18next"
 
-const { getSession, updateUser, toastSuccess, verify } = vi.hoisted(() => ({
+const { getSession, updateUser, toastSuccess, verify, getIntent, setPassword } = vi.hoisted(() => ({
   getSession: vi.fn(),
   updateUser: vi.fn(),
   toastSuccess: vi.fn(),
   verify: vi.fn(),
+  getIntent: vi.fn(),
+  setPassword: vi.fn(),
 }))
+
+// auth-flows-nest: SetPasswordPage usa intenção no servidor + prova em memória.
+vi.mock('@/modules/auth/service/auth-flows.http', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/auth/service/auth-flows.http')>()
+  return { ...actual, getPasswordIntent: getIntent, postPasswordSet: setPassword }
+})
 
 vi.mock("@/lib/supabase", () => ({
   supabase: { auth: { getSession, updateUser } },
@@ -24,6 +32,7 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("sonner", () => ({ toast: { success: toastSuccess } }))
 
 import i18n from "@/i18n"
+import { setAuthIntentProof } from "@/lib/auth-intent-session"
 import { SetPasswordPage } from "@/pages/SetPasswordPage"
 import { RequireInternalOperator } from "./RequireInternalOperator"
 import { configureOperatorRuntime, useInternalOperator } from "./use-internal-operator"
@@ -60,6 +69,13 @@ beforeEach(() => {
     error: null,
   })
   updateUser.mockReset().mockResolvedValue({ data: { user: { id: "u-1" } }, error: null })
+  getIntent.mockReset().mockResolvedValue({
+    origem: 'convite', estado: 'ativo', expiraEm: '2026-12-06T00:15:00.000Z',
+  })
+  setPassword.mockReset().mockResolvedValue(undefined)
+  setAuthIntentProof({
+    intentId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', origem: 'convite', token: 'opaco',
+  })
   toastSuccess.mockReset()
   verify.mockReset().mockResolvedValue(OPERATOR_WIRE)
 
@@ -83,7 +99,7 @@ describe("passwordChange → guard reentry", () => {
     renderFlow()
 
     const input = await screen.findByLabelText(/nova senha/i)
-    await user.type(input, "senha-segura-1")
+    await user.type(input, "senha-segura-15")
     await user.click(screen.getByRole("button", { name: /salvar senha/i }))
 
     // Sem o reset, o guard via `first-access` obsoleto e voltava para esta tela.

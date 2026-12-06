@@ -32,6 +32,28 @@ const ptBR = {
     coverEyebrow: 'Gestão Financeira & Patrimônio',
     coverTagline:
       'Acompanhe fluxo de caixa, cartões, metas orçamentárias e crescimento patrimonial com clareza radical.',
+    changePassword: {
+      title: 'Alterar senha',
+      subtitle: 'Informe sua senha atual e escolha uma nova. As outras sessões serão encerradas.',
+      currentPasswordLabel: 'Senha atual',
+      newPasswordLabel: 'Nova senha',
+      hint: 'Entre 15 e 64 caracteres. Espaços e caracteres especiais são aceitos.',
+      submit: 'Salvar senha',
+      submitting: 'Salvando…',
+      successTitle: 'Senha alterada',
+      successBody: 'Use a nova senha na próxima vez que entrar.',
+      backToLogin: 'Ir para o login',
+      errors: {
+        emptyCurrent: 'Informe a senha atual.',
+        emptyNew: 'Informe a nova senha.',
+        passwordLength: 'A senha deve ter entre 15 e 64 caracteres.',
+        currentPassword: 'A senha atual está incorreta.',
+        rateLimited: 'Muitas tentativas. Aguarde alguns minutos.',
+        network: 'Não foi possível conectar. Tente novamente.',
+        loginRequired: 'Entre novamente para alterar sua senha.',
+        generic: 'Não foi possível alterar sua senha. Tente novamente.',
+      },
+    },
     setPassword: {
       inviteTitle: 'Crie sua senha',
       inviteSubtitle:
@@ -40,14 +62,14 @@ const ptBR = {
       recoverySubtitle:
         'Defina a nova senha da sua conta. Este link vale para uma única troca.',
       label: 'Nova senha',
-      hint: 'Mínimo de 6 caracteres.',
+      hint: 'Entre 15 e 64 caracteres. Espaços e caracteres especiais são aceitos.',
       submit: 'Salvar senha',
       saving: 'Salvando…',
       successTitle: 'Senha salva',
       successDescription: 'Pronto. Você já está usando sua nova senha.',
       errors: {
         empty: 'Informe uma senha.',
-        tooShort: 'A senha deve ter pelo menos 6 caracteres.',
+        tooShort: 'A senha deve ter entre 15 e 64 caracteres.',
         weak: 'A senha não atende aos requisitos mínimos. Tente uma senha diferente.',
         sessionExpired: 'Sua sessão expirou. Peça um novo link ao administrador.',
         rateLimited: 'Muitas tentativas. Aguarde alguns minutos.',
@@ -65,7 +87,7 @@ const ptBR = {
     linkError: {
       expiredTitle: 'Este link expirou',
       expiredBody:
-        'Links de convite e de nova senha valem por 1 hora. Peça um novo link a quem administra sua conta.',
+        'Links de convite e de nova senha valem por 15 minutos. Peça um novo link a quem administra sua conta.',
       consumedTitle: 'Este link já foi usado',
       consumedBody:
         'Se você já criou sua senha, entre com seu e-mail e senha. Se ainda não criou, peça um novo link a quem administra sua conta.',
@@ -111,12 +133,12 @@ const ptBR = {
       heading: 'Crie sua conta',
       subtitle: 'Cadastro gratuito. Enviamos um e-mail para confirmar seu acesso.',
       kindChanged: 'Tipo de cadastro alterado. Informe o documento novamente.',
-      passwordHint: 'Mínimo de 8 e máximo de 72 bytes (UTF-8).',
+      passwordHint: 'Entre 15 e 64 caracteres. Espaços e caracteres especiais são aceitos.',
       submitting: 'Criando conta…',
       loginLink: 'Entrar',
       inviteLink: 'Pedir convite',
       successTitle: 'Pronto!',
-      success: 'Enviamos um e-mail de confirmação. Abra a mensagem para ativar sua conta.',
+      success: 'Cadastro concluído. Se o convite era válido, você já pode entrar.',
       invalid: 'Não foi possível concluir o cadastro. Confira os dados e tente novamente.',
       failure: 'Não conseguimos concluir agora. Tente novamente em instantes.',
       rateLimited: 'Muitas tentativas. Tente novamente em {{seconds}} s.',
@@ -126,7 +148,7 @@ const ptBR = {
         email: 'Informe um e-mail válido.',
         name: 'Informe seu nome ou razão social.',
         document: 'Confira o documento informado.',
-        passwordLength: 'A senha deve ter de 8 a 72 bytes.',
+        passwordLength: 'A senha deve ter entre 15 e 64 caracteres.',
         accept: 'Aceite os termos para continuar.',
       },
     },

@@ -2,21 +2,16 @@
   "version": 1,
   "generated": "2026-11-23",
   "marker": "DEBT-SUPABASE",
-  "description": "Invent\u00e1rio audit\u00e1vel dos arquivos que cont\u00eam o acoplamento herdado. Gerado por varredura real; qualquer ocorr\u00eancia fora deste conjunto reprova.",
+  "description": "Inventário auditável dos arquivos que contêm o acoplamento herdado. Gerado por varredura real; qualquer ocorrência fora deste conjunto reprova.",
   "source": "grep -ril -E 'supabase|VITE_SUPABASE_' frontend --exclude-dir=node_modules --exclude-dir=dist",
   "files": [
     "docs/debt-files.json",
     "docs/debt-supabase.md",
-    "src/boot/__tests__/auth-hash-bootstrap.spec.ts",
-    "src/boot/auth-hash-bootstrap.ts",
-    "src/components/auth/SignupForm.tsx",
     "src/components/auth/__tests__/signup-form.spec.tsx",
     "src/components/layout/Footer.tsx",
     "src/components/layout/Navbar.tsx",
     "src/components/shadcn/__tests__/shadcn-boundary.spec.ts",
     "src/components/shadcn/__tests__/shadcn-transactions-boundary.spec.ts",
-    "src/components/shadcn/auth/forgot-password-form.test.tsx",
-    "src/components/shadcn/auth/forgot-password-form.tsx",
     "src/components/shadcn/auth/password-strength-meter.tsx",
     "src/internal/__tests__/router-internal.spec.tsx",
     "src/internal/data/__tests__/internal-auth.spec.ts",
@@ -32,8 +27,6 @@
     "src/internal/guard/password-change-reverification.spec.tsx",
     "src/internal/guard/use-internal-operator.ts",
     "src/internal/guard/use-operator-revalidation.ts",
-    "src/lib/auth-hash-intent.ts",
-    "src/lib/pending-password-setup.ts",
     "src/lib/supabase-cookie-storage.ts",
     "src/lib/supabase-env.ts",
     "src/lib/supabase.ts",
@@ -64,11 +57,8 @@
     "src/modules/transactions/service/__tests__/transfer-rollback.spec.ts",
     "src/modules/transactions/service/transactions.service.ts",
     "src/pages/OverviewPage.tsx",
-    "src/pages/SetPasswordPage.tsx",
     "src/pages/__tests__/overview-dashboard-acceptance.spec.tsx",
     "src/pages/__tests__/overview-page.spec.tsx",
-    "src/pages/__tests__/public-signup.spec.tsx",
-    "src/pages/__tests__/set-password-page-reload-fallback.spec.tsx",
     "src/pages/__tests__/set-password-page.spec.tsx",
     "src/routes/guards-super-admin-redirect.spec.tsx",
     "src/routes/guards.test.tsx",
@@ -97,41 +87,41 @@
   "authMigratedToNest": [
     {
       "path": "src/components/shadcn/auth/__tests__/auth-surface-i18n-touch.spec.tsx",
-      "motivo": "AUTH-10: superf\u00edcie de auth reescrita; toque i18n sem acoplamento de auth."
+      "motivo": "AUTH-10: superfície de auth reescrita; toque i18n sem acoplamento de auth."
     },
     {
       "path": "src/components/shadcn/auth/login-form.test.tsx",
-      "motivo": "AUTH-10: teste do form usa sess\u00e3o via API Nest, n\u00e3o chamada de auth remota."
+      "motivo": "AUTH-10: teste do form usa sessão via API Nest, não chamada de auth remota."
     },
     {
       "path": "src/components/shadcn/auth/login-form.tsx",
-      "motivo": "AUTH-10: login via API Nest; token s\u00f3 em mem\u00f3ria, sem auth remota."
+      "motivo": "AUTH-10: login via API Nest; token só em memória, sem auth remota."
     },
     {
       "path": "src/pages/LoginPage.tsx",
-      "motivo": "AUTH-10: p\u00e1gina usa wrapper de sess\u00e3o Nest, sem auth remota."
+      "motivo": "AUTH-10: página usa wrapper de sessão Nest, sem auth remota."
     },
     {
       "path": "src/store/auth-store.test.ts",
-      "motivo": "AUTH-10: store substitu\u00eddo por sess\u00e3o em mem\u00f3ria via contrato v1."
+      "motivo": "AUTH-10: store substituído por sessão em memória via contrato v1."
     },
     {
       "path": "src/store/auth-store.ts",
-      "motivo": "AUTH-10: store substitu\u00eddo por sess\u00e3o em mem\u00f3ria, sem auth remota."
+      "motivo": "AUTH-10: store substituído por sessão em memória, sem auth remota."
     }
   ],
   "httpMigratedToNest": [
     {
       "path": "src/modules/accounts/service/__tests__/accounts-create.spec.ts",
-      "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+      "motivo": "accounts→Nest (PR #21): mock-supabase → mock-fetch; sem token de acoplamento."
     },
     {
       "path": "src/modules/accounts/service/__tests__/accounts-update.spec.ts",
-      "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+      "motivo": "accounts→Nest (PR #21): mock-supabase → mock-fetch; sem token de acoplamento."
     },
     {
       "path": "src/modules/accounts/service/__tests__/delete-account.spec.ts",
-      "motivo": "accounts\u2192Nest (PR #21): mock-supabase \u2192 mock-fetch; sem token de acoplamento."
+      "motivo": "accounts→Nest (PR #21): mock-supabase → mock-fetch; sem token de acoplamento."
     },
     {
       "path": "src/modules/categories/service/categories.service.ts",
@@ -192,6 +182,46 @@
     {
       "path": "src/modules/budgets/service/__tests__/budgets.service.spec.ts",
       "motivo": "budgets-nest RF-06: spec da fachada com mock de budgets.http, sem acoplamento herdado."
+    },
+    {
+      "path": "src/boot/__tests__/auth-hash-bootstrap.spec.ts",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/boot/auth-hash-bootstrap.ts",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/components/auth/SignupForm.tsx",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/components/shadcn/auth/forgot-password-form.test.tsx",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/components/shadcn/auth/forgot-password-form.tsx",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/lib/auth-hash-intent.ts",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/lib/pending-password-setup.ts",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/pages/SetPasswordPage.tsx",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/pages/__tests__/public-signup.spec.tsx",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/pages/__tests__/set-password-page-reload-fallback.spec.tsx",
+      "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
     }
   ]
 }

@@ -785,3 +785,86 @@ export type ListBudgetsQuery = z.infer<typeof listBudgetsQuery>;
 export type CreateBudgetRequest = z.infer<typeof createBudgetRequest>;
 export type UpdateBudgetRequest = z.infer<typeof updateBudgetRequest>;
 export type BudgetConflictEnvelope = z.infer<typeof budgetConflictEnvelope>;
+
+// AUTH-FLOWS (ADR-001 auth-flows-nest): acréscimo ADITIVO ao v1. Dono nunca
+// entra no request (`user_id`/`sub`/`tenant_id` caem no strictObject), nenhum
+// envelope devolve token, e-mail de outro dono ou detalhe de banco. A unidade
+// de senha é code point (D-09 / NIST SP 800-63B-4, consultado 2026-12-06).
+export const authPasswordSchema = z.string().refine(
+  (value) => [...value].length >= 15 && [...value].length <= 64,
+  { message: 'password: deve ter entre 15 e 64 caracteres', path: ['password'] },
+);
+
+export const loginAuthRequest = z.strictObject({
+  email: z.email(),
+  password: authPasswordSchema,
+});
+
+export const signupRequest = z.strictObject({
+  email: z.email(),
+  password: authPasswordSchema,
+  kind: z.enum(['pf', 'pj']),
+  document: z.string().trim().regex(/^\d{11}$|^\d{14}$/, 'document: dígitos de CPF ou CNPJ'),
+});
+
+export const recoveryRequest = z.strictObject({ email: z.email() });
+
+export const recoveryAcceptedEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({ accepted: z.literal(true) }),
+});
+
+export const recoveryIntrospectRequest = z.strictObject({ token: z.string().min(1) });
+
+export const recoveryIntrospectEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    intentId: z.uuid(),
+    origem: z.enum(['convite', 'recuperacao']),
+    expiraEm: z.iso.datetime(),
+  }),
+});
+
+export const passwordIntentEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    origem: z.enum(['convite', 'recuperacao']),
+    estado: z.enum(['ativo', 'usado', 'revogado']),
+    expiraEm: z.iso.datetime(),
+  }),
+});
+
+export const passwordSetRequest = z.strictObject({
+  intentId: z.uuid(),
+  token: z.string().min(1),
+  password: authPasswordSchema,
+});
+
+export const passwordChangeRequest = z.strictObject({
+  currentPassword: z.string().min(1),
+  password: authPasswordSchema,
+});
+
+export const authFlowAckEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({ updated: z.literal(true) }),
+});
+
+export const authFlowErrorEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  error: z.string().min(1).max(64),
+  field: z.string().min(1).max(64).optional(),
+});
+
+export type AuthPassword = z.infer<typeof authPasswordSchema>;
+export type LoginAuthRequest = z.infer<typeof loginAuthRequest>;
+export type SignupRequest = z.infer<typeof signupRequest>;
+export type RecoveryRequest = z.infer<typeof recoveryRequest>;
+export type RecoveryAcceptedEnvelope = z.infer<typeof recoveryAcceptedEnvelope>;
+export type RecoveryIntrospectRequest = z.infer<typeof recoveryIntrospectRequest>;
+export type RecoveryIntrospectEnvelope = z.infer<typeof recoveryIntrospectEnvelope>;
+export type PasswordIntentEnvelope = z.infer<typeof passwordIntentEnvelope>;
+export type PasswordSetRequest = z.infer<typeof passwordSetRequest>;
+export type PasswordChangeRequest = z.infer<typeof passwordChangeRequest>;
+export type AuthFlowAckEnvelope = z.infer<typeof authFlowAckEnvelope>;
+export type AuthFlowErrorEnvelope = z.infer<typeof authFlowErrorEnvelope>;

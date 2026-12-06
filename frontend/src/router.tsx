@@ -16,6 +16,9 @@ const LandingPage = lazy(() => import("@/pages/LandingPage").then((m) => ({ defa
 const SetPasswordPage = lazy(() =>
   import("@/pages/SetPasswordPage").then((m) => ({ default: m.SetPasswordPage })),
 )
+const ChangePasswordPage = lazy(() =>
+  import("@/pages/ChangePasswordPage").then((m) => ({ default: m.ChangePasswordPage })),
+)
 const LinkExpiredPage = lazy(() =>
   import("@/pages/LinkExpiredPage").then((m) => ({ default: m.LinkExpiredPage })),
 )
@@ -102,6 +105,7 @@ export function createAppRouter() {
             { path: "lancamentos", handle: { title: "nav.transactions" }, element: lazyElement(<PlaceholderPage titleKey="nav.transactions" />) },
             { path: "cartoes", handle: { title: "nav.cards" }, element: lazyElement(<CardsPage />) },
             { path: "config", handle: { title: "nav.settings" }, element: lazyElement(<PlaceholderPage titleKey="nav.settings" />) },
+            { path: "alterar-senha", handle: { title: "auth.changePassword.title" }, element: lazyElement(<ChangePasswordPage />) },
             { path: "transacoes", handle: { title: "mockViews.transactions.title" }, element: lazyElement(<TransactionsPage />) },
             { path: "kanban", handle: { title: "mockViews.kanban.title" }, element: lazyElement(<KanbanPage />) },
             { path: "scheduler", handle: { title: "mockViews.scheduler.title" }, element: lazyElement(<SchedulerPage />) },

@@ -70,6 +70,8 @@ is_allowed_path() {
     scripts/check-signup-scope.sh|scripts/check-signup-secrets.sh) return 0 ;;
     # gerados / registro de estado
     workflow-state.json|tsconfig.tsbuildinfo|nohup.out|dist/*|harness/*) return 0 ;;
+    # auth-flows-router-delta (HITL P3, 2026-12-06) — paths exatos do ciclo
+    backend/apps/cliente/src/auth/auth-flow-errors.ts|backend/apps/cliente/src/auth/auth-flows.controller.ts|backend/apps/cliente/src/auth/auth.module.ts|backend/apps/cliente/src/auth/delivery.port.ts|backend/apps/cliente/src/auth/invite-resolver.port.ts|backend/apps/cliente/src/auth/password-change.service.ts|backend/apps/cliente/src/auth/password-hasher.ts|backend/apps/cliente/src/auth/public-auth.controller.ts|backend/apps/cliente/src/auth/recovery.service.ts|backend/apps/cliente/src/auth/refresh-service.ts|backend/apps/cliente/src/auth/signup.service.ts|backend/apps/cliente/src/main.ts|backend/apps/cliente/test/accounts-legacy-diff.spec.ts|backend/apps/cliente/test/auth-flows-contract.spec.ts|backend/apps/cliente/test/auth-intent.spec.ts|backend/apps/cliente/test/auth-password-change.spec.ts|backend/apps/cliente/test/auth-password-policy.spec.ts|backend/apps/cliente/test/auth-recovery-request.spec.ts|backend/apps/cliente/test/auth-recovery-token.spec.ts|backend/apps/cliente/test/auth-refresh-family.spec.ts|backend/apps/cliente/test/auth-routes.spec.ts|backend/apps/cliente/test/auth-sessao.spec.ts|backend/apps/cliente/test/auth-session-invariants.spec.ts|backend/apps/cliente/test/auth-signup-invite.spec.ts|backend/apps/cliente/test/auth-slice-boundary.spec.ts|backend/apps/cliente/test/categories-legacy-diff.spec.ts|backend/apps/cliente/test/debt-files-inventory.spec.ts|backend/apps/cliente/test/golden/categories-rollback.spec.ts|backend/apps/cliente/test/password-hash.spec.ts|backend/apps/cliente/test/security-logs.spec.ts|backend/apps/cliente/test/support/auth-flows-fixture.ts|backend/apps/cliente/test/support/auth-flows-governance.ts|backend/apps/cliente/test/support/budgets-governance.ts|backend/apps/cliente/test/transactions-rollback.spec.ts|backend/apps/cliente/test/transactions-write-legacy-diff.spec.ts|backend/apps/cliente/test/transfer-legacy-diff.spec.ts|backend/libs/shared-contracts/src/v1/index.ts|backend/migrations/011_cliente_auth_flows.sql|frontend/docs/debt-files.json|frontend/src/boot/__tests__/auth-hash-bootstrap.spec.ts|frontend/src/boot/auth-hash-bootstrap.ts|frontend/src/components/auth/SignupForm.stories.tsx|frontend/src/components/auth/SignupForm.tsx|frontend/src/components/auth/__tests__/signup-form.spec.tsx|frontend/src/components/shadcn/auth/forgot-password-form.test.tsx|frontend/src/components/shadcn/auth/forgot-password-form.tsx|frontend/src/contract/v1.ts|frontend/src/i18n/messages/en-US.ts|frontend/src/i18n/messages/pt-BR.ts|frontend/src/internal/guard/password-change-reverification.spec.tsx|frontend/src/lib/__tests__/auth-hash-intent.spec.ts|frontend/src/lib/__tests__/auth-intent-session.spec.ts|frontend/src/lib/__tests__/pending-password-setup.spec.ts|frontend/src/lib/auth-hash-intent.ts|frontend/src/lib/auth-intent-session.ts|frontend/src/lib/pending-password-setup.ts|frontend/src/modules/auth/service/__tests__/auth-flows.http.spec.ts|frontend/src/modules/auth/service/auth-flows.http.ts|frontend/src/modules/landing/__tests__/plan-intent-free.spec.ts|frontend/src/pages/ChangePasswordPage.stories.tsx|frontend/src/pages/ChangePasswordPage.tsx|frontend/src/pages/SetPasswordPage.tsx|frontend/src/pages/__tests__/change-password-page.spec.tsx|frontend/src/pages/__tests__/link-expired-page.spec.tsx|frontend/src/pages/__tests__/public-signup.spec.tsx|frontend/src/pages/__tests__/set-password-page-reload-fallback.spec.tsx|frontend/src/pages/__tests__/set-password-page.spec.tsx|frontend/src/router.tsx|frontend/src/routes/guards-super-admin-redirect.spec.tsx|frontend/src/routes/guards.tsx|frontend/src/routes/router-auth-surface.spec.tsx|frontend/src/session/session.ts|frontend/tests/docs/debt-marker.test.ts) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -228,10 +230,16 @@ const crypto = require('node:crypto')
 const root = process.env.CHECK_ROOT
 try {
   const report = JSON.parse(fs.readFileSync(process.env.HARNESS_FILE, 'utf8'))
-  const expected = report.e2e?.guards?.routerReadOnly?.detail?.currentSha256
+  const detail = report.e2e?.guards?.routerReadOnly?.detail
+  const expected = detail?.currentSha256
   if (!/^[0-9a-f]{64}$/.test(expected || '')) throw new Error('sha256 pré-ADR do router ausente no harness')
+  const delta = detail?.substitute
+  if (delta?.name !== 'auth-flows-router-delta') throw new Error('CTA-13: substituta nomeada auth-flows-router-delta ausente no harness')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(delta?.data || '')) throw new Error('CTA-13: data da substituta ausente')
+  if (!delta?.adr || !delta?.ciclo) throw new Error('CTA-13: ADR/ciclo da substituta ausentes')
+  if (delta?.sha256 !== expected) throw new Error('CTA-13: sha da substituta divergente do sha canônico')
   const actual = crypto.createHash('sha256').update(fs.readFileSync(root + '/frontend/src/router.tsx')).digest('hex')
-  if (actual !== expected) throw new Error(`router.tsx divergiu do snapshot pré-ADR (${actual} != ${expected}) — escalar ao architect`)
+  if (actual !== expected) throw new Error(`router.tsx divergiu do snapshot canônico (${actual} != ${expected}) — escalar ao architect`)
 } catch (e) {
   console.log('ROUTERFAIL: ' + e.message)
 }
@@ -240,7 +248,7 @@ NODE
   while IFS= read -r line; do
     [[ -n "$line" ]] && flag "$line"
   done <<< "$out"
-  printf 'CTA-14 router: sha256 comparado ao snapshot do harness (não HEAD)\n'
+  printf 'CTA-14 router: sha256 canônico do harness + substituta auth-flows-router-delta (não HEAD)\n'
 }
 
 is_secret_baseline() {

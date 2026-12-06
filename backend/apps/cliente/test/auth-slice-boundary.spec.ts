@@ -1,7 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  AUTH_FLOWS_HARNESS_ARTIFACT,
+  AUTH_FLOWS_LEGACY_PATHS,
+  AUTH_FLOWS_MIGRATED_PATHS,
+  missingAuthFlowsSubstitutes,
+} from './support/auth-flows-governance';
 
 /**
  * AUTH-12 / RF-11 / F-1 — prova de fronteira sem green-falso.
@@ -17,9 +23,10 @@ import { describe, expect, it } from 'vitest';
  * mesmo no estado arquivado, e não é conteúdo da fatia (mesma regra de
  * `contentViolations`, que já ignora SELF_PATH).
  *
- * Nenhuma fixture é gravada em disco: PEM/path proibido/JWT são strings em
- * memória. Nenhum valor de .env é lido ou impresso — só a saída REDACTED do
- * scan-secrets oficial é interpretada.
+ * Nenhuma fixture de segredo é gravada em disco: PEM/path proibido/JWT são
+ * strings em memória. O único artefato em `harness/` é o link fake/dev do
+ * DeliveryPort (Q-01), com placeholder — não credencial. Nenhum valor de .env
+ * é lido ou impresso — só a saída REDACTED do scan-secrets oficial.
  */
 const HERE = __dirname;
 const ROOT = resolve(HERE, '../../../..');
@@ -84,6 +91,11 @@ const PREEXISTING_HARNESS_FILES = new Set([
   'harness.config.json',
   'tsconfig.tsbuildinfo',
   'supabase/.temp/cli-latest',
+  // Q-01 (2026-12-06): artefato fake/dev do DeliveryPort, não config de produção.
+  AUTH_FLOWS_HARNESS_ARTIFACT,
+  // Dirt nominal de outro agente na mesma branch (HITL P3 auth-flows-router-delta):
+  // allowlist explícita de paths — não é edição deste spec de auth.
+  'scripts/check-landing-scope.sh',
 ]);
 
 const isHarnessPath = (path: string): boolean => PREEXISTING_HARNESS_FILES.has(path);
@@ -350,6 +362,15 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     const slice = collectSlicePaths();
     const hasDiff = sliceHasDiff(slice);
 
+    // auth-flows: renomeações/substituta nomeada reconhecidas explicitamente.
+    // Nenhum segmento legado é apagado sem a substituta correspondente.
+    expect(missingAuthFlowsSubstitutes(ROOT), 'substituta nomeada de auth').toEqual([]);
+    for (const relative of AUTH_FLOWS_LEGACY_PATHS) {
+      expect(existsSync(join(ROOT, relative)), `${relative} preservado`).toBe(true);
+    }
+    expect(slice.codePaths, 'paths migrados de auth no diff da fatia').toEqual(
+      expect.arrayContaining([...AUTH_FLOWS_MIGRATED_PATHS]),
+    );
     expect(slice.unexpectedPaths).toEqual([]);
     // A checagem recebe code + unexpected, não só codePaths: o protected check
     // permanece alcançável (nenhum path não-harness escapa da regra).

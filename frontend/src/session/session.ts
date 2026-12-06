@@ -251,7 +251,13 @@ function mergeHeaders(
  */
 export async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Response> {
   const send = (access: string | null): Promise<Response> =>
-    fetch(url, { ...init, headers: mergeHeaders(init.headers, access), credentials: 'omit' })
+    fetch(url, {
+      ...init,
+      headers: mergeHeaders(init.headers, access),
+      // Padrão atual: nenhum cookie. Fluxos de auth que dependem do cookie
+      // HttpOnly `pendingAuthIntent` pedem `credentials: 'include'` na init.
+      credentials: init.credentials ?? 'omit',
+    })
 
   const first = await send(memory?.access ?? null)
   if (first.status !== 401) return first

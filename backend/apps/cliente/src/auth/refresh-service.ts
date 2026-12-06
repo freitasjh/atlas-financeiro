@@ -167,6 +167,21 @@ export class RefreshService {
   }
 }
 
+/**
+ * Troca/recuperação: revoga TODAS as famílias do dono da transação corrente.
+ * O `sub` vem do GUC definido por `withClienteAppRole`; RLS limita o SELECT às
+ * linhas do dono. Chamada dentro da mesma transação da troca de senha.
+ */
+export async function revokeAllFamiliesForSub(client: PoolClient): Promise<void> {
+  const families = await client.query(
+    "SELECT DISTINCT family_id FROM cliente.refresh_tokens WHERE estado <> 'revogado'",
+  );
+  for (const row of families.rows) {
+    const familyId: unknown = row.family_id;
+    if (typeof familyId === 'string') await revokeFamily(client, familyId);
+  }
+}
+
 async function revokeFamily(client: PoolClient, familyId: string): Promise<void> {
   await client.query(
     [

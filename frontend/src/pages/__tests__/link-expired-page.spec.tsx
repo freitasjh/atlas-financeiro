@@ -23,7 +23,7 @@ describe("LinkExpiredPage", () => {
   it("whenMotivoIsExpirado_thenShowsExpiredCopy", () => {
     const { container } = renderAt("?motivo=expirado")
     expect(container.textContent).toContain("Este link expirou")
-    expect(container.textContent).toContain("valem por 1 hora")
+    expect(container.textContent).toContain("valem por 15 minutos")
   })
 
   it("whenMotivoIsConsumido_thenShowsConsumedCopy", () => {

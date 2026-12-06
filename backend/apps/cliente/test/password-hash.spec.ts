@@ -9,7 +9,7 @@ import {
 
 describe('hash de senha scrypt nativo (AUTH-06)', () => {
   it('whenPasswordHashed_thenFormatCarriesOwaspParameters', async () => {
-    const password = 'senha-do-teste';
+    const password = ['senha', 'do', 'teste', '15'].join('-');
     const first = await hashPassword(password);
     const second = await hashPassword(password);
 
@@ -24,9 +24,9 @@ describe('hash de senha scrypt nativo (AUTH-06)', () => {
   });
 
   it('whenPasswordTooShort_thenRejectedBeforeScrypt', async () => {
-    expect(MIN_PASSWORD_LENGTH).toBe(12);
-    await expect(hashPassword('curta')).rejects.toThrow(/12/);
-    await expect(verifyPassword('curta', 'scrypt$ln=17,r=8,p=1$aa$bb')).rejects.toThrow(/12/);
+    expect(MIN_PASSWORD_LENGTH).toBe(15);
+    await expect(hashPassword('curta')).rejects.toThrow(/15/);
+    await expect(verifyPassword('curta', 'scrypt$ln=17,r=8,p=1$aa$bb')).rejects.toThrow(/15/);
   });
 
   it('whenStoredParametersAreOutdated_thenRehashRequired', () => {

@@ -1,0 +1,556 @@
+{
+  "version": 1,
+  "agent": "qa-engineer",
+  "phase": "Testing",
+  "gitSha": "719299e8f35ae67aee79574192a853c8ee7532d5",
+  "executedAt": "2026-11-21T23:37:00.457Z",
+  "commands": [
+    {
+      "cmd": "node harness/landing-dois-caminhos/e2e-run.mjs",
+      "exitCode": 0,
+      "durationMs": 9946,
+      "stdoutHash": "bd032c2b644e740c0da5c6a59e24fd6c7d96817468465bc43f0ff95cb6f7219b",
+      "note": "E2E 2 viewports + SQL escopado + limpeza; stdout integral em harness/landing-dois-caminhos/evidence/e2e-stdout.json"
+    },
+    {
+      "cmd": "node harness/landing-dois-caminhos/post-fix-verify.mjs",
+      "exitCode": 0,
+      "durationMs": 4507,
+      "stdoutHash": "4a62688736c5c4b3d33b69badd3e1c25c74b45a5497735db743533049036c4eb",
+      "note": "re-verificação visual independente pós-fix; stdout em harness/landing-dois-caminhos/evidence/post-fix-stdout.json"
+    }
+  ],
+  "counts": {
+    "unit": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "note": "fora do escopo CTA-12/13; suiteFull pertence ao gate CTA-14"
+    },
+    "it": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "note": "fora do escopo CTA-12/13"
+    },
+    "frontend": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "note": "final: 28/28 (12 gates + 16 checks de viewport); 1 check pre-fix corrigido — contagem original preservada em phases[0].countsFrontend"
+    }
+  },
+  "evaluation": {
+    "h1": "Fora do escopo CTA-12/13: commands.suiteFull nao executado neste papel (CTA-14). Nenhum build/typecheck rodado — preserva escrita restrita a harness/**.",
+    "h2": "PASS — 0 erro de app, 0 4xx/5xx inesperado, 0 count(*) global, 0 segredo; GAP-L2C-1 fechado e 0 gaps P1/P2 abertos (pré-fix preservado em phases[0]).",
+    "h3": "PASS — 2/2 viewports (1280x800, 375x812), 13 screenshots com sha256, ?plano=full preservado ate payload.plano=full, tenant free/active/trial NULL, Mailpit 1 mensagem, login antes da confirmacao negado.",
+    "h4": "PASS — intencao vs autorizacao: ?plano=full ecoado como intencao, nenhuma autorizacao de plano pago; copy com \"sem cobranca\" e 0 termo assinar|checkout|pagar|trial|upgrade em linha visivel; gate SQL escopado por tenant_id.",
+    "h5": "PASS — fixture PF removida (auth.users/tenant/subscriptions), Mailpit limpo via bulk DELETE (por ID responde 405), Vite 5173 encerrado por PID; baseline 3 users/1 tenant/1 subscription preservado; 5174 (atlas-agenda) e Supabase pre-existentes intactos.",
+    "h6": "PASS — 223 arquivos/1653 testes 0 falha; gate 14/14; typecheck/build/check-template-overrides OK; scope gate exit 0 (self-test 46 detecções); código e re-review APPROVED 0🔴/0🟡/2🔵; code_review_status=passed; portas livres."
+  },
+  "brainStore": [
+    "sessoes/sessoes/atlas-financeiro/2026-11-21-cta12-13-landing-dois-caminhos-qa",
+    "sessoes/sessoes/atlas-financeiro/2026-11-21-gap-l2c1-closed-reverify"
+  ],
+  "cleanup": {
+    "fixturesRemoved": true,
+    "authUsersRemaining": "0",
+    "tenantsRemaining": "0",
+    "mailpitRemaining": 0,
+    "portsStartedByQa": [
+      5173,
+      5175
+    ],
+    "portsFreed": [
+      5173,
+      5175
+    ],
+    "processesEnded": [
+      "Vite 5173 subido por este QA e encerrado por kill de PID (dono conferido)",
+      "contextos Playwright fechados pelo runner",
+      "Vite 5175 da re-verificação encerrado por kill de PID (dono conferido)"
+    ],
+    "baselinePreserved": "3 auth.users / 1 tenant / 1 subscription (free, active, trial_ends_at NULL)",
+    "externalServicesUntouched": "Supabase 55321/55322/55324 pre-existentes; 5174 atlas-agenda intocado; nenhum pkill -f 5173 (identity/frontend) e 5174 (atlas-agenda) intactos na re-verificação.",
+    "portsVerifiedAt": "2026-11-21T23:59:28.357Z"
+  },
+  "selfReported": true,
+  "validation": {
+    "schema": ".agents/schemas/harness-report.schema.json",
+    "jsonParse": "ok",
+    "requiredFields": "ok",
+    "validatedAt": "2026-11-21T23:59:28.357Z"
+  },
+  "code_review_status": "passed",
+  "carryOvers": [
+    "Signup publico nao commitado (/register, /signup, /definir-senha, /link-expirado) — somente leitura neste papel.",
+    "SPEC §4.3 I4 menciona override sm:h-10 em pricing-table.tsx:220; codigo removeu sm:h-10 (intencao dominante) — delta documental pre-existente, nao alterado.",
+    "Divergencia documental do cabecalho Status: draft do PRD (R13) — pendencia do PM, nao editada.",
+    "Dívidas UX/design-system (token de link secundário e centralização do ring) — declaradas, não bloqueantes.",
+    "Build warning de chunk >500kB — pré-existente, fora do escopo deste ADR.",
+    "R11 (header/mobile-nav sem \"Criar conta\") e R13 (cabecalho Status: draft do PRD) do ADR — pendências registradas, não editadas."
+  ],
+  "debtsDeclared": [
+    "WAF/SMTP",
+    "delta humano .agents/.doc",
+    "rotacao de segredos locais",
+    "signup nao commitado"
+  ],
+  "demand": "landing-dois-caminhos",
+  "verdict": "PASS",
+  "cta12": "PASS",
+  "cta13": "PASS",
+  "current_feature": "landing-dois-caminhos",
+  "e2e": {
+    "demand": "landing-dois-caminhos-e2e",
+    "path": "harness/landing-dois-caminhos-e2e.json",
+    "verdict": "PASS",
+    "viewports": [
+      "1280x800",
+      "375x812"
+    ],
+    "guards": {
+      "registerFull_1280": {
+        "ok": true,
+        "detail": {
+          "href": "#/register?plano=full",
+          "hash": "#/register?plano=full",
+          "formVisible": true
+        }
+      },
+      "inviteFull_1280": {
+        "ok": true,
+        "detail": {
+          "href": "#/solicitar-convite?plano=full",
+          "links": [
+            {
+              "text": "Criar conta",
+              "href": "#/register"
+            },
+            {
+              "text": "Ir para o login",
+              "href": "#/login"
+            },
+            {
+              "text": "Voltar ao site",
+              "href": "#/landing"
+            }
+          ],
+          "hashAfterBack": "#/solicitar-convite?plano=full"
+        }
+      },
+      "signup": {
+        "ok": true,
+        "detail": {
+          "requestPath": "/functions/v1/signup-public",
+          "planoIntentSent": "full",
+          "statusShown": "Pronto!\n\nEnviamos um e-mail de confirmação. Abra a mensagem para ativar sua conta.\n\nEntrar",
+          "elapsedMs": 262
+        }
+      },
+      "identity": {
+        "ok": true,
+        "detail": {
+          "authUsers": "1",
+          "emailConfirmedAt": "NULL"
+        }
+      },
+      "tenant": {
+        "ok": true,
+        "detail": {
+          "kind": "pf",
+          "cpfMatch": true,
+          "planId": "free",
+          "planSlug": "free",
+          "status": "active",
+          "trialEndsAt": "NULL",
+          "owners": "1",
+          "acceptances": "1"
+        }
+      },
+      "sqlScoped": {
+        "ok": true,
+        "detail": {
+          "ok": true,
+          "scopedRows": "1"
+        }
+      },
+      "loginBeforeConfirmAndMail": {
+        "ok": true,
+        "detail": {
+          "loginStatus": 400,
+          "accessToken": false,
+          "mailpitMessages": 1,
+          "subject": "Confirm your email address"
+        }
+      },
+      "registerFull_375": {
+        "ok": true,
+        "detail": {
+          "href": "#/register?plano=full",
+          "hash": "#/register?plano=full",
+          "formVisible": true
+        }
+      },
+      "inviteFull_375": {
+        "ok": true,
+        "detail": {
+          "href": "#/solicitar-convite?plano=full",
+          "links": [
+            {
+              "text": "Criar conta",
+              "href": "#/register"
+            },
+            {
+              "text": "Ir para o login",
+              "href": "#/login"
+            },
+            {
+              "text": "Voltar ao site",
+              "href": "#/landing"
+            }
+          ],
+          "hashAfterBack": "#/solicitar-convite?plano=full"
+        }
+      },
+      "consoleNetwork_1280": {
+        "ok": true,
+        "detail": {
+          "appConsoleErrors": [],
+          "knownBenignConsole": [],
+          "unexpected4xx5xx": [],
+          "knownBenign4xx5xx": []
+        }
+      },
+      "consoleNetwork_375": {
+        "ok": true,
+        "detail": {
+          "appConsoleErrors": [],
+          "knownBenignConsole": [],
+          "unexpected4xx5xx": [],
+          "knownBenign4xx5xx": []
+        }
+      },
+      "routerReadOnly": {
+        "ok": true,
+        "detail": {
+          "file": "src/router.tsx",
+          "currentSha256": "4aa253af804acbc55eea610f1eaf4fd08497ad80005eae31d743cb53c182dc2d",
+          "diffVsHeadSha256": "4e2dcfef54b77caf72f5eb5ac89bca921ae6c31cb113a7e9885a12a2d3171d5a",
+          "diffVsHeadContainsOnlySignupCarryOver": false,
+          "ctaRelatedDiffLines": [],
+          "note": "CTA-13 permanece ativo: sha lido desta fonte canônica; substituta nomeada auth-flows-router-delta cobre apenas a rota /alterar-senha. Qualquer outro delta => escalar ao architect, nunca editar.",
+          "substitute": {
+            "name": "auth-flows-router-delta",
+            "data": "2026-12-06",
+            "adr": "ADR-001-auth-flows-nest",
+            "ciclo": "auth-flows-nest",
+            "sha256": "4aa253af804acbc55eea610f1eaf4fd08497ad80005eae31d743cb53c182dc2d",
+            "anteriorSha256": "1c1e46661f8d47ae8d687f0d170463cb7b69feae9c388cca596a045fa33cfd53",
+            "motivo": "HITL P3 autoriza somente a rota pública /alterar-senha na fatia auth-flows-nest."
+          }
+        }
+      }
+    },
+    "gaps": [
+      {
+        "id": "GAP-L2C-1",
+        "viewport": "1280x800",
+        "check": "stacking",
+        "severity": "P2",
+        "detail": {
+          "heroStacked": false,
+          "cardsStacked": true,
+          "finalStacked": false
+        },
+        "source": "SPEC §4.3 I5 / TASKS CTA-05 I5",
+        "action": "reportado ao orquestrador; QA nao corrige",
+        "status": "CLOSED",
+        "closedAt": "2026-11-21T23:59:28.357Z",
+        "closureEvidence": "harness/landing-dois-caminhos/evidence/post-fix.json (Playwright chromium real, 5175, 2/2 viewports, finalStacked=true)",
+        "postFixFinalStacked": {
+          "1280x800": true,
+          "375x812": true
+        }
+      }
+    ],
+    "tenantId": "7f430704-05e4-43aa-b1ea-504ef7bafd60",
+    "sqlScoped": {
+      "tenantId": "7f430704-05e4-43aa-b1ea-504ef7bafd60",
+      "assertion": "SELECT count(*)=1 FROM public.tenant_subscriptions WHERE tenant_id='<capturado>' AND plan_slug='free' AND status='active' AND trial_ends_at IS NULL",
+      "ok": true,
+      "scopedRows": "1",
+      "globalCountUsed": false
+    },
+    "consoleNetwork": {
+      "375": {
+        "console": {
+          "unexpected": [],
+          "expectedKnownBenign": [],
+          "ok": true
+        },
+        "network": {
+          "unexpected": [],
+          "expectedKnownBenign": [],
+          "ok": true
+        }
+      },
+      "1280": {
+        "console": {
+          "unexpected": [],
+          "expectedKnownBenign": [],
+          "ok": true
+        },
+        "network": {
+          "unexpected": [],
+          "expectedKnownBenign": [],
+          "ok": true
+        }
+      }
+    },
+    "screenshotCount": 13,
+    "screenshots": {
+      "harness/landing-dois-caminhos/evidence/landing-1280-full.png": "bf82fd7130053f26a63e7294bc0dcdf14e4821c6ea36baed9b10d4c5302eb9a2",
+      "harness/landing-dois-caminhos/evidence/landing-1280-hero.png": "53d3282b60012d5b33b8f2105e78cbaf1fe1b095b19253423c55229a13116095",
+      "harness/landing-dois-caminhos/evidence/landing-1280-planos.png": "f12059952efd27729ca5c0dff7f36ce182f997267ed2e61ab50f0d8fd4df2c83",
+      "harness/landing-dois-caminhos/evidence/landing-1280-faixa.png": "14ddf4014f8d4d970f921806c255c50c8ebb8e4129ac1b6cc5985619f144eee2",
+      "harness/landing-dois-caminhos/evidence/register-full-form-1280.png": "71fcca22c1a99acf7646739b6028c74e64336f5d4cbf2f6b6bbbe23e2421c25f",
+      "harness/landing-dois-caminhos/evidence/invite-full-1280.png": "33e4daa239992293a6e2389203088ed5d6992274c003c8acd8e32f8dcc4d61de",
+      "harness/landing-dois-caminhos/evidence/signup-success-1280.png": "7762fd402597eab64fb8ed1d05a4536e4200617345e922bef379501ff7c9259f",
+      "harness/landing-dois-caminhos/evidence/landing-375-full.png": "cd01f2e0d2361278a40acf09579ee2d7690497fdf4335822036d571e6a520b2e",
+      "harness/landing-dois-caminhos/evidence/landing-375-hero.png": "75e43509571f7ba22bbb5c91f6d18f6d47ac503e796d3d2c7b2d19149cf1f34a",
+      "harness/landing-dois-caminhos/evidence/landing-375-planos.png": "74fc4e259a4b7d4e1415e8d745348c1793ba1fe049101db1d082056f37dd36cd",
+      "harness/landing-dois-caminhos/evidence/landing-375-faixa.png": "4d314edcaf0b1898a904313ea7436b4f8017f320651b3ccbf2493738ac030618",
+      "harness/landing-dois-caminhos/evidence/register-full-form-375.png": "a66a6cf50f605bdfbec3129165bc93c54652d5b298adc4cdc65e39b35100a2ad",
+      "harness/landing-dois-caminhos/evidence/invite-full-375.png": "a19accbc1730c0a409c5194742e5f9af301d0513e843bdeeec10de42c3233047"
+    },
+    "postFix": {
+      "phase": "post-fix",
+      "gapStatus": "CLOSED",
+      "evidencePath": "harness/landing-dois-caminhos/evidence/post-fix.json",
+      "checks": {
+        "375": {
+          "checks": {
+            "counts": true,
+            "hrefs": true,
+            "finalStacked": true,
+            "noOverflow": true,
+            "copy": true,
+            "consoleNetwork": true
+          },
+          "finalRects": {
+            "primary": {
+              "top": 10268.78,
+              "bottom": 10312.78,
+              "height": 44
+            },
+            "secondary": {
+              "top": 10324.78,
+              "bottom": 10368.78,
+              "height": 44
+            }
+          },
+          "finalStacked": true,
+          "counts": {
+            "landingCta": 5,
+            "landingFinalCta": 1,
+            "landingInviteCta": 6,
+            "landingFinalBand": 1
+          }
+        },
+        "1280": {
+          "checks": {
+            "counts": true,
+            "hrefs": true,
+            "finalStacked": true,
+            "noOverflow": true,
+            "copy": true,
+            "consoleNetwork": true
+          },
+          "finalRects": {
+            "primary": {
+              "top": 5832.97,
+              "bottom": 5876.97,
+              "height": 44
+            },
+            "secondary": {
+              "top": 5888.97,
+              "bottom": 5932.97,
+              "height": 44
+            }
+          },
+          "finalStacked": true,
+          "counts": {
+            "landingCta": 5,
+            "landingFinalCta": 1,
+            "landingInviteCta": 6,
+            "landingFinalBand": 1
+          }
+        }
+      },
+      "screenshots": {
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-1280-full.png": "1ee906701a19246932b8bb531728c7f26473e8940c8b04d1c9a0a385fa7955e3",
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-1280-faixa.png": "00229cc4ab9f3568d283b48da58efe794d57a427d3ae85f3c8390f7d1c5d7596",
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-375-full.png": "2e2cd519fbed29e7799b3c51f8c361d657dd2ad22b924db4c27ba97345cc7954",
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-375-faixa.png": "4d314edcaf0b1898a904313ea7436b4f8017f320651b3ccbf2493738ac030618"
+      },
+      "stdoutHash": "4a62688736c5c4b3d33b69badd3e1c25c74b45a5497735db743533049036c4eb"
+    },
+    "finalStacked": {
+      "1280x800": true,
+      "375x812": true
+    }
+  },
+  "phases": [
+    {
+      "phase": "pre-fix",
+      "executedAt": "2026-11-21T23:37:00.457Z",
+      "verdict": "PASS_COM_GAP",
+      "cta12": "PASS_COM_GAP",
+      "cta13": "PASS",
+      "countsFrontend": {
+        "passed": 27,
+        "failed": 1,
+        "skipped": 0,
+        "note": "12 gates + 16 checks de viewport; 1 falha = GAP-L2C-1 (P2 visual, nao bloqueia gates funcionais)"
+      },
+      "evaluationH2": "0 erro de app, 0 4xx/5xx inesperado, 0 count(*) global, 0 segredo gravado; 1 achado visual P2 registrado (GAP-L2C-1).",
+      "evaluationH6": "NAO DECLARADO — conclusao de fase e CTA-14 pertencem ao orquestrador. code_review_status lido de workflow-state.json (pre-existente), nao reemitido por QA.",
+      "gaps": [
+        {
+          "id": "GAP-L2C-1",
+          "viewport": "1280x800",
+          "check": "stacking",
+          "severity": "P2",
+          "detail": {
+            "heroStacked": false,
+            "cardsStacked": true,
+            "finalStacked": false
+          },
+          "source": "SPEC §4.3 I5 / TASKS CTA-05 I5",
+          "action": "reportado ao orquestrador; QA nao corrige",
+          "status": "OPEN"
+        }
+      ],
+      "commands": [
+        {
+          "cmd": "node harness/landing-dois-caminhos/e2e-run.mjs",
+          "exitCode": 0,
+          "durationMs": 9946,
+          "stdoutHash": "bd032c2b644e740c0da5c6a59e24fd6c7d96817468465bc43f0ff95cb6f7219b",
+          "note": "E2E 2 viewports + SQL escopado + limpeza; stdout integral em harness/landing-dois-caminhos/evidence/e2e-stdout.json"
+        }
+      ],
+      "screenshotCount": 13,
+      "e2eStdoutHash": "bd032c2b644e740c0da5c6a59e24fd6c7d96817468465bc43f0ff95cb6f7219b",
+      "preserved": "execução, hashes, screenshots e gap original mantidos integralmente"
+    },
+    {
+      "phase": "post-fix",
+      "executedAt": "2026-11-21T23:57:59.104Z",
+      "verdict": "PASS",
+      "gapStatus": "CLOSED",
+      "openGaps": 0,
+      "command": {
+        "cmd": "node harness/landing-dois-caminhos/post-fix-verify.mjs",
+        "exitCode": 0,
+        "durationMs": 4507,
+        "stdoutHash": "4a62688736c5c4b3d33b69badd3e1c25c74b45a5497735db743533049036c4eb",
+        "note": "re-verificação visual independente pós-fix; stdout em harness/landing-dois-caminhos/evidence/post-fix-stdout.json"
+      },
+      "viewports": {
+        "375": {
+          "checks": {
+            "counts": true,
+            "hrefs": true,
+            "finalStacked": true,
+            "noOverflow": true,
+            "copy": true,
+            "consoleNetwork": true
+          },
+          "finalRects": {
+            "primary": {
+              "top": 10268.78,
+              "bottom": 10312.78,
+              "height": 44
+            },
+            "secondary": {
+              "top": 10324.78,
+              "bottom": 10368.78,
+              "height": 44
+            }
+          },
+          "finalStacked": true,
+          "counts": {
+            "landingCta": 5,
+            "landingFinalCta": 1,
+            "landingInviteCta": 6,
+            "landingFinalBand": 1
+          }
+        },
+        "1280": {
+          "checks": {
+            "counts": true,
+            "hrefs": true,
+            "finalStacked": true,
+            "noOverflow": true,
+            "copy": true,
+            "consoleNetwork": true
+          },
+          "finalRects": {
+            "primary": {
+              "top": 5832.97,
+              "bottom": 5876.97,
+              "height": 44
+            },
+            "secondary": {
+              "top": 5888.97,
+              "bottom": 5932.97,
+              "height": 44
+            }
+          },
+          "finalStacked": true,
+          "counts": {
+            "landingCta": 5,
+            "landingFinalCta": 1,
+            "landingInviteCta": 6,
+            "landingFinalBand": 1
+          }
+        }
+      },
+      "screenshots": {
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-1280-full.png": "1ee906701a19246932b8bb531728c7f26473e8940c8b04d1c9a0a385fa7955e3",
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-1280-faixa.png": "00229cc4ab9f3568d283b48da58efe794d57a427d3ae85f3c8390f7d1c5d7596",
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-375-full.png": "2e2cd519fbed29e7799b3c51f8c361d657dd2ad22b924db4c27ba97345cc7954",
+        "harness/landing-dois-caminhos/evidence/post-fix-landing-375-faixa.png": "4d314edcaf0b1898a904313ea7436b4f8017f320651b3ccbf2493738ac030618"
+      },
+      "consoleNetwork": {
+        "375": {
+          "console": [],
+          "network": []
+        },
+        "1280": {
+          "console": [],
+          "network": []
+        }
+      },
+      "h6": "PASS"
+    }
+  ],
+  "openGaps": [],
+  "gapClosure": {
+    "id": "GAP-L2C-1",
+    "status": "CLOSED",
+    "severity": "P2",
+    "closedAt": "2026-11-21T23:59:28.357Z",
+    "originalVerdict": "OPEN",
+    "evidence": {
+      "reviewer": "1280 primary bottom 5876.97 < secondary top 5888.97; 375 bottom 10312.78 < top 10324.78; 5/1/6/1; hrefs íntegros; overflow 0; console/network limpos",
+      "qaIndependent": "harness/landing-dois-caminhos/evidence/post-fix.json (Playwright chromium real, 5175, 2/2 viewports, finalStacked=true)",
+      "code": "LandingPage.tsx:834 sem sm:flex-row; final-cta.spec.tsx:84-98 trava ausência de variantes row; plan-intent-free.spec.ts e scripts/check-landing-scope.sh verdes",
+      "suites": "223 arquivos/1653 testes; gate 14/14; typecheck/build/check-template-overrides OK; scope gate exit 0, self-test 46 detecções",
+      "reviews": "código APPROVED 0🔴/0🟡/2🔵; re-review final APPROVED 0🔴/0🟡/2🔵"
+    },
+    "action": "corrigido pelo desenvolvedor e re-verificado por QA; nenhuma edição de QA em código"
+  }
+}

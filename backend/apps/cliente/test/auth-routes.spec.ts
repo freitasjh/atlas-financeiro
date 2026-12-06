@@ -128,9 +128,15 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
     expect(authRoutes(app)).toEqual([
       { method: 'GET', path: '/auth/check' },
       { method: 'GET', path: '/auth/me' },
+      { method: 'GET', path: '/auth/password/intent' },
       { method: 'POST', path: '/auth/login' },
       { method: 'POST', path: '/auth/logout' },
+      { method: 'POST', path: '/auth/password/change' },
+      { method: 'POST', path: '/auth/password/set' },
+      { method: 'POST', path: '/auth/recovery/introspect' },
+      { method: 'POST', path: '/auth/recovery/request' },
       { method: 'POST', path: '/auth/refresh' },
+      { method: 'POST', path: '/auth/signup' },
     ]);
     expect(authRoutes(app).some((route) => route.path === '/auth/sign-in')).toBe(false);
     expect(authRoutes(app).some((route) => ['/cadastro', '/logout'].includes(route.path))).toBe(false);
@@ -223,7 +229,7 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
   it('whenExtraFieldInLogin_then400NamingField', async () => {
     const response = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'cliente@example.test', password: 'senha-com-12', injectedField: 'x' })
+      .send({ email: 'cliente@example.test', password: 'senha-com-15-ok', injectedField: 'x' })
       .expect(400);
     expect(response.body.field).toBe('injectedField');
     expect(JSON.stringify(response.body)).not.toContain(['contexto', 'inválido'].join(' '));
@@ -241,7 +247,7 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
   // isolado passa em ~5s. Precedente: security-logs.spec.ts.
   it('whenSixthRequestPerIpWithin60s_then429WithRetryAfter', async () => {
     const sub = `${PREFIX}-throttle`;
-    await seed(sub, 'senha-com-12');
+    await seed(sub, 'senha-com-15-ok');
     const isolated = await createIsolatedApp();
     try {
       const server = isolated.getHttpServer();
@@ -263,7 +269,7 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
 
   it('whenThirdConcurrentHash_then429WithRetryAfter', async () => {
     const sub = `${PREFIX}-concorrente`;
-    await seed(sub, 'senha-com-12');
+    await seed(sub, 'senha-com-15-ok');
     const isolated = await createIsolatedApp();
     try {
       const server = isolated.getHttpServer();
@@ -286,10 +292,10 @@ describe('AUTH-05 — rotas exatas de auth no app cliente', () => {
 
   it('whenLoginSucceeds_thenTokensAreV1Envelope', async () => {
     const sub = `${PREFIX}-sucesso`;
-    await seed(sub, 'senha-com-12');
+    await seed(sub, 'senha-com-15-ok');
     const response = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: `${sub}@example.test`, password: 'senha-com-12' })
+      .send({ email: `${sub}@example.test`, password: 'senha-com-15-ok' })
       .expect(200);
     expect(response.body.version).toBe('v1');
     expect(Object.keys(response.body.data).sort()).toEqual([
