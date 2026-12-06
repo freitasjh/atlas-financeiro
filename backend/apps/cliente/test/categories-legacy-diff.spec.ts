@@ -2,6 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  missingBudgetRenamedGuards,
+  outsideBudgetRenamedGuards,
+} from './support/budgets-governance';
 
 /**
  * NFR-04 — 0 deleção legada / 0 corte de dados. A fatia preserva os 4
@@ -38,7 +42,9 @@ describe('NFR-04 — nenhuma deleção legada', () => {
 
   it('whenDiffFilteredByDeletion_thenFrontendAndSupabaseHaveNone', () => {
     const deleted = git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']);
-    expect(deleted.trim()).toBe('');
+    const removed = deleted.trim().split('\n').filter(Boolean);
+    expect(outsideBudgetRenamedGuards(removed), 'só as 2 guards renomeadas podem sair').toEqual([]);
+    expect(missingBudgetRenamedGuards(removed), 'as 2 renomeações devem existir').toEqual([]);
   });
 
   it('whenDefaultsMigrationInspected_thenItWasNotTouched', () => {

@@ -2,6 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  BUDGETS_MIGRATED_PATHS,
+  budgetsMigratedSupabaseCalls,
+  missingBudgetRenamedGuards,
+  outsideBudgetRenamedGuards,
+} from './support/budgets-governance';
 
 /**
  * RF-08 — legado protegido: só os paths da allow-list da migração podem mudar
@@ -80,6 +86,7 @@ const ALLOWED_MIGRATION_PATHS = [
   ...DASHBOARD_MIGRATED_PATHS,
   ...CARDS_MIGRATED_PATHS,
   ...OFX_MIGRATED_PATHS,
+  ...BUDGETS_MIGRATED_PATHS,
 ];
 
 function git(args: string[]): string {
@@ -107,9 +114,12 @@ describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado',
       .filter(Boolean);
     expect(outsideAllowList(changed)).toEqual([]);
     expect(git(['diff', '--name-only', '--', 'supabase']).trim(), 'supabase intocado').toBe('');
-    expect(
-      git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']).trim(),
-    ).toBe('');
+    const deleted = git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase'])
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(outsideBudgetRenamedGuards(deleted), 'só as 2 guards renomeadas podem sair').toEqual([]);
+    expect(missingBudgetRenamedGuards(deleted), 'as 2 renomeações devem existir').toEqual([]);
   });
 
   it('whenDashboardCutoverPathsAreInspected_thenNoSupabaseIsUsed', () => {
@@ -131,6 +141,10 @@ describe('RF-08 — legado intocado, set-default preservado, cutover bloqueado',
       const source = readFileSync(path.join(ROOT, relative), 'utf8');
       expect(source, relative).not.toMatch(/@\/lib\/supabase|@supabase\/|supabase\.(rpc|from)\b/);
     }
+  });
+
+  it('whenBudgetsCutoverPathsAreInspected_thenNoSupabaseRpcOrFromIsUsed', () => {
+    expect(budgetsMigratedSupabaseCalls(ROOT)).toEqual([]);
   });
 
   it('whenLegacyFilesAreInspected_thenTheyStillExist', () => {

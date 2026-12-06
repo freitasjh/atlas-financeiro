@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // O2.1 — TDD: rota /orcamentos (handle title i18n) + item Orçamentos na sidebar.
 
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { RouterProvider } from "react-router-dom"
@@ -12,6 +12,7 @@ const { getSession } = vi.hoisted(() => ({
 
 const fromMock = vi.hoisted(() => vi.fn())
 const getUserMock = vi.hoisted(() => vi.fn())
+const fetchMock = vi.hoisted(() => vi.fn())
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
@@ -49,6 +50,21 @@ function supabaseMocks() {
   fromMock.mockImplementation(() => stubQuery())
 }
 
+// budgets/categories já vêm da borda Nest: envelopes v1 vazios, sem 401.
+function json(body: unknown, status = 200) {
+  return { status, ok: status >= 200 && status < 300, json: async () => body }
+}
+
+function fetchMocks() {
+  fetchMock.mockReset()
+  fetchMock.mockImplementation(async (input: unknown) => {
+    const url = String(input)
+    if (/\/budgets(?:\?|$)/.test(url)) return json({ version: "v1", data: [] })
+    if (/\/categories(?:\?|$)/.test(url)) return json({ version: "v1", data: [] })
+    return json({ version: "v1", data: [] })
+  })
+}
+
 describe("whenOrcamentosRouteLoads_thenBudgetsScreenRenders", () => {
   beforeEach(() => {
     getSession.mockReset()
@@ -56,6 +72,7 @@ describe("whenOrcamentosRouteLoads_thenBudgetsScreenRenders", () => {
     getUserMock.mockReset()
     cleanup()
     window.location.hash = ""
+    vi.stubGlobal("fetch", fetchMock)
     useAuthStore.setState({
       status: "authenticated",
       initialized: true,
@@ -69,6 +86,11 @@ describe("whenOrcamentosRouteLoads_thenBudgetsScreenRenders", () => {
       data: { session: { user: { id: "u1", email: "a@b.com" } } },
     })
     supabaseMocks()
+    fetchMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it("navegação direta em /#/orcamentos renderiza a tela com handle title", { timeout: 20000 }, async () => {

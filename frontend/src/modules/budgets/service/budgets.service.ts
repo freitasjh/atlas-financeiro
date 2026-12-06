@@ -1,127 +1,107 @@
-import { supabase } from '@/lib/supabase'
-import type { Database } from '@/types/supabase'
+// budgets-nest RF-06 — fachada de assinaturas congeladas sobre budgets.http.
+// O envelope v1 único responde tetos e gasto; o Map é derivado na mesma
+// passada, sem endpoint extra e sem recálculo de dinheiro no frontend.
+import type { BudgetItem } from '@/contract/v1'
+import { MONTH_RE, type BudgetInput, type BudgetPatchInput } from '../model/budget'
 import {
-  budgetSchema,
-  budgetUpdateSchema,
-  monthRange,
-  MONTH_RE,
-  type BudgetInput,
-  type BudgetPatchInput,
-} from '../model/budget'
+  createBudgetHttp,
+  deleteBudgetHttp,
+  listBudgetsHttp,
+  updateBudgetHttp,
+} from './budgets.http'
 
-export type BudgetRow = Database['public']['Tables']['budgets']['Row']
+export {
+  BudgetAlreadyExistsError,
+  BudgetFieldError,
+} from './budgets.http'
 
-/** Conflito unique (user_id, category_id, month) → erro honesto p/ UI. */
-export class BudgetAlreadyExistsError extends Error {
-  constructor() {
-    super('budget-already-exists')
-    this.name = 'BudgetAlreadyExistsError'
+/** Projeção legada consumida pelo adapter/store; espelho exato da Row. */
+export interface BudgetRow {
+  id: string
+  user_id: string
+  category_id: string
+  month: string
+  limit_cents: number
+  tenant_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface Snapshot {
+  rows: BudgetRow[]
+  spending: Map<string, number>
+}
+
+// SOMENTE in-flight: listBudgets e spendingByCategory compartilham a MESMA GET
+// enquanto ela está no ar. Promessa resolvida sai no finally — nunca reutilizar
+// snapshot de outro dono/token na mesma aba (troca de login sem reload).
+let snapshots = new Map<string, Promise<Snapshot>>()
+
+/** `user_id` é sentinela; dono real fica só no token da borda Nest. */
+function toRow(item: BudgetItem): BudgetRow {
+  return {
+    id: item.id,
+    user_id: '',
+    tenant_id: null,
+    category_id: item.categoryId,
+    month: item.month,
+    limit_cents: item.limitCents,
+    created_at: '',
+    updated_at: '',
   }
 }
 
-async function requireUserId(): Promise<string> {
-  const { data: user } = await supabase.auth.getUser()
-  const userId = user?.user?.id
-  if (!userId) throw new Error('unauthenticated')
-  return userId
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  const code = (error as { code?: unknown }).code
-  if (code === '23505') return true
-  const message = (error as { message?: unknown }).message
-  return (
-    typeof message === 'string' && message.includes('budgets_user_category_month_key')
-  )
-}
-
-/** Lista tetos do tenant no mês (RLS: auth.uid() = user_id), ordenados por categoria. */
-export async function listBudgets(month: string): Promise<BudgetRow[]> {
+function load(month: string): Promise<Snapshot> {
   if (!MONTH_RE.test(month)) throw new Error('invalid-month')
-  const userId = await requireUserId()
-  const { data, error } = await supabase
-    .from('budgets')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('month', month)
-    .order('category_id', { ascending: true })
-  if (error) throw error
-  return (data ?? []) as BudgetRow[]
+  const cached = snapshots.get(month)
+  if (cached) return cached // somente GET em voo
+  let pending: Promise<Snapshot>
+  pending = listBudgetsHttp(month)
+    .then((items) => ({
+      rows: items.map(toRow),
+      spending: new Map(items.map((item) => [item.categoryId, item.spentCents])),
+    }))
+    .finally(() => {
+      // Compara identidade: write pode ter inserido GET mais nova no mesmo mês.
+      if (snapshots.get(month) === pending) snapshots.delete(month)
+    })
+  snapshots.set(month, pending)
+  return pending
+}
+
+function invalidate(): void {
+  snapshots = new Map()
+}
+
+export async function listBudgets(month: string): Promise<BudgetRow[]> {
+  return (await load(month)).rows
 }
 
 export async function createBudget(input: BudgetInput): Promise<BudgetRow> {
-  const userId = await requireUserId()
-  const parsed = budgetSchema.parse(input)
-  const { data, error } = await supabase
-    .from('budgets')
-    .insert({
-      user_id: userId,
-      category_id: parsed.category_id,
-      month: parsed.month,
-      limit_cents: parsed.limit_cents,
-    })
-    .select('*')
-    .single()
-  if (error) {
-    if (isUniqueViolation(error)) throw new BudgetAlreadyExistsError()
-    throw error
-  }
-  return data as BudgetRow
+  const item = await createBudgetHttp({
+    categoryId: input.category_id,
+    month: input.month,
+    limitCents: input.limit_cents,
+  })
+  invalidate()
+  return toRow(item)
 }
 
 export async function updateBudget(id: string, patch: BudgetPatchInput): Promise<BudgetRow> {
-  const userId = await requireUserId()
-  const safe = budgetUpdateSchema.parse(patch)
-  const payload: Record<string, unknown> = {}
-  if (safe.month !== undefined) payload.month = safe.month
-  if (safe.limit_cents !== undefined) payload.limit_cents = safe.limit_cents
-  const { data, error } = await supabase
-    .from('budgets')
-    .update(payload)
-    .eq('id', id)
-    .eq('user_id', userId)
-    .select('*')
-    .single()
-  if (error) {
-    if (isUniqueViolation(error)) throw new BudgetAlreadyExistsError()
-    throw error
-  }
-  return data as BudgetRow
+  const body: { month?: string; limitCents?: number } = {}
+  if (patch.month !== undefined) body.month = patch.month
+  if (patch.limit_cents !== undefined) body.limitCents = patch.limit_cents
+  const item = await updateBudgetHttp(id, body)
+  invalidate()
+  return toRow(item)
 }
 
-/**
- * Exclui teto. Sem bloqueio extra: se a categoria for excluída, o banco
- * remove o teto junto (FK budgets.category_id ON DELETE CASCADE) — sem orfão.
- */
 export async function deleteBudget(id: string): Promise<void> {
-  const userId = await requireUserId()
-  const { error } = await supabase.from('budgets').delete().eq('id', id).eq('user_id', userId)
-  if (error) throw error
+  await deleteBudgetHttp(id)
+  invalidate()
 }
 
-/**
- * Gasto por categoria no mês em 1 query agregável:
- * type='expense' + is_transfer=false + date no mês. Agregação no cliente
- * (Map) — sem N+1 por categoria.
- */
+/** Gasto agregado pelo servidor no envelope de leitura — 0 cálculo local. */
 export async function spendingByCategory(month: string): Promise<Map<string, number>> {
-  if (!MONTH_RE.test(month)) throw new Error('invalid-month')
-  const userId = await requireUserId()
-  const { start, end } = monthRange(month)
-  const { data, error } = await supabase
-    .from('transactions')
-    .select('category_id, amount_cents')
-    .eq('user_id', userId)
-    .eq('type', 'expense')
-    .eq('is_transfer', false)
-    .gte('date', start)
-    .lt('date', end)
-  if (error) throw error
-  const totals = new Map<string, number>()
-  for (const tx of (data ?? []) as Array<{ category_id: string | null; amount_cents: number }>) {
-    if (!tx.category_id) continue
-    totals.set(tx.category_id, (totals.get(tx.category_id) ?? 0) + tx.amount_cents)
-  }
-  return totals
+  return (await load(month)).spending
 }

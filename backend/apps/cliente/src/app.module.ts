@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AccountsModule } from './accounts/accounts.module';
 import { AuthModule } from './auth/auth.module';
+import { BudgetsModule } from './budgets/budgets.module';
 import { CardsModule } from './cards/cards.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ContractsModule } from './contracts/contracts.module';
@@ -16,6 +17,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     ConfigModule.forRoot({ ignoreEnvFile: true }),
     DatabaseModule,
     AuthModule,
+    BudgetsModule,
     AccountsModule,
     CardsModule,
     CategoriesModule,
