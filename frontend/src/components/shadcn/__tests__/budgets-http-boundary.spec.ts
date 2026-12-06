@@ -1,4 +1,6 @@
 // @vitest-environment node
+// budgets-nest RF-06 — trava de direção modules → shadcn, agora nomeada pela
+// borda budgets.http. Sem janela sem guarda entre a antiga trava e esta.
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +27,7 @@ const FORBIDDEN: Array<{ name: string; pattern: RegExp }> = [
   { name: 'budgets module import', pattern: /@\/modules\/budgets/ },
 ]
 
-describe('whenShadcnGalleryIsScanned_thenNoBudgetsDomainCouplingExists', () => {
+describe('whenShadcnGalleryIsScanned_thenBudgetsHttpBoundaryHolds', () => {
   it('nenhum arquivo shadcn importa @/modules/budgets', () => {
     const files = collect(DIR)
     expect(files.length).toBeGreaterThan(0)

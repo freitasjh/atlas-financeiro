@@ -47,9 +47,6 @@
     "src/modules/accounts/service/__tests__/accounts-recalc-guard.spec.ts",
     "src/modules/accounts/service/accounts.service.ts",
     "src/modules/budgets/model/budget.adapter.ts",
-    "src/modules/budgets/pages/BudgetsScreen.tsx",
-    "src/modules/budgets/service/__tests__/budgets.service.spec.ts",
-    "src/modules/budgets/service/budgets.service.ts",
     "src/modules/categories/model/__tests__/category-adapter.spec.ts",
     "src/modules/categories/model/category.adapter.ts",
     "src/modules/categories/service/__tests__/categories.service.spec.ts",
@@ -183,6 +180,18 @@
     {
       "path": "src/modules/accounts/service/__tests__/ofx-import.service.spec.ts",
       "motivo": "ofx-import-nest RF-08: spec da fachada com mock do cliente HTTP, sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/budgets/service/budgets.service.ts",
+      "motivo": "budgets-nest RF-06: fachada sobre budgets.http via fetchWithAuth; gasto do envelope v1, sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/budgets/pages/BudgetsScreen.tsx",
+      "motivo": "budgets-nest RF-06: tela consome a fachada HTTP; erro via chave i18n, sem acoplamento herdado."
+    },
+    {
+      "path": "src/modules/budgets/service/__tests__/budgets.service.spec.ts",
+      "motivo": "budgets-nest RF-06: spec da fachada com mock de budgets.http, sem acoplamento herdado."
     }
   ]
 }

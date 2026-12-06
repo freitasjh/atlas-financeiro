@@ -119,7 +119,7 @@ export function BudgetsScreen({ initialMonth }: BudgetsScreenProps) {
     <BudgetsView
       budgets={budgets}
       status={status}
-      // Erro cru do Supabase nunca renderiza: apresentação sempre via chave i18n.
+      // Erro cru da borda nunca renderiza: apresentação sempre via chave i18n.
       error={status === 'error' ? t('budgets.loadError') : null}
       month={month}
       onMonthChange={setMonth}

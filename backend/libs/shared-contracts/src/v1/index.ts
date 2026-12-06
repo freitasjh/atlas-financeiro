@@ -720,3 +720,68 @@ export type OfxImportRow = z.infer<typeof ofxImportRow>;
 export type OfxImportRequest = z.infer<typeof ofxImportRequest>;
 export type OfxImportReport = z.infer<typeof ofxImportReport>;
 export type OfxImportEnvelope = z.infer<typeof ofxImportEnvelope>;
+
+// BUDGETS (budgets-nest ADR-001 D-02/D-05): acréscimo ADITIVO ao v1. Um único
+// envelope de leitura embute `spentCents`; dono e valor gasto nunca entram no
+// request — `strictObject` rejeita e nomeia o campo. Nenhum schema acima é editado.
+const BUDGET_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])-01$/;
+
+export const budgetMonth = z.string().regex(BUDGET_MONTH_RE, 'invalid-month');
+
+const budgetCents = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const spentCentsSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+
+export const budgetItem = z.strictObject({
+  id: z.uuid(),
+  categoryId: z.uuid(),
+  month: budgetMonth,
+  limitCents: budgetCents,
+});
+
+export const budgetListItem = z.strictObject({
+  ...budgetItem.shape,
+  spentCents: spentCentsSchema,
+});
+
+export const budgetListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(budgetListItem),
+});
+
+export const budgetEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: budgetItem,
+});
+
+export const listBudgetsQuery = z.strictObject({ month: budgetMonth });
+
+export const createBudgetRequest = z.strictObject({
+  categoryId: z.uuid(),
+  month: budgetMonth,
+  limitCents: budgetCents,
+});
+
+export const updateBudgetRequest = z
+  .strictObject({
+    month: budgetMonth.optional(),
+    limitCents: budgetCents.optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'body: ao menos um campo é obrigatório',
+    path: ['body'],
+  });
+
+export const budgetConflictEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  error: z.literal('budget-conflict'),
+});
+
+export type BudgetMonth = z.infer<typeof budgetMonth>;
+export type BudgetItem = z.infer<typeof budgetItem>;
+export type BudgetListItem = z.infer<typeof budgetListItem>;
+export type BudgetListEnvelope = z.infer<typeof budgetListEnvelope>;
+export type BudgetEnvelope = z.infer<typeof budgetEnvelope>;
+export type ListBudgetsQuery = z.infer<typeof listBudgetsQuery>;
+export type CreateBudgetRequest = z.infer<typeof createBudgetRequest>;
+export type UpdateBudgetRequest = z.infer<typeof updateBudgetRequest>;
+export type BudgetConflictEnvelope = z.infer<typeof budgetConflictEnvelope>;

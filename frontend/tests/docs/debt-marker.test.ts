@@ -33,10 +33,10 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: 88 entradas com token (não tautologia)', () => {
+  it('manifesto é real e auditável: 85 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBe(88)
+    expect(manifest.files.length).toBe(85)
     for (const pinned of [
       'src/boot/auth-hash-bootstrap.ts',
       'src/components/auth/SignupForm.tsx',
@@ -68,7 +68,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     expect(doc().includes('confinado a frontend/src/**')).toBe(false)
   })
 
-  it('httpMigratedToNest: 15 paths existem, sem token e fora do manifesto', () => {
+  it('httpMigratedToNest: 18 paths existem, sem token e fora do manifesto', () => {
     const raw = JSON.parse(readFileSync(frontendPath(DEBT_MANIFEST_PATH), 'utf8')) as {
       files: string[]
       httpMigratedToNest?: { path: string; motivo: string }[]
@@ -90,6 +90,9 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
       'src/modules/credit-cards/service/__tests__/set-default-card.spec.ts',
       'src/modules/accounts/service/ofx-import.service.ts',
       'src/modules/accounts/service/__tests__/ofx-import.service.spec.ts',
+      'src/modules/budgets/service/budgets.service.ts',
+      'src/modules/budgets/pages/BudgetsScreen.tsx',
+      'src/modules/budgets/service/__tests__/budgets.service.spec.ts',
     ])
     const token = 'supa' + 'base'
     for (const entry of migrated) {

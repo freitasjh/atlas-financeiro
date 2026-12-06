@@ -2,6 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  missingBudgetRenamedGuards,
+  outsideBudgetRenamedGuards,
+} from '../support/budgets-governance';
 import { Pool, type PoolClient } from 'pg';
 import { loadB2Env } from '../support/b2-gate';
 import { applyClienteMigration } from '../support/migrate';
@@ -475,7 +479,9 @@ describe('RF-07 — rollback aditivo (legado reassume, golden 0 diff)', () => {
 
   it('whenDiffFilteredByDeletion_thenFrontendAndSupabaseHaveNone', () => {
     const deleted = git(['diff', '--diff-filter=D', '--name-only', '--', 'frontend', 'supabase']);
-    expect(deleted.trim()).toBe('');
+    const removed = deleted.trim().split('\n').filter(Boolean);
+    expect(outsideBudgetRenamedGuards(removed), 'só as 2 guards renomeadas podem sair').toEqual([]);
+    expect(missingBudgetRenamedGuards(removed), 'as 2 renomeações devem existir').toEqual([]);
   });
 
   it('whenFixtureFrozenByHuman_thenRf07MayBeDeclaredComplete', () => {
