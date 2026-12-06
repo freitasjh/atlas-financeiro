@@ -155,7 +155,7 @@ export async function postRecoveryIntrospect(
 /** GET /auth/password/intent — Estado da intenção; ausente ⇒ null. */
 export async function getPasswordIntent(): Promise<PasswordIntentEnvelope['data'] | null> {
   try {
-    const response = await send('/password/intent', { method: 'GET' })
+    const response = await send('/password/intent', { method: 'GET', cache: 'no-store' })
     if (!response.ok) return null
     const parsed = passwordIntentEnvelope.safeParse(await safeJson(response))
     return parsed.success ? parsed.data.data : null
