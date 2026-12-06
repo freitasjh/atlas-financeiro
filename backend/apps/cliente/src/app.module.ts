@@ -8,6 +8,7 @@ import { ContractsModule } from './contracts/contracts.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { OfxModule } from './ofx/ofx.module';
 import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
@@ -20,6 +21,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     CategoriesModule,
     DashboardModule,
     TransactionsModule,
+    OfxModule,
     HealthModule,
     ContractsModule,
   ],

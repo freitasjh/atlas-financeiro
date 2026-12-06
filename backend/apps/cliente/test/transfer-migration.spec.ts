@@ -14,8 +14,8 @@ import {
  * RF-01 — DDL aditiva `007_cliente_transferencia.sql` (prova local, não produção;
  * E2 aberto): somente `split_group_id uuid NULL` + índice parcial
  * `(user_id, split_group_id) WHERE split_group_id IS NOT NULL`; `004`/`005`/`006`
- * byte-a-byte; 0 grant/policy novo (table-level da 004/005 cobre); 13 colunas
- * = 12 da `004` ∪ `{split_group_id}`.
+ * byte-a-byte; 0 grant/policy novo (table-level da 004/005 cobre); 17 colunas
+ * efetivas = 12 da `004` ∪ `{split_group_id}` (007) ∪ `008`/`009`.
  */
 const ROOT = path.resolve(process.cwd());
 const MIGRATION_007 = path.join(ROOT, 'migrations/007_cliente_transferencia.sql');
@@ -28,7 +28,9 @@ const CONTRACT_COLUMNS = [
   'category_id',
   'created_at',
   'date',
+  'dedup_hash',
   'description',
+  'fitid',
   'id',
   'installment_number',
   'installment_plan_id',
@@ -65,7 +67,7 @@ describe('RF-01 — DDL 007 de transferência', () => {
     expect(probe.rows[0]?.present).toBe(true);
   });
 
-  it('whenColumnsAreInspected_thenExactlyTheFrozenTwelvePlusSplitGroup', async () => {
+  it('whenColumnsAreInspected_thenExactlyTheEffectiveSeventeen', async () => {
     const columns = await pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'cliente' AND table_name = 'transactions'

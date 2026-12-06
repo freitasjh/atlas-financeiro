@@ -92,8 +92,11 @@ describe('RF-07 — reconciliação do stub de 3 colunas', () => {
         WHERE table_schema = 'cliente' AND table_name = 'transactions'
         ORDER BY column_name`,
     );
-    // 004 (12) + 007 (split_group_id) + 008 (invoice_id, installment_number).
-    expect(columns.rows).toHaveLength(15);
+    // 004 (12) + 007 (split_group_id) + 008 (invoice_id, installment_number)
+    // + 009 (fitid, dedup_hash).
+    expect(columns.rows).toHaveLength(17);
+    expect(columns.rows.map((row) => row.column_name)).toContain('dedup_hash');
+    expect(columns.rows.map((row) => row.column_name)).toContain('fitid');
     expect(columns.rows.map((row) => row.column_name)).toContain('installment_plan_id');
     expect(columns.rows.map((row) => row.column_name)).toContain('split_group_id');
     expect(columns.rows.map((row) => row.column_name)).toContain('invoice_id');

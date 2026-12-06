@@ -12,7 +12,8 @@ import {
 
 /**
  * RF-01 — DDL versionada de `cliente.transactions`: 12 colunas congeladas
- * pela `004` + `split_group_id` da `007` (13 efetivas), 2 índices (+ parcial),
+ * pela `004` + `split_group_id` (007) + `invoice_id`/`installment_number` (008)
+ * + `fitid`/`dedup_hash` (009) = 17 efetivas, 2 índices (+ parciais),
  * `GRANT SELECT` exclusivo no arquivo da `004`, RLS `ENABLE`+`FORCE`,
  * policy de leitura sobre `app.cliente_sub` e asserção de contrato.
  *
@@ -29,7 +30,9 @@ const CONTRACT_COLUMNS = [
   'category_id',
   'created_at',
   'date',
+  'dedup_hash',
   'description',
+  'fitid',
   'id',
   'installment_number',
   'installment_plan_id',
@@ -70,7 +73,7 @@ describe('RF-01 — DDL versionada de cliente.transactions', () => {
     expect(probe.rows[0]?.present).toBe(true);
   });
 
-  it('whenColumnsAreInspected_thenExactlyTheFrozenTwelve', async () => {
+  it('whenColumnsAreInspected_thenExactlyTheEffectiveSeventeen', async () => {
     const columns = await pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'cliente' AND table_name = 'transactions'

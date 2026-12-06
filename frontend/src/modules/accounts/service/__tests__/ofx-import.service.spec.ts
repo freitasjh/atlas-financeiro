@@ -1,18 +1,11 @@
 // @vitest-environment happy-dom
-// O3.1..O3.4 — lote OFX: chunks 500, 23505→skip, 1× recalc, abort parcial,
-// dedup idempotência, RLS por escopo, volume 1000 linhas.
+// RF-02/RF-05/RF-08 — fachada OFX: assinaturas estáveis, parsers puros,
+// 7 campos por linha, quatro contadores preservados e 0 cliente legado.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const sbMocks = vi.hoisted(() => ({ from: vi.fn(), getUser: vi.fn() }))
-const accMocks = vi.hoisted(() => ({ recalcAccount: vi.fn() }))
+const httpMocks = vi.hoisted(() => ({ post: vi.fn() }))
 
-vi.mock('@/lib/supabase', () => ({
-  supabase: { from: sbMocks.from, auth: { getUser: sbMocks.getUser } },
-}))
-
-vi.mock('@/modules/accounts/service/accounts.service', () => ({
-  recalcAccount: accMocks.recalcAccount,
-}))
+vi.mock('../ofx-import.http', () => ({ postOfxImport: httpMocks.post }))
 
 import {
   confirmOfxImport,
@@ -32,8 +25,7 @@ function row(overrides: Partial<OfxConfirmRow> = {}): OfxConfirmRow {
     type: 'income',
     category_id: null,
     fitid: 'fit-1',
-    dedup_hash:
-      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    dedup_hash: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     selected: true,
     dup: false,
     ...overrides,
@@ -44,177 +36,118 @@ function hashOf(i: number): string {
   return `${String(i).padStart(63, '0')}f`
 }
 
-beforeEach(() => {
-  sbMocks.from.mockReset()
-  sbMocks.getUser.mockReset()
-  accMocks.recalcAccount.mockReset()
-  sbMocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
-  accMocks.recalcAccount.mockResolvedValue(0)
-})
-
-function selectChain(result: { data: unknown; error: unknown }) {
-  return {
-    select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    in: vi.fn().mockResolvedValue(result),
-  }
+function emptyReport() {
+  return { inserted: 0, duplicates: 0, failed: 0, aborted: 0, errors: [] }
 }
 
-describe('whenFetchingExistingHashes_thenScopesByAccountAndChunks', () => {
-  it('consulta dedup_hash por account_id com RLS do client', async () => {
-    const chain = selectChain({ data: [{ dedup_hash: 'h1' }], error: null })
-    sbMocks.from.mockReturnValue(chain)
-    const found = await fetchExistingHashes(ACCOUNT_ID, ['h1', 'h2'])
-    expect(sbMocks.from).toHaveBeenCalledWith('transactions')
-    expect(chain.eq).toHaveBeenCalledWith('account_id', ACCOUNT_ID)
-    expect(chain.in).toHaveBeenCalledWith('dedup_hash', ['h1', 'h2'])
-    expect(found).toEqual(new Set(['h1']))
-  })
+beforeEach(() => {
+  httpMocks.post.mockReset()
+  httpMocks.post.mockResolvedValue(emptyReport())
+})
 
-  it('retorna vazio sem query quando não há hashes', async () => {
-    const found = await fetchExistingHashes(ACCOUNT_ID, [])
-    expect(sbMocks.from).not.toHaveBeenCalled()
-    expect(found.size).toBe(0)
+describe('fetchExistingHashes — substituta nomeada do pré-select', () => {
+  it('não consulta fonte alguma: dedup é autoridade do POST /ofx/import', async () => {
+    expect(await fetchExistingHashes(ACCOUNT_ID, [hashOf(1)])).toEqual(new Set())
+    expect(await fetchExistingHashes(ACCOUNT_ID, [])).toEqual(new Set())
+    expect(httpMocks.post).not.toHaveBeenCalled()
   })
 })
 
-describe('whenConfirmingBatch_thenChunksAndSingleRecalc', () => {
-  it('insere em chunks de 500 e recalcula 1×', async () => {
-    const rows = Array.from({ length: 3 }, (_, i) =>
-      row({ id: `s-${i}`, dedup_hash: hashOf(i) }),
-    )
-    const inserted = rows.map((r, i) => ({ id: `tx-${i}`, dedup_hash: r.dedup_hash }))
-    sbMocks.from.mockReturnValue({
-      insert: vi.fn().mockResolvedValue({ data: inserted, error: null }),
-    })
-    const report = await confirmOfxImport(ACCOUNT_ID, rows)
-    expect(report).toMatchObject({ inserted: 3, duplicates: 0, failed: 0, aborted: 0 })
-    expect(sbMocks.from).toHaveBeenCalledWith('transactions')
-    expect(accMocks.recalcAccount).toHaveBeenCalledTimes(1)
-    expect(accMocks.recalcAccount).toHaveBeenCalledWith(ACCOUNT_ID)
-  })
-
-  it('ignora linhas não selecionadas ou marcadas dup', async () => {
-    sbMocks.from.mockReturnValue({
-      insert: vi.fn().mockResolvedValue({ data: [{ id: 'tx-1' }], error: null }),
-    })
-    const report = await confirmOfxImport(ACCOUNT_ID, [
-      row({ id: 'keep', dedup_hash: hashOf(1) }),
-      row({ id: 'skip-sel', selected: false, dedup_hash: hashOf(2) }),
-      row({ id: 'skip-dup', dup: true, dedup_hash: hashOf(3) }),
-    ])
-    expect(report.inserted).toBe(1)
-    const payload = sbMocks.from('transactions').insert.mock.calls[0][0] as unknown[]
-    expect(payload).toHaveLength(1)
-  })
-
-  it('payload carrega user_id autenticado + BIGINT cents + fitid/dedup (RLS por escopo)', async () => {
-    sbMocks.from.mockReturnValue({
-      insert: vi.fn().mockResolvedValue({ data: [{ id: 'tx-1' }], error: null }),
-    })
-    await confirmOfxImport(ACCOUNT_ID, [row({ amount_cents: 2599 })])
-    const payload = sbMocks.from('transactions').insert.mock.calls[0][0] as Record<string, unknown>[]
-    expect(payload[0]).toMatchObject({
-      user_id: 'user-1',
-      account_id: ACCOUNT_ID,
+describe('confirmOfxImport — contrato e relatório', () => {
+  it('envia accountId + exatamente sete campos por linha, sem identidade ou reconciled', async () => {
+    await confirmOfxImport(ACCOUNT_ID, [row({ amount_cents: 2599, category_id: null })])
+    const [accountId, rows] = httpMocks.post.mock.calls[0] as [string, Record<string, unknown>[]]
+    expect(accountId).toBe(ACCOUNT_ID)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toEqual({
+      date: '2026-11-01',
+      description: 'PIX RECEBIDO',
       amount_cents: 2599,
       type: 'income',
-      is_transfer: false,
+      category_id: null,
+      fitid: 'fit-1',
+      dedup_hash: row().dedup_hash,
     })
-    expect(payload[0]).toHaveProperty('dedup_hash')
-    expect(payload[0]).toHaveProperty('fitid', 'fit-1')
+    expect(Object.keys(rows[0])).toHaveLength(7)
+    expect(JSON.stringify(rows)).not.toContain('reconciled')
+    expect(JSON.stringify(rows)).not.toContain('user_id')
   })
 
-  it('conflito 23505 no chunk vira skip contado sem falhar o batch', async () => {
-    const conflict = { code: '23505', message: 'duplicate key' }
-    const insert = vi.fn().mockImplementation((payload: unknown[]) => {
-      if (payload.length > 1) return Promise.resolve({ data: null, error: conflict })
-      const h = (payload[0] as { dedup_hash: string }).dedup_hash
-      if (h === hashOf(1)) return Promise.resolve({ data: [{ id: 'tx-a' }], error: null })
-      return Promise.resolve({ data: null, error: conflict })
-    })
-    sbMocks.from.mockReturnValue({ insert })
-    const report = await confirmOfxImport(ACCOUNT_ID, [
-      row({ id: 'a', dedup_hash: hashOf(1) }),
-      row({ id: 'b', dedup_hash: hashOf(2) }),
+  it('ignora linhas não selecionadas ou já marcadas dup', async () => {
+    await confirmOfxImport(ACCOUNT_ID, [
+      row({ id: 'keep' }),
+      row({ id: 'unselected', selected: false }),
+      row({ id: 'dup', dup: true }),
     ])
-    expect(report.inserted).toBe(1)
-    expect(report.duplicates).toBe(1)
-    expect(report.failed).toBe(0)
-    expect(report.aborted).toBe(0)
-    expect(accMocks.recalcAccount).toHaveBeenCalledTimes(1)
+    expect(httpMocks.post).toHaveBeenCalledTimes(1)
+    expect((httpMocks.post.mock.calls[0] as unknown[])[1]).toHaveLength(1)
   })
 
-  it('erro não-23505 aborta restantes com relatório parcial honesto', async () => {
-    const boom = { code: '500', message: 'db down' }
-    const insert = vi.fn().mockResolvedValue({ data: null, error: boom })
-    sbMocks.from.mockReturnValue({ insert })
-    const rows = Array.from({ length: 3 }, (_, i) =>
-      row({ id: `s-${i}`, dedup_hash: hashOf(i) }),
-    )
-    const report = await confirmOfxImport(ACCOUNT_ID, rows, { chunkSize: 1 })
-    expect(report.inserted).toBe(0)
-    expect(report.failed).toBe(1)
-    expect(report.aborted).toBe(2)
-    expect(report.errors.length).toBeGreaterThan(0)
-    // nada gravou → sem recalc fantasma
-    expect(accMocks.recalcAccount).not.toHaveBeenCalled()
-  })
-
-  it('re-import idempotente: tudo 23505 = 0 novos, N skips', async () => {
-    const conflict = { code: '23505', message: 'duplicate key' }
-    const insert = vi.fn().mockImplementation((payload: unknown[]) => {
-      if (payload.length > 1) return Promise.resolve({ data: null, error: conflict })
-      return Promise.resolve({ data: null, error: conflict })
-    })
-    sbMocks.from.mockReturnValue({ insert })
-    const rows = Array.from({ length: 4 }, (_, i) =>
-      row({ id: `s-${i}`, dedup_hash: hashOf(i) }),
-    )
-    const report = await confirmOfxImport(ACCOUNT_ID, rows)
-    expect(report.inserted).toBe(0)
-    expect(report.duplicates).toBe(4)
-    expect(report.failed).toBe(0)
-  })
-
-  it('volume 1000 linhas: 2 chunks e completa <5s', async () => {
-    const insert = vi
-      .fn()
-      .mockImplementation((payload: unknown[]) =>
-        Promise.resolve({ data: payload.map((_, i) => ({ id: `tx-${i}` })), error: null }),
-      )
-    sbMocks.from.mockReturnValue({ insert })
-    const rows = Array.from({ length: 1000 }, (_, i) =>
-      row({ id: `s-${i}`, dedup_hash: hashOf(i) }),
-    )
-    const start = performance.now()
-    const report = await confirmOfxImport(ACCOUNT_ID, rows)
-    const elapsed = performance.now() - start
-    expect(insert).toHaveBeenCalledTimes(Math.ceil(1000 / OFX_IMPORT_CHUNK_SIZE))
-    expect(report.inserted).toBe(1000)
-    expect(elapsed).toBeLessThan(5000)
-  }, 15000)
-
-  it('sem sessão autenticada recusa antes de qualquer escrita', async () => {
-    sbMocks.getUser.mockResolvedValue({ data: { user: null } })
-    await expect(confirmOfxImport(ACCOUNT_ID, [row()])).rejects.toThrow('unauthenticated')
-    expect(sbMocks.from).not.toHaveBeenCalled()
-    expect(accMocks.recalcAccount).not.toHaveBeenCalled()
-  })
-
-  it('aborted conta payload validado, não linhas selecionadas', async () => {
-    const boom = { code: '500', message: 'db down' }
-    const insert = vi.fn().mockResolvedValue({ data: null, error: boom })
-    sbMocks.from.mockReturnValue({ insert })
-    const rows = [
-      row({ id: 's-0', dedup_hash: hashOf(0) }),
-      row({ id: 's-1', dedup_hash: hashOf(1), amount_cents: -5 }),
-      row({ id: 's-2', dedup_hash: hashOf(2) }),
-    ]
-    const report = await confirmOfxImport(ACCOUNT_ID, rows, { chunkSize: 1 })
-    // chunk-0 válido perdido → failed; inválida do chunk-1 → failed; só chunk-2 abortado
+  it('conta linha inválida como failed sem enviá-la (ISO civil e hash 64 hex)', async () => {
+    const report = await confirmOfxImport(ACCOUNT_ID, [
+      row({ id: 'ok' }),
+      row({ id: 'bad-date', date: '11/01/2026' }),
+      row({ id: 'bad-hash', dedup_hash: 'abc' }),
+    ])
+    const [, rows] = httpMocks.post.mock.calls[0] as [string, unknown[]]
+    expect(rows).toHaveLength(1)
     expect(report.failed).toBe(2)
-    expect(report.aborted).toBe(1)
-    expect(accMocks.recalcAccount).not.toHaveBeenCalled()
+  })
+
+  it('preserva inserted/duplicates/failed/aborted/errors do backend', async () => {
+    httpMocks.post.mockResolvedValue({
+      inserted: 2,
+      duplicates: 1,
+      failed: 1,
+      aborted: 3,
+      errors: ['chunk-2', 'row-insert'],
+    })
+    const report = await confirmOfxImport(ACCOUNT_ID, [row(), row(), row(), row()])
+    expect(report).toEqual({
+      inserted: 2,
+      duplicates: 1,
+      failed: 1,
+      aborted: 3,
+      errors: ['chunk-2', 'row-insert'],
+    })
+  })
+
+  it('chunkSize explícito é respeitado; padrão é 500', async () => {
+    await confirmOfxImport(ACCOUNT_ID, [row(), row(), row()], { chunkSize: 1 })
+    expect(httpMocks.post).toHaveBeenCalledTimes(3)
+    httpMocks.post.mockClear()
+    const many = Array.from({ length: 1000 }, (_, i) => row({ id: `s-${i}`, dedup_hash: hashOf(i) }))
+    const report = await confirmOfxImport(ACCOUNT_ID, many)
+    expect(report.inserted).toBe(0)
+    expect(httpMocks.post).toHaveBeenCalledTimes(Math.ceil(1000 / OFX_IMPORT_CHUNK_SIZE))
+    expect((httpMocks.post.mock.calls[0] as unknown[])[1]).toHaveLength(500)
+  })
+
+  it('erro nomeado aborta chunks seguintes sem expor mensagem crua', async () => {
+    httpMocks.post
+      .mockResolvedValueOnce({ ...emptyReport(), inserted: 1 })
+      .mockRejectedValueOnce(Object.assign(new Error('detalhe sensível'), { code: 'account-not-found' }))
+    const report = await confirmOfxImport(ACCOUNT_ID, [row(), row(), row()], { chunkSize: 1 })
+    expect(report).toEqual({
+      inserted: 1,
+      duplicates: 0,
+      failed: 1,
+      aborted: 1,
+      errors: ['account-not-found'],
+    })
+    expect(httpMocks.post).toHaveBeenCalledTimes(2)
+  })
+
+  it('sem linhas selecionadas: zero chamada e relatório zerado', async () => {
+    const report = await confirmOfxImport(ACCOUNT_ID, [row({ selected: false }), row({ dup: true })])
+    expect(report).toEqual(emptyReport())
+    expect(httpMocks.post).not.toHaveBeenCalled()
+  })
+
+  it('G1: acima de 5000 linhas nomeia erro e não envia nada', async () => {
+    const many = Array.from({ length: 5001 }, (_, i) => row({ id: `s-${i}`, dedup_hash: hashOf(i) }))
+    const report = await confirmOfxImport(ACCOUNT_ID, many)
+    expect(report).toEqual({ ...emptyReport(), failed: 5001, errors: ['import-limit-exceeded'] })
+    expect(httpMocks.post).not.toHaveBeenCalled()
   })
 })

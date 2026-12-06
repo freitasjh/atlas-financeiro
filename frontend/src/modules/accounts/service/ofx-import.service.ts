@@ -1,16 +1,16 @@
-// O3.1/O3.2 — lote OFX real: insert em chunks + 23505→skip + 1× recalc.
-// BIGINT cents (sem float); RLS via client auth; sem service_role.
+// ofx-import-nest RF-08 — fachada de assinaturas estáveis. Parsers puros
+// permanecem no cliente; persistência, dedup e recalc são da borda Nest.
+// Zero cliente legado neste fluxo: a única escrita é POST /ofx/import.
 import { z } from 'zod'
-import { supabase } from '@/lib/supabase'
-import { recalcAccount } from './accounts.service'
+import type { OfxImportRow } from '@/contract/v1'
+import { OFX_MAX_LINES } from '@/lib/ofx/decode'
+import { postOfxImport } from './ofx-import.http'
 
-/** Tamanho do lote por insert (SPEC O3.1). */
+/** Tamanho do lote por request (mesmo valor da borda). */
 export const OFX_IMPORT_CHUNK_SIZE = 500
 
 const confirmRowSchema = z.strictObject({
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'invalid-date'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'invalid-date'),
   description: z.string().trim().min(1).max(240),
   amount_cents: z.number().int().nonnegative(),
   type: z.enum(['income', 'expense']),
@@ -44,71 +44,47 @@ export interface ConfirmOptions {
   chunkSize?: number
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code: unknown }).code === '23505'
-  )
-}
-
 function chunkOf<T>(items: T[], size: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
   return out
 }
 
-/**
- * O3.1 — dedup cruzado com o banco: hashes já persistidos p/ conta.
- * RLS do client garante isolamento (A nunca vê B).
- */
-export async function fetchExistingHashes(accountId: string, hashes: string[]): Promise<Set<string>> {
-  const unique = [...new Set(hashes.filter((h) => h !== ''))]
-  if (unique.length === 0) return new Set()
-  const found = new Set<string>()
-  for (const batch of chunkOf(unique, OFX_IMPORT_CHUNK_SIZE)) {
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('dedup_hash')
-      .eq('account_id', accountId)
-      .in('dedup_hash', batch)
-    if (error) throw error
-    for (const row of (data ?? []) as Array<{ dedup_hash: string | null }>) {
-      if (row.dedup_hash) found.add(row.dedup_hash)
-    }
-  }
-  return found
+function namedCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code : 'ofx-import-failed'
 }
 
 /**
- * O3.2 — persiste selecionados em chunks; 23505→skip contado (fallback por
- * linha no chunk conflitante); erro não-23505 aborta restantes; 1× recalc
- * final quando algo foi gravado. Sem recalc fantasma quando nada gravou.
- *
- * Contagem honesta: `failed` = linhas inválidas no zod (nunca tentadas) +
- * payload perdido no chunk do erro; `aborted` = soma dos payloads validados
- * dos chunks seguintes (inválidas não entram — não seriam tentadas).
+ * Substituta nomeada do pré-select: o backend é a autoridade de dedup
+ * (UNIQUE parcial por dono, hash 64 hex) e devolve `duplicates` no relatório.
+ * Assinatura preservada para a tela; nenhuma consulta ao cliente antigo.
+ */
+export async function fetchExistingHashes(_accountId: string, _hashes: string[]): Promise<Set<string>> {
+  return new Set<string>()
+}
+
+/**
+ * Valida linhas no cliente, envia lotes confirmados via `postOfxImport` e
+ * preserva os quatro contadores + `errors`. Erro nomeado em um lote conta o
+ * payload perdido em `failed` e os lotes seguintes em `aborted`.
  */
 export async function confirmOfxImport(
   accountId: string,
   rows: OfxConfirmRow[],
   options: ConfirmOptions = {},
 ): Promise<OfxImportReport> {
-  const chunkSize = options.chunkSize ?? OFX_IMPORT_CHUNK_SIZE
   const report: OfxImportReport = { inserted: 0, duplicates: 0, failed: 0, aborted: 0, errors: [] }
+  const selected = rows.filter((row) => row.selected && !row.dup)
+  if (selected.length > OFX_MAX_LINES) {
+    return { ...report, failed: selected.length, errors: ['import-limit-exceeded'] }
+  }
 
-  const { data: user } = await supabase.auth.getUser()
-  const userId = user?.user?.id
-  if (!userId) throw new Error('unauthenticated')
-
-  const selected = rows.filter((r) => r.selected && !r.dup)
-  const chunks = chunkOf(selected, chunkSize)
-
-  const validated = chunks.map((rows) => {
-    const payload: Array<Record<string, unknown>> = []
+  const chunkSize = options.chunkSize ?? OFX_IMPORT_CHUNK_SIZE
+  const validated = chunkOf(selected, chunkSize).map((chunk) => {
+    const payload: OfxImportRow[] = []
     let invalid = 0
-    for (const row of rows) {
+    for (const row of chunk) {
       const parsed = confirmRowSchema.safeParse({
         date: row.date,
         description: row.description,
@@ -122,59 +98,30 @@ export async function confirmOfxImport(
         invalid += 1
         continue
       }
-      payload.push({
-        user_id: userId,
-        account_id: accountId,
-        amount_cents: parsed.data.amount_cents,
-        type: parsed.data.type,
-        description: parsed.data.description,
-        category_id: parsed.data.category_id,
-        date: parsed.data.date,
-        is_transfer: false,
-        transfer_destination_account_id: null,
-        reconciled: true,
-        installment_plan_id: null,
-        invoice_id: null,
-        fitid: parsed.data.fitid,
-        dedup_hash: parsed.data.dedup_hash,
-      })
+      payload.push(parsed.data)
     }
     return { payload, invalid }
   })
-  report.failed += validated.reduce((acc, v) => acc + v.invalid, 0)
+  report.failed += validated.reduce((total, item) => total + item.invalid, 0)
 
-  for (let ci = 0; ci < validated.length; ci += 1) {
-    const { payload } = validated[ci]
+  for (let index = 0; index < validated.length; index += 1) {
+    const { payload } = validated[index]
     if (payload.length === 0) continue
-
-    const { error } = await supabase.from('transactions').insert(payload)
-    if (!error) {
-      report.inserted += payload.length
-      continue
-    }
-    if (!isUniqueViolation(error)) {
-      // Erro real: chunk perdido + restantes abortados (parcial honesto).
+    try {
+      const partial = await postOfxImport(accountId, payload)
+      report.inserted += partial.inserted
+      report.duplicates += partial.duplicates
+      report.failed += partial.failed
+      report.aborted += partial.aborted
+      report.errors.push(...partial.errors)
+    } catch (error) {
       report.failed += payload.length
-      report.aborted += validated.slice(ci + 1).reduce((acc, v) => acc + v.payload.length, 0)
-      report.errors.push(`chunk-${ci + 1}`)
+      report.aborted += validated
+        .slice(index + 1)
+        .reduce((total, item) => total + item.payload.length, 0)
+      report.errors.push(namedCode(error))
       break
     }
-    // 23505 no chunk: resolve por linha (skip contado, sem falhar o batch).
-    for (const item of payload) {
-      const { error: rowError } = await supabase.from('transactions').insert([item])
-      if (!rowError) {
-        report.inserted += 1
-      } else if (isUniqueViolation(rowError)) {
-        report.duplicates += 1
-      } else {
-        report.failed += 1
-        report.errors.push('row-insert')
-      }
-    }
-  }
-
-  if (report.inserted > 0) {
-    await recalcAccount(accountId)
   }
   return report
 }

@@ -673,3 +673,50 @@ export type InstallmentsRequest = z.infer<typeof installmentsRequest>;
 export type InstallmentsEnvelope = z.infer<typeof installmentsEnvelope>;
 export type CardsError = z.infer<typeof cardsErrorSchema>;
 export type CardsErrorEnvelope = z.infer<typeof cardsErrorEnvelope>;
+
+// OFX IMPORT (ofx-import-nest ADR-001 / COR-01..COR-05): acréscimo ADITIVO ao
+// v1. Dono, tenant e `reconciled` NUNCA entram no payload — `strictObject`
+// rejeita e nomeia o campo. Linha confirmada = exatamente sete chaves; data
+// ISO civil (MM/DD rejeitado com `invalid-date`) e hash 64 hex do frontend.
+export const ofxImportErrorSchema = z.enum([
+  'invalid-date',
+  'invalid-dedup',
+  'account-not-found',
+  'category-not-found',
+  'import-limit-exceeded',
+  'row-insert',
+]);
+
+export const ofxImportRow = z.strictObject({
+  date: z.iso.date('invalid-date'),
+  description: z.string().trim().min(1).max(240),
+  amount_cents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  type: transactionTypeSchema,
+  category_id: z.uuid().nullish(),
+  fitid: z.string().max(128).nullish(),
+  dedup_hash: z.string().regex(/^[0-9a-f]{64}$/, 'invalid-dedup'),
+});
+
+export const ofxImportRequest = z.strictObject({
+  accountId: z.uuid(),
+  rows: z.array(ofxImportRow),
+});
+
+export const ofxImportReport = z.strictObject({
+  inserted: z.number().int().nonnegative(),
+  duplicates: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  aborted: z.number().int().nonnegative(),
+  errors: z.array(z.string()),
+});
+
+export const ofxImportEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: ofxImportReport,
+});
+
+export type OfxImportError = z.infer<typeof ofxImportErrorSchema>;
+export type OfxImportRow = z.infer<typeof ofxImportRow>;
+export type OfxImportRequest = z.infer<typeof ofxImportRequest>;
+export type OfxImportReport = z.infer<typeof ofxImportReport>;
+export type OfxImportEnvelope = z.infer<typeof ofxImportEnvelope>;
