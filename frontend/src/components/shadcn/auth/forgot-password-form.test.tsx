@@ -5,13 +5,12 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { I18nextProvider } from "react-i18next"
 
-const { resetPasswordForEmail } = vi.hoisted(() => ({
-  resetPasswordForEmail: vi.fn(),
-}))
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: { auth: { resetPasswordForEmail } },
-}))
+// RF-03/RF-11 — solicitação de recuperação via borda Nest, 202 uniforme.
+const mocks = vi.hoisted(() => ({ request: vi.fn() }))
+vi.mock("@/modules/auth/service/auth-flows.http", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/auth/service/auth-flows.http")>()
+  return { ...actual, postRecoveryRequest: mocks.request }
+})
 
 import i18n from "@/i18n"
 import { ForgotPasswordForm } from "@/components/shadcn/auth/forgot-password-form"
@@ -27,14 +26,13 @@ function renderForm() {
 }
 
 beforeEach(() => {
-  resetPasswordForEmail.mockReset()
-  resetPasswordForEmail.mockResolvedValue({ data: {}, error: null })
+  mocks.request.mockReset().mockResolvedValue({ status: 202, retryAfterSeconds: null })
 })
 
 afterEach(() => cleanup())
 
 describe("ForgotPasswordForm", () => {
-  it("whenRendered_thenShowsRecoveryCopyAndPersistentContactBlock", () => {
+  it("mostra texto de recuperação e bloco de contato persistente", () => {
     const { container } = renderForm()
     expect(screen.getByRole("heading", { name: /recuperar senha/i })).toBeTruthy()
     expect(container.textContent).toContain("Informe o e-mail da sua conta")
@@ -42,49 +40,44 @@ describe("ForgotPasswordForm", () => {
     expect(screen.getByRole("link", { name: /voltar para o login/i })).toBeTruthy()
   })
 
-  it("whenEmailIsEmpty_thenInlineErrorWithoutRequest", async () => {
+  it("e-mail vazio gera erro inline sem request", async () => {
     const user = userEvent.setup()
     renderForm()
     await user.click(screen.getByRole("button", { name: /enviar link/i }))
     expect(await screen.findByText(/informe seu e-mail/i)).toBeTruthy()
-    expect(resetPasswordForEmail).not.toHaveBeenCalled()
+    expect(mocks.request).not.toHaveBeenCalled()
   })
 
-  it("whenSubmitSucceeds_thenSendsLinkAndShowsNeutralConfirmation", async () => {
+  it("sucesso envia e-mail à borda e mostra confirmação neutra", async () => {
     const user = userEvent.setup()
     renderForm()
     await user.type(screen.getByLabelText(/e-mail/i), "pessoa@atlas.test")
     await user.click(screen.getByRole("button", { name: /enviar link/i }))
-
-    await waitFor(() =>
-      expect(resetPasswordForEmail).toHaveBeenCalledWith("pessoa@atlas.test", {
-        redirectTo: `${window.location.origin}/`,
-      }),
-    )
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("pessoa@atlas.test"))
     expect(await screen.findByRole("heading", { name: /confira seu e-mail/i })).toBeTruthy()
     expect(screen.getByText(/se este e-mail estiver cadastrado/i)).toBeTruthy()
   })
 
-  it("whenEmailDoesNotExist_thenMessageIsIdentical", async () => {
-    // Supabase responde sucesso sem revelar existência; a UI não muda.
-    resetPasswordForEmail.mockResolvedValue({ data: {}, error: null })
+  it("e-mail inexistente e existente produzem a mesma resposta 202 na UI", async () => {
     const user = userEvent.setup()
     renderForm()
     await user.type(screen.getByLabelText(/e-mail/i), "nao-existe@atlas.test")
     await user.click(screen.getByRole("button", { name: /enviar link/i }))
     expect(await screen.findByText(/se este e-mail estiver cadastrado/i)).toBeTruthy()
+    expect(mocks.request).toHaveBeenCalledTimes(1)
   })
 
-  it("whenNetworkFails_thenShowsConnectiveErrorAndKeepsForm", async () => {
-    resetPasswordForEmail.mockResolvedValue({
-      data: {},
-      error: { message: "Failed to fetch", status: 0 },
-    })
+  it("429 mostra erro de limite e 0 mostra erro de conexão, sem PII", async () => {
+    mocks.request.mockResolvedValueOnce({ status: 429, retryAfterSeconds: 30 })
     const user = userEvent.setup()
     renderForm()
     await user.type(screen.getByLabelText(/e-mail/i), "pessoa@atlas.test")
     await user.click(screen.getByRole("button", { name: /enviar link/i }))
+    expect(await screen.findByText(/muitas tentativas/i)).toBeTruthy()
+    expect(screen.getByText(/muitas tentativas/i).textContent).not.toMatch(/pessoa@atlas.test|rate-limited/)
+
+    mocks.request.mockResolvedValueOnce({ status: 0, retryAfterSeconds: null })
+    await user.click(screen.getByRole("button", { name: /enviar link/i }))
     expect(await screen.findByText(/não foi possível conectar/i)).toBeTruthy()
-    expect(screen.getByRole("button", { name: /enviar link/i })).toBeTruthy()
   })
 })

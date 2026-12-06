@@ -3,124 +3,85 @@ import { describe, it, expect } from "vitest"
 import {
   authHashDestination,
   readAuthHashIntent,
+  readAuthIntentFromLocation,
+  sanitizeIntentReturnTo,
 } from "@/lib/auth-hash-intent"
 
-describe("readAuthHashIntent", () => {
-  it("whenHashIsRouterRoute_thenIntentIsNone", () => {
+describe("readAuthHashIntent — token opaco, sem sessão no cliente", () => {
+  it("rotas do router e hashes vazios não têm intenção", () => {
     expect(readAuthHashIntent("#/definir-senha?origem=convite")).toEqual({ kind: "none" })
     expect(readAuthHashIntent("#/")).toEqual({ kind: "none" })
     expect(readAuthHashIntent("")).toEqual({ kind: "none" })
-    expect(readAuthHashIntent("#")).toEqual({ kind: "none" })
+    expect(readAuthHashIntent("#foo=bar")).toEqual({ kind: "none" })
   })
 
-  it("whenHashHasInviteSession_thenReturnsInviteSessionIntent", () => {
-    const intent = readAuthHashIntent(
-      "#access_token=at-123&refresh_token=rt-456&expires_in=3600&token_type=bearer&type=invite",
-    )
-    expect(intent).toEqual({
-      kind: "session",
+  it("classifica token de convite e de recuperação sem access/refresh", () => {
+    expect(readAuthHashIntent("#token=opaco&type=invite")).toEqual({
+      kind: "token",
       flow: "invite",
-      accessToken: "at-123",
-      refreshToken: "rt-456",
+      token: "opaco",
+    })
+    expect(readAuthHashIntent("#token=opaco&origem=recuperacao")).toMatchObject({
+      kind: "token",
+      flow: "recovery",
     })
   })
 
-  it("whenHashHasRecoverySession_thenReturnsRecoveryIntent", () => {
-    const intent = readAuthHashIntent(
-      "#access_token=at&refresh_token=rt&type=recovery",
-    )
-    expect(intent).toMatchObject({ kind: "session", flow: "recovery" })
+  it("link relativo da borda é classificado pela search", () => {
+    expect(readAuthIntentFromLocation("", "?origem=recuperacao&token=opaco")).toEqual({
+      kind: "token",
+      flow: "recovery",
+      token: "opaco",
+    })
+    expect(readAuthIntentFromLocation("#/definir-senha", "?token=a%2Bb")).toMatchObject({
+      token: "a+b",
+    })
   })
 
-  it("whenTypeIsMissing_thenFlowDefaultsToInvite", () => {
-    const intent = readAuthHashIntent("#access_token=at&refresh_token=rt")
-    expect(intent).toMatchObject({ kind: "session", flow: "invite" })
-  })
-
-  it("whenHashHasOtpExpiredError_thenReasonIsExpirado", () => {
-    const intent = readAuthHashIntent(
-      "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
-    )
-    expect(intent).toEqual({ kind: "error", reason: "expirado", errorCode: "otp_expired" })
-  })
-
-  it("whenHashHasOtherAuthError_thenReasonIsInvalido", () => {
-    expect(
-      readAuthHashIntent("#error=access_denied&error_code=otp_disabled"),
-    ).toEqual({ kind: "error", reason: "invalido", errorCode: "otp_disabled" })
-    expect(
-      readAuthHashIntent("#error=invalid_request&error_code=unknown_code"),
-    ).toEqual({ kind: "error", reason: "invalido", errorCode: "unknown_code" })
-  })
-
-  it("whenAccessTokenHasNoRefreshToken_thenReturnsInvalidoError", () => {
-    expect(readAuthHashIntent("#access_token=at&type=invite")).toEqual({
+  it("hash de sessão legada cai em invalido — nunca vira sessão no cliente", () => {
+    expect(readAuthHashIntent("#access_token=at&refresh_token=rt&type=invite")).toEqual({
       kind: "error",
       reason: "invalido",
       errorCode: null,
     })
   })
 
-  it("whenHashOnlyHasUnrelatedParams_thenIntentIsNone", () => {
-    expect(readAuthHashIntent("#foo=bar&baz=1")).toEqual({ kind: "none" })
-  })
-
-  it("whenTokensAreUrlEncoded_thenDecodesThem", () => {
-    const intent = readAuthHashIntent(
-      "#access_token=a%2Bb%3Dc&refresh_token=r%2Ft&type=invite",
-    )
-    expect(intent).toMatchObject({
-      kind: "session",
-      accessToken: "a+b=c",
-      refreshToken: "r/t",
-    })
+  it("erros nomeados preservam expirado/consumido/invalido", () => {
+    expect(readAuthHashIntent("#error=access_denied&error_code=otp_expired")).toMatchObject({ reason: "expirado" })
+    expect(readAuthHashIntent("#error=access_denied&error_code=intent-expired")).toMatchObject({ reason: "expirado" })
+    expect(readAuthHashIntent("#error=access_denied&error_code=intent-used")).toMatchObject({ reason: "consumido" })
+    expect(readAuthHashIntent("#error=access_denied&error_code=other")).toMatchObject({ reason: "invalido" })
   })
 })
 
 describe("authHashDestination", () => {
-  it("whenInviteSession_thenDestinesToSetPasswordInvite", () => {
-    expect(
-      authHashDestination({
-        kind: "session",
-        flow: "invite",
-        accessToken: "a",
-        refreshToken: "r",
-      }),
-    ).toBe("/definir-senha?origem=convite")
+  it("convite preserva retorno saneado; recuperação nunca leva retorno", () => {
+    expect(authHashDestination({ kind: "token", flow: "invite", token: "t" })).toBe("/definir-senha?origem=convite")
+    expect(authHashDestination({ kind: "token", flow: "invite", token: "t" }, "/internal/tenants")).toBe(
+      "/definir-senha?origem=convite&retorno=%2Finternal%2Ftenants",
+    )
+    expect(authHashDestination({ kind: "token", flow: "recovery", token: "t" }, "/internal")).toBe(
+      "/definir-senha?origem=recuperacao",
+    )
   })
 
-  it("whenRecoverySession_thenDestinesToSetPasswordRecovery", () => {
+  it("erro cai em link-expirado com motivo", () => {
     expect(
-      authHashDestination({
-        kind: "session",
-        flow: "recovery",
-        accessToken: "a",
-        refreshToken: "r",
-      }),
-    ).toBe("/definir-senha?origem=recuperacao")
+      authHashDestination({ kind: "error", reason: "consumido", errorCode: "intent-used" }),
+    ).toBe("/link-expirado?motivo=consumido")
   })
 
-  it("whenOtherSessionFlow_thenDestinesToRoot", () => {
-    expect(
-      authHashDestination({
-        kind: "session",
-        flow: "magiclink",
-        accessToken: "a",
-        refreshToken: "r",
-      }),
-    ).toBe("/")
-  })
-
-  it("whenErrorIntent_thenDestinesToLinkExpiredWithReason", () => {
-    expect(
-      authHashDestination({ kind: "error", reason: "expirado", errorCode: "otp_expired" }),
-    ).toBe("/link-expirado?motivo=expirado")
-    expect(
-      authHashDestination({ kind: "error", reason: "invalido", errorCode: null }),
-    ).toBe("/link-expirado?motivo=invalido")
-  })
-
-  it("whenNoneIntent_thenNoDestination", () => {
+  it("sem intenção não reescreve URL", () => {
     expect(authHashDestination({ kind: "none" })).toBeNull()
+  })
+})
+
+describe("sanitizeIntentReturnTo", () => {
+  it("aceita apenas caminho relativo de um segmento", () => {
+    expect(sanitizeIntentReturnTo("/internal")).toBe("/internal")
+    expect(sanitizeIntentReturnTo("//evil.com")).toBeNull()
+    expect(sanitizeIntentReturnTo("https://evil.com")).toBeNull()
+    expect(sanitizeIntentReturnTo("/a b")).toBeNull()
+    expect(sanitizeIntentReturnTo(null)).toBeNull()
   })
 })

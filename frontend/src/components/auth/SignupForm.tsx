@@ -8,7 +8,7 @@ import { z } from "zod"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/cn"
-import { supabase } from "@/lib/supabase"
+import { postSignup } from "@/modules/auth/service/auth-flows.http"
 import { Button } from "@/components/shadcn/ui/button"
 import {
   Field,
@@ -94,21 +94,17 @@ export interface SignupResult {
 const DEFAULT_RETRY_SECONDS = 60
 
 /**
- * Único cliente da Edge `signup-public`. Nenhum detalhe da resposta de erro
- * (corpo, identificadores, mensagem interna) sai daqui: só status + Retry-After.
+ * Única ponte da tela com a borda Nest. O contrato v1 aceita somente
+ * email/password/kind/document: nenhum campo de perfil, tenant ou dono sai
+ * do cliente. Nenhum detalhe de erro vaza — só status + Retry-After.
  */
 export async function postPublicSignup(payload: SignupPayload): Promise<SignupResult> {
-  try {
-    const { error, response } = await supabase.functions.invoke("signup-public", { body: payload })
-    const context = (error as { context?: { status?: number; headers?: Headers } } | null)?.context
-    const status = response?.status ?? context?.status ?? (error ? 0 : 201)
-    if (!error) return { status: 201, retryAfterSeconds: null }
-    const headers = response?.headers ?? context?.headers
-    const raw = status === 429 ? headers?.get("Retry-After") ?? null : null
-    return { status, retryAfterSeconds: parseRetryAfterSeconds(raw) }
-  } catch {
-    return { status: 0, retryAfterSeconds: null }
-  }
+  return postSignup({
+    email: payload.email,
+    password: payload.password,
+    kind: payload.kind,
+    document: payload.document,
+  })
 }
 
 type Status = "idle" | "submitting" | "invalid" | "rate-limited" | "failure" | "success"
@@ -129,8 +125,6 @@ export interface SignupFormProps {
   submit?: (payload: SignupPayload) => Promise<SignupResult>
   className?: string
 }
-
-const byteLength = (value: string) => new TextEncoder().encode(value).length
 
 function signupSchema(messages: {
   email: string
@@ -153,8 +147,8 @@ function signupSchema(messages: {
       if (!valid) {
         ctx.addIssue({ code: "custom", path: ["document"], message: messages.document })
       }
-      const bytes = byteLength(values.password)
-      if (bytes < 8 || bytes > 72) {
+      const length = [...values.password].length
+      if (length < 15 || length > 64) {
         ctx.addIssue({ code: "custom", path: ["password"], message: messages.password })
       }
       if (!values.accept) {

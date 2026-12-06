@@ -1,89 +1,60 @@
 import { describe, it, expect } from "vitest"
 
+// RF-05 — substituta nomeada: cookie `pendingAuthIntent` com sub:origem:intentId
+// e TTL de 15 min, sem token cru. Zero janela sem guarda: o cookie é gravado
+// pela borda no mesmo handler que valida o token.
 import {
-  PENDING_PASSWORD_SETUP_COOKIE,
-  PENDING_PASSWORD_SETUP_TTL_SECONDS,
-  buildPendingPasswordSetupCookie,
-  clearPendingPasswordSetup,
-  hasPendingPasswordSetupFor,
-  readPendingPasswordSetup,
-  readPendingPasswordSetupOrigin,
-  writePendingPasswordSetup,
+  PENDING_AUTH_INTENT_COOKIE,
+  PENDING_AUTH_INTENT_TTL_SECONDS,
+  buildPendingAuthIntentCookie,
+  clearPendingAuthIntent,
+  hasPendingAuthIntentFor,
+  readPendingAuthIntent,
 } from "@/lib/pending-password-setup"
 
+const INTENT_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+
 function fakeDoc(initial = "") {
-  return {
-    cookie: initial,
-    /** Simula o browser: cada atribuição substitui apenas aquele cookie. */
-    last: "",
-  }
+  return { cookie: initial }
 }
 
-describe("pendingPasswordSetup cookie", () => {
-  it("whenBuilding_thenCarriesPathSameSiteAndEightHourTtl", () => {
-    const cookie = buildPendingPasswordSetupCookie("user-1", false)
-    expect(cookie).toContain(`${PENDING_PASSWORD_SETUP_COOKIE}=user-1`)
+describe("pendingAuthIntent cookie", () => {
+  it("carrega sub:origem:intentId, HttpOnly, SameSite e TTL de 15 minutos", () => {
+    const cookie = buildPendingAuthIntentCookie("sub-1", "recuperacao", INTENT_ID, false)
+    expect(cookie).toContain(`${PENDING_AUTH_INTENT_COOKIE}=${encodeURIComponent(`sub-1:recuperacao:${INTENT_ID}`)}`)
     expect(cookie).toContain("Path=/")
+    expect(cookie).toContain("HttpOnly")
     expect(cookie).toContain("SameSite=Lax")
-    expect(cookie).toContain(`Max-Age=${PENDING_PASSWORD_SETUP_TTL_SECONDS}`)
-    expect(PENDING_PASSWORD_SETUP_TTL_SECONDS).toBe(8 * 60 * 60)
+    expect(cookie).toContain(`Max-Age=${PENDING_AUTH_INTENT_TTL_SECONDS}`)
+    expect(PENDING_AUTH_INTENT_TTL_SECONDS).toBe(15 * 60)
     expect(cookie).not.toContain("Secure")
   })
 
-  it("whenHttps_thenCookieIsSecure", () => {
-    expect(buildPendingPasswordSetupCookie("user-1", true)).toContain("; Secure")
+  it("marca Secure em HTTPS", () => {
+    expect(buildPendingAuthIntentCookie("sub-1", "convite", INTENT_ID, true)).toContain("; Secure")
   })
 
-  it("whenReading_thenDecodesValueAndIgnoresOtherCookies", () => {
-    expect(
-      readPendingPasswordSetup(`sb-token=abc; ${PENDING_PASSWORD_SETUP_COOKIE}=user%2D1; theme=dark`),
-    ).toBe("user-1")
-    expect(readPendingPasswordSetup("theme=dark")).toBeNull()
-    expect(readPendingPasswordSetup(null)).toBeNull()
+  it("lê e compara apenas o mesmo dono", () => {
+    const raw = `${PENDING_AUTH_INTENT_COOKIE}=${encodeURIComponent(`sub-1:convite:${INTENT_ID}`)}`
+    expect(readPendingAuthIntent(raw)).toEqual({ sub: "sub-1", origem: "convite", intentId: INTENT_ID })
+    expect(hasPendingAuthIntentFor(raw, "sub-1")).toBe(true)
+    expect(hasPendingAuthIntentFor(raw, "sub-2")).toBe(false)
+    expect(hasPendingAuthIntentFor(raw, "")).toBe(false)
+    expect(hasPendingAuthIntentFor(null, "sub-1")).toBe(false)
   })
 
-  it("whenOriginPersisted_thenReaderReturnsItAndSameUserStillMatches", () => {
-    const raw = `${PENDING_PASSWORD_SETUP_COOKIE}=${encodeURIComponent("user-1:recuperacao")}`
-    expect(readPendingPasswordSetup(raw)).toBe("user-1")
-    expect(readPendingPasswordSetupOrigin(raw)).toBe("recuperacao")
-    expect(hasPendingPasswordSetupFor(raw, "user-1")).toBe(true)
-    expect(hasPendingPasswordSetupFor(raw, "user-2")).toBe(false)
+  it("rejeita cookie sem intentId, com token cru ou origem inválida", () => {
+    expect(readPendingAuthIntent(`${PENDING_AUTH_INTENT_COOKIE}=sub-1`)).toBeNull()
+    expect(readPendingAuthIntent(`${PENDING_AUTH_INTENT_COOKIE}=sub-1:convite`)).toBeNull()
+    expect(readPendingAuthIntent(`${PENDING_AUTH_INTENT_COOKIE}=sub-1:convite:${INTENT_ID}:opaco`)).toBeNull()
+    expect(readPendingAuthIntent(`${PENDING_AUTH_INTENT_COOKIE}=sub-1:outra:${INTENT_ID}`)).toBeNull()
+    expect(readPendingAuthIntent(`theme=dark`)).toBeNull()
   })
 
-  it("whenLegacyCookieWithoutOrigin_thenDefaultsToInvite", () => {
-    const raw = `${PENDING_PASSWORD_SETUP_COOKIE}=user-1`
-    expect(readPendingPasswordSetupOrigin(raw)).toBe("convite")
-    expect(readPendingPasswordSetupOrigin(null)).toBeNull()
-  })
-
-  it("whenWrittenWithOrigin_thenCookieCarriesUserAndOrigin", () => {
-    const doc = fakeDoc()
-    writePendingPasswordSetup("user-1", { doc, secure: false, origem: "recuperacao" })
-    const raw = doc.cookie
-    expect(raw).toContain(encodeURIComponent("user-1:recuperacao"))
-    expect(readPendingPasswordSetup(raw)).toBe("user-1")
-    expect(readPendingPasswordSetupOrigin(raw)).toBe("recuperacao")
-  })
-
-  it("whenComparing_thenOnlyTheSameUserCounts", () => {
-    const raw = `${PENDING_PASSWORD_SETUP_COOKIE}=user-1`
-    expect(hasPendingPasswordSetupFor(raw, "user-1")).toBe(true)
-    expect(hasPendingPasswordSetupFor(raw, "user-2")).toBe(false)
-    expect(hasPendingPasswordSetupFor(raw, "")).toBe(false)
-    expect(hasPendingPasswordSetupFor(null, "user-1")).toBe(false)
-  })
-
-  it("whenWriting_thenSetsCookieOnDocument", () => {
-    const doc = fakeDoc()
-    writePendingPasswordSetup("user-1", { doc, secure: false })
-    expect(doc.cookie).toContain(`${PENDING_PASSWORD_SETUP_COOKIE}=user-1`)
-    expect(doc.cookie).toContain("Max-Age=28800")
-  })
-
-  it("whenClearing_thenExpiresCookieImmediately", () => {
-    const doc = fakeDoc(`${PENDING_PASSWORD_SETUP_COOKIE}=user-1`)
-    clearPendingPasswordSetup({ doc, secure: false })
-    expect(doc.cookie).toContain(`${PENDING_PASSWORD_SETUP_COOKIE}=`)
+  it("expira o cookie imediatamente", () => {
+    const doc = fakeDoc(`${PENDING_AUTH_INTENT_COOKIE}=sub-1:convite:${INTENT_ID}`)
+    clearPendingAuthIntent({ doc, secure: false })
+    expect(doc.cookie).toContain(`${PENDING_AUTH_INTENT_COOKIE}=`)
     expect(doc.cookie).toContain("Max-Age=0")
   })
 })

@@ -116,7 +116,7 @@ afterAll(async () => {
 describe('NFR-05 — trilha de segurança correlacionada (AUTH-14)', () => {
   it('whenLoginSucceeds_thenSecurityEventHasCorrelationId', async () => {
     const sub = `${PREFIX}-ok`;
-    const clearValue = 'senha-com-12';
+    const clearValue = 'senha-com-15-ok';
     const email = await seedCredential(sub, clearValue);
     sensitiveValues.push(email, clearValue);
 
@@ -139,7 +139,7 @@ describe('NFR-05 — trilha de segurança correlacionada (AUTH-14)', () => {
 
   it('whenLoginFails_thenNoSecretInPayload', async () => {
     const sub = `${PREFIX}-falha`;
-    const clearValue = 'senha-com-12';
+    const clearValue = 'senha-com-15-ok';
     const wrongValue = 'senha-errada-12';
     const email = await seedCredential(sub, clearValue);
     sensitiveValues.push(email, clearValue, wrongValue);

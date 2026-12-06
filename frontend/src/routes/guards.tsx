@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/shadcn/ui/button"
 import { RouteSkeleton } from "@/routes/route-skeleton"
-import { hasPendingPasswordSetupFor, readPendingPasswordSetupOrigin } from "@/lib/pending-password-setup"
+import { hasAuthIntentHint } from "@/lib/auth-intent-session"
+import { getPasswordIntent } from "@/modules/auth/service/auth-flows.http"
 import { useAuthStore } from "@/store/auth-store"
 import { supabase } from "@/lib/supabase"
 
@@ -93,6 +94,35 @@ function useGuardRole(user: GuardUser | null): { role: string | null | undefined
   return { role, pending }
 }
 
+/**
+ * Guard de onboarding: a autoridade é o estado da intenção no servidor
+ * (`GET /auth/password/intent`), lido via cookie HttpOnly `pendingAuthIntent`.
+ * Nenhum token ou access é lido daqui; falha de rede não bloqueia a navegação.
+ */
+function usePendingAuthIntent(user: GuardUser | null): "convite" | "recuperacao" | null {
+  const [origem, setOrigem] = useState<"convite" | "recuperacao" | null>(null)
+
+  useEffect(() => {
+    if (!user) {
+      setOrigem(null)
+      return
+    }
+    if (!hasAuthIntentHint()) {
+      setOrigem(null)
+      return
+    }
+    let cancelled = false
+    void getPasswordIntent().then((intent) => {
+      if (!cancelled) setOrigem(intent?.estado === "ativo" ? intent.origem : null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
+
+  return origem
+}
+
 function GuardErrorState() {
   const { t } = useTranslation()
   const error = useAuthStore((s) => s.error)
@@ -122,6 +152,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
   const location = useLocation()
   useGuardEffect()
   const { role, pending: rolePending } = useGuardRole(user)
+  const pendingAuthIntent = usePendingAuthIntent(user)
 
   if (!initialized || status === "idle" || status === "loading") {
     return <RouteSkeleton />
@@ -135,12 +166,9 @@ export function RequireSession({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
-  // Convite/recovery ainda sem senha salva: o onboarding manda na navegação.
-  const pendingPasswordSetup =
-    typeof document !== "undefined" && hasPendingPasswordSetupFor(document.cookie, user.id)
-  if (pendingPasswordSetup) {
-    const origem = readPendingPasswordSetupOrigin(document.cookie) ?? "convite"
-    return <Navigate to={`/definir-senha?origem=${origem}`} replace />
+  // Intenção ativa no servidor: o onboarding manda na navegação.
+  if (pendingAuthIntent) {
+    return <Navigate to={`/definir-senha?origem=${pendingAuthIntent}`} replace />
   }
 
   // Super_admin nunca renderiza o tenant: enquanto o papel não é conhecido,

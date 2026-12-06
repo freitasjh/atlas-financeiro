@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Se o chunk do guard não puder ser carregado, nada pode impedir a saída do
+ * Se o chunk do guard não puder ser carregado, nada impede a saída do
  * primeiro acesso: um hard reload descarta o veredito em memória e o guard
  * re-verifica no hard-load.
  */
@@ -10,23 +10,19 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { I18nextProvider } from "react-i18next"
 
-const { getSession, updateUser, toastSuccess } = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  updateUser: vi.fn(),
-  toastSuccess: vi.fn(),
-}))
+const mocks = vi.hoisted(() => ({ getIntent: vi.fn(), setPassword: vi.fn(), toastSuccess: vi.fn() }))
 
-vi.mock("@/lib/supabase", () => ({
-  supabase: { auth: { getSession, updateUser } },
-}))
-
-vi.mock("sonner", () => ({ toast: { success: toastSuccess } }))
-
+vi.mock("@/modules/auth/service/auth-flows.http", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/auth/service/auth-flows.http")>()
+  return { ...actual, getPasswordIntent: mocks.getIntent, postPasswordSet: mocks.setPassword }
+})
+vi.mock("sonner", () => ({ toast: { success: mocks.toastSuccess } }))
 vi.mock("@/internal/guard/use-internal-operator", () => {
   throw new Error("chunk do guard indisponível")
 })
 
 import i18n from "@/i18n"
+import { setAuthIntentProof } from "@/lib/auth-intent-session"
 import { SetPasswordPage } from "@/pages/SetPasswordPage"
 
 function renderAt(path: string) {
@@ -42,12 +38,12 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
-  getSession.mockReset().mockResolvedValue({
-    data: { session: { user: { id: "u-1", email: "a@b.com" } } },
-    error: null,
+  mocks.getIntent.mockReset().mockResolvedValue({
+    origem: "convite", estado: "ativo", expiraEm: "2026-12-06T00:15:00.000Z",
   })
-  updateUser.mockReset().mockResolvedValue({ data: { user: { id: "u-1" } }, error: null })
-  toastSuccess.mockReset()
+  mocks.setPassword.mockReset().mockResolvedValue(undefined)
+  mocks.toastSuccess.mockReset()
+  setAuthIntentProof({ intentId: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", origem: "convite", token: "opaco" })
 })
 
 afterEach(() => {
@@ -56,13 +52,12 @@ afterEach(() => {
 })
 
 describe("SetPasswordPage — fallback do reset", () => {
-  it("whenChunkDoResetFalha_thenHardReloadLevaAoRetorno", async () => {
+  it("quando chunk do reset falha, hard reload leva ao retorno", async () => {
     const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {})
     const user = userEvent.setup()
     renderAt("/definir-senha?origem=convite&retorno=/internal")
-
     const input = await screen.findByLabelText(/nova senha/i)
-    await user.type(input, "senha-segura-1")
+    await user.type(input, "senha-com-espaco-e-unicode-é")
     await user.click(screen.getByRole("button", { name: /salvar senha/i }))
 
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1))

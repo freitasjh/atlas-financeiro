@@ -15,9 +15,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  loginRequest,
+  loginAuthRequest,
   refreshRequest,
-  type LoginRequest,
+  type LoginAuthRequest,
   type RefreshRequest,
 } from '@shared/v1';
 import { CLIENTE_DB, type NamedDatabase } from '../database/database.tokens';
@@ -47,10 +47,10 @@ type HttpResponse = {
 // O pipe global converte issues do Zod em mensagens; o envelope v1 exige `field`.
 function fieldOf(messages: string[]): string {
   const text = messages.join(' ');
-  const path = /^([A-Za-z_][\w.-]*):/.exec(text);
-  if (path) return path[1];
   const key = /Unrecognized key: "([^"]+)"/.exec(text);
-  return key?.[1] ?? 'body';
+  if (key) return key[1];
+  const path = /^([A-Za-z_][\w-]*)/.exec(text);
+  return path?.[1] ?? 'body';
 }
 
 @Catch(ThrottledException)
@@ -106,7 +106,7 @@ export class PublicAuthController {
   @Post('login')
   @HttpCode(200)
   async login(
-    @Body({ schema: loginRequest }) body: LoginRequest,
+    @Body({ schema: loginAuthRequest }) body: LoginAuthRequest,
     @Req() request: { ip?: string; headers?: CorrelationHeaders },
     @Res({ passthrough: true }) response: HttpResponse,
   ): Promise<unknown> {

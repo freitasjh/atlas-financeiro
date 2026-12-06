@@ -99,7 +99,7 @@ describe("RequireSession — redirect de super_admin para o control plane", () =
     // Boot pendurado de propósito: o teste controla a transição de sessão via
     // `signIn`, sem `init()` sobrescrevendo o estado.
     getSession.mockImplementation(() => new Promise(() => {}))
-    document.cookie = "pendingPasswordSetup=; Max-Age=0; Path=/"
+    document.cookie = "pendingAuthIntent=; Max-Age=0; Path=/"
     startLoading()
   })
 

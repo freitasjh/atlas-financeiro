@@ -33,13 +33,13 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: 85 entradas com token (não tautologia)', () => {
+  it('manifesto é real e auditável: 75 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBe(85)
+    expect(manifest.files.length).toBe(75)
     for (const pinned of [
-      'src/boot/auth-hash-bootstrap.ts',
-      'src/components/auth/SignupForm.tsx',
+      'src/routes/guards.tsx',
+      'src/components/auth/__tests__/signup-form.spec.tsx',
       'src/internal/data/internal-client.ts',
       'src/modules/accounts/service/accounts.service.ts',
       'src/lib/supabase.ts',
@@ -68,7 +68,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     expect(doc().includes('confinado a frontend/src/**')).toBe(false)
   })
 
-  it('httpMigratedToNest: 18 paths existem, sem token e fora do manifesto', () => {
+  it('httpMigratedToNest: 28 paths existem, sem token e fora do manifesto', () => {
     const raw = JSON.parse(readFileSync(frontendPath(DEBT_MANIFEST_PATH), 'utf8')) as {
       files: string[]
       httpMigratedToNest?: { path: string; motivo: string }[]
@@ -93,6 +93,16 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
       'src/modules/budgets/service/budgets.service.ts',
       'src/modules/budgets/pages/BudgetsScreen.tsx',
       'src/modules/budgets/service/__tests__/budgets.service.spec.ts',
+      'src/boot/__tests__/auth-hash-bootstrap.spec.ts',
+      'src/boot/auth-hash-bootstrap.ts',
+      'src/components/auth/SignupForm.tsx',
+      'src/components/shadcn/auth/forgot-password-form.test.tsx',
+      'src/components/shadcn/auth/forgot-password-form.tsx',
+      'src/lib/auth-hash-intent.ts',
+      'src/lib/pending-password-setup.ts',
+      'src/pages/SetPasswordPage.tsx',
+      'src/pages/__tests__/public-signup.spec.tsx',
+      'src/pages/__tests__/set-password-page-reload-fallback.spec.tsx',
     ])
     const token = 'supa' + 'base'
     for (const entry of migrated) {
@@ -109,7 +119,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
   it('debtHits acusa leak plantado fora do manifesto e não acusa arquivo pinado', () => {
     const token = 'supa' + 'base'
     const inside: FrontendFile[] = [
-      { abs: '/x/a.ts', rel: 'src/boot/auth-hash-bootstrap.ts', text: `from '${token}'` },
+      { abs: '/x/a.ts', rel: 'src/routes/guards.test.tsx', text: `from '${token}'` },
     ]
     const outside: FrontendFile[] = [
       { abs: '/x/b.ts', rel: 'src/modules/acme/leak.ts', text: `import { ${token} } from 'x'` },

@@ -119,7 +119,7 @@ describe('whenPlanIntentFull_thenScopedSubscriptionIsFree', () => {
     )
   })
 
-  it('router.tsx continua read-only contra o sha256 registrado (não HEAD)', () => {
+  it('CTA-13 — router.tsx comparado ao sha256 canônico do harness', () => {
     const report = JSON.parse(readFileSync(HARNESS, 'utf8')) as {
       e2e?: { guards?: { routerReadOnly?: { detail?: { currentSha256?: string } } } }
     }
@@ -128,6 +128,6 @@ describe('whenPlanIntentFull_thenScopedSubscriptionIsFree', () => {
     const actual = createHash('sha256')
       .update(readFileSync('frontend/src/router.tsx'))
       .digest('hex')
-    expect(actual, 'router.tsx divergiu do snapshot pré-ADR — escalar ao architect, nunca editar').toBe(expected)
+    expect(actual, 'router.tsx divergiu do snapshot — escalar ao architect').toBe(expected)
   })
 })

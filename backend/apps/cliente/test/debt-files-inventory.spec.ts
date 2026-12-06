@@ -58,14 +58,21 @@ const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/modules/budgets/service/budgets.service.ts',
   'src/modules/budgets/pages/BudgetsScreen.tsx',
   'src/modules/budgets/service/__tests__/budgets.service.spec.ts',
+  // auth-flows-nest: signup, recuperação, troca e ponte do fragmento.
+  'src/boot/__tests__/auth-hash-bootstrap.spec.ts',
+  'src/boot/auth-hash-bootstrap.ts',
+  'src/components/auth/SignupForm.tsx',
+  'src/components/shadcn/auth/forgot-password-form.test.tsx',
+  'src/components/shadcn/auth/forgot-password-form.tsx',
+  'src/lib/auth-hash-intent.ts',
+  'src/lib/pending-password-setup.ts',
+  'src/pages/SetPasswordPage.tsx',
+  'src/pages/__tests__/public-signup.spec.tsx',
+  'src/pages/__tests__/set-password-page-reload-fallback.spec.tsx',
 ];
 
 /** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
-const STILL_DEBT: readonly string[] = [
-  'src/components/shadcn/auth/forgot-password-form.tsx',
-  'src/internal/data/internal-client.ts',
-  'src/pages/SetPasswordPage.tsx',
-];
+const STILL_DEBT: readonly string[] = ['src/internal/data/internal-client.ts'];
 
 function readManifest(): DebtManifest {
   return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as DebtManifest;
@@ -79,13 +86,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (85 entradas + 6 saídas migradas + 18 HTTP Nest)', () => {
+describe('AUTH-13 — inventário de dívida honesto (75 entradas + 6 saídas auth + 28 HTTP Nest)', () => {
   it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(85);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(85);
+    expect(manifest.files).toHaveLength(75);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(75);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);

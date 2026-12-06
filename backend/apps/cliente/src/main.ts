@@ -12,15 +12,18 @@ async function bootstrap() {
   // nomeado acima dele — nunca o 413 cru do parser padrão.
   const adapter = new ExpressAdapter();
   const app = await NestFactory.create(AppModule, adapter, { bodyParser: false });
-  // Dev: Vite pode subir em qualquer porta se 5173 estiver ocupada.
-  // Produção: allowlist explícita (ajustar quando o domínio real for definido).
-  // CORS ANTES do parser/limite: o 413 convertido em 400 também leva ACAO.
+  // Dev: Vite pode subir em qualquer porta localhost se 5173 estiver ocupada.
+  // Produção: allowlist explícita (domínio real pendente de decisão humana).
+  // Nunca origin irrestrito — o cookie HttpOnly de `pendingAuthIntent` exige
+  // credentials:true com origem nomeada. CORS ANTES do parser/limite: o 413
+  // convertido em 400 também leva ACAO.
+  const productionOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
   app.enableCors({
     origin:
       process.env.NODE_ENV === 'production'
-        ? ['http://localhost:5173', 'http://127.0.0.1:5173']
-        : true,
-    credentials: false,
+        ? productionOrigins
+        : [/^http:\/\/localhost:\d+$/, ...productionOrigins],
+    credentials: true,
   });
   installOfxBodyLimit(adapter);
   app.useGlobalPipes(new StandardSchemaValidationPipe());

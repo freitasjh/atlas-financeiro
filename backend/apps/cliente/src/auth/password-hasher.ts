@@ -1,7 +1,14 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 /** OWASP: scrypt N=2^17, r=8, p=1, salt único de 16 bytes, sem dependência nova. */
-export const MIN_PASSWORD_LENGTH = 12;
+// D-09 (NIST SP 800-63B-4, 2026-12-06): 15..64 CODE POINTS, sem composição.
+// Node scrypt não impõe teto de 72 bytes; o limite abaixo é de política, não técnico.
+export const MIN_PASSWORD_LENGTH = 15;
+export const MAX_PASSWORD_LENGTH = 64;
+
+export function passwordCodePoints(password: string): number {
+  return [...password].length;
+}
 const LN = 17;
 const N = 1 << LN;
 const R = 8;
@@ -52,8 +59,11 @@ function derive(
 }
 
 function assertPasswordLength(password: string): void {
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres`);
+  const length = passwordCodePoints(password);
+  if (length < MIN_PASSWORD_LENGTH || length > MAX_PASSWORD_LENGTH) {
+    throw new Error(
+      `senha deve ter entre ${MIN_PASSWORD_LENGTH} e ${MAX_PASSWORD_LENGTH} caracteres`,
+    );
   }
 }
 
