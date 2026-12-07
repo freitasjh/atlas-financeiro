@@ -15,7 +15,8 @@ import {
   consumeRecoveryCode,
   normalizeRecoveryCode,
   readSessionIdFromAccessToken,
-} from "../internal-client"
+} from "../mfa-recovery-supabase"
+import { currentInternalTokens, setInternalTokens } from "../internal-http"
 
 function token(sessionId: string, aal: "aal1" | "aal2"): string {
   const payload = btoa(JSON.stringify({ sub: "u-1", session_id: sessionId, aal }))
@@ -50,6 +51,7 @@ describe("whenConsumeRuns_thenSessionIdComesFromJwtAndPromotionIsVerified", () =
 
   it("consome com o session_id do token e eleva somente após refreshSession", async () => {
     rpc.mockResolvedValue({ data: { ok: true, remaining: 9 }, error: null })
+    setInternalTokens({ access: "cp-access", refresh: "cp-refresh" })
 
     const outcome = await consumeRecoveryCode("ABCD-EFGH-IJKL-MNOP-QRST-UVWX")
 
@@ -59,6 +61,8 @@ describe("whenConsumeRuns_thenSessionIdComesFromJwtAndPromotionIsVerified", () =
     })
     expect(refreshSession).toHaveBeenCalledTimes(1)
     expect(outcome).toEqual({ ok: true, remaining: 9 })
+    // RF-11: o aal2 do Supabase não vira sessão do control-plane; re-login.
+    expect(currentInternalTokens()).toBeNull()
   })
 
   it("ok:false preserva attempts_remaining/retry_after_seconds sem refresh", async () => {

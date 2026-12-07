@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ShieldCheck } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/shadcn/ui/button"
 import { Card, CardContent } from "@/components/shadcn/ui/card"
@@ -21,6 +22,7 @@ import {
   consumeRecoveryCode,
   enrollInternalTotp,
   listInternalMfaFactors,
+  refreshInternalAccess,
   unenrollUnverifiedInternalTotpFactors,
   verifyInternalMfa,
   type InternalTotpEnrollment,
@@ -35,6 +37,7 @@ import {
   MFA_LOCKOUT_THRESHOLD,
   type MfaLockoutState,
 } from "@/internal/guard/operator-gate"
+import { INTERNAL_LOGIN_PATH } from "@/internal/guard/resolve-onboarding"
 import { useInternalOperator } from "@/internal/guard/use-internal-operator"
 import { InternalBlankLayout } from "@/internal/shell/internal-blank-layout"
 import { MfaRecoveryChallenge } from "@/internal/ui/mfa-recovery-challenge"
@@ -92,6 +95,9 @@ export function InternalMfaPage() {
   const [recoveryMode, setRecoveryMode] = useState(false)
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
   const [generatingCodes, setGeneratingCodes] = useState(false)
+  // Fator verificado, mas o refresh do access ainda não concluiu: a tela fica
+  // aberta e o shell não é liberado com token aal1.
+  const [refreshPending, setRefreshPending] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -131,9 +137,34 @@ export function InternalMfaPage() {
     navigate("/internal", { replace: true })
   }
 
+  /**
+   * Pós-verify com access já renovado. A lista de recuperação nasce pela Edge
+   * e aparece UMA vez; se o serviço não estiver disponível, o fator já
+   * verificado não prende o operador: avisa e conclui (dívida de RF-11).
+   */
+  const afterVerified = async () => {
+    if (enrollment !== null) {
+      setGeneratingCodes(true)
+      try {
+        const generated = await recoveryCodesService.generate()
+        if (!generated.ok) {
+          toast.warning(t("internalAdmin.mfa.recovery.enrollmentUnavailable"))
+        } else {
+          setRecoveryCodes([...generated.data.codes])
+          setRecoveryError(null)
+          setRecoveryDialogOpen(true)
+          return
+        }
+      } finally {
+        setGeneratingCodes(false)
+      }
+    }
+    await finish()
+  }
+
   const submit = async (value: string) => {
     if (factorId === null || challengeId === null) return
-    if (isMfaLockedOut(lockout, Date.now())) return
+    if (isMfaLockedOut(lockout, Date.now()) || refreshPending) return
     if (value.length !== CODE_LENGTH) return
 
     setPending(true)
@@ -155,30 +186,43 @@ export function InternalMfaPage() {
       }
 
       setLockout(registerMfaSuccess())
-
-      // Primeiro enrollment: a lista nasce pela Edge e aparece UMA vez. Sem ela
-      // o fluxo não conclui (RF-01/RF-04). Login com fator já verificado segue
-      // direto — nenhuma lista nova é gerada.
-      if (enrollment !== null) {
-        setGeneratingCodes(true)
-        try {
-          const generated = await recoveryCodesService.generate()
-          if (!generated.ok) {
-            setError(t("internalAdmin.mfa.recovery.enrollmentUnavailable"))
-            return
-          }
-          setRecoveryCodes([...generated.data.codes])
-          setRecoveryError(null)
-          setRecoveryDialogOpen(true)
-        } finally {
-          setGeneratingCodes(false)
-        }
+      setCode("")
+      if (result.refresh === "expired") {
+        reset()
+        navigate(INTERNAL_LOGIN_PATH, { replace: true })
+        return
+      }
+      if (result.refresh === "pending") {
+        setRefreshPending(true)
+        setError(t("internalAdmin.mfa.sessionRefreshPending"))
         return
       }
 
-      await finish()
+      await afterVerified()
     } catch {
       setError(t("internalAdmin.mfa.invalidCode", { value: MFA_LOCKOUT_THRESHOLD - lockout.failures }))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  /** Retry explícito do refresh: só libera a tela quando o access é renovado. */
+  const retryRefresh = async () => {
+    setPending(true)
+    try {
+      const outcome = await refreshInternalAccess()
+      if (outcome === "expired") {
+        reset()
+        navigate(INTERNAL_LOGIN_PATH, { replace: true })
+        return
+      }
+      if (outcome !== "ok") {
+        setError(t("internalAdmin.mfa.sessionRefreshPending"))
+        return
+      }
+      setRefreshPending(false)
+      setError(null)
+      await afterVerified()
     } finally {
       setPending(false)
     }
@@ -278,7 +322,7 @@ export function InternalMfaPage() {
                     value={code}
                     onChange={setCode}
                     onComplete={(value) => void submit(value)}
-                    disabled={pending || generatingCodes || locked}
+                    disabled={pending || generatingCodes || locked || refreshPending}
                     isInvalid={error !== null}
                     autoFocus
                   />
@@ -297,7 +341,18 @@ export function InternalMfaPage() {
                 </p>
               ) : null}
 
-              {!recoveryMode ? (
+              {refreshPending ? (
+                <Button
+                  type="button"
+                  className="min-h-11 w-full"
+                  disabled={pending}
+                  onClick={() => void retryRefresh()}
+                >
+                  {pending ? t("internalAdmin.actions.pending") : t("internalAdmin.mfa.retryRefresh")}
+                </Button>
+              ) : null}
+
+              {!recoveryMode && !refreshPending ? (
                 <Button
                   type="button"
                   className="min-h-11 w-full"
@@ -314,7 +369,7 @@ export function InternalMfaPage() {
                 onConsume={consumeRecoveryCode}
                 onSuccess={() => void finish()}
                 onOpenChange={setRecoveryMode}
-                disabled={pending || generatingCodes || locked}
+                disabled={pending || generatingCodes || locked || refreshPending}
               />
             </>
           ) : null}

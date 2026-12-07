@@ -20,6 +20,7 @@ export const databaseProvider = {
       schema: 'control_plane',
       role: 'control_plane_app_role',
       url,
+      pool,
       db,
       probe: async () => {
         let client;

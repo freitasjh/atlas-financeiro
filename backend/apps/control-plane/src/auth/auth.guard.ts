@@ -6,7 +6,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { buildJwtConfig } from './jwt-config';
+import { Reflector } from '@nestjs/core';
+import { ALLOW_MFA_PENDING_KEY } from './allow-mfa-pending.decorator';
+import { buildJwtKeyring } from './jwt-keyring';
 import {
   SESSION_STORE,
   assertSession,
@@ -18,10 +20,11 @@ import { verifyToken, type Principal } from './token-verifier';
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly config: ConfigService,
+    private readonly reflector: Reflector,
     @Inject(SESSION_STORE) private readonly sessions: SessionStore,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{
       headers: { authorization?: string };
       principal?: Principal;
@@ -33,12 +36,17 @@ export class AuthGuard implements CanActivate {
 
     let principal: Principal;
     try {
-      principal = verifyToken(header.slice(7), buildJwtConfig(this.config));
+      principal = verifyToken(header.slice(7), buildJwtKeyring(this.config));
     } catch {
       throw new UnauthorizedException();
     }
 
-    assertSession(principal, this.sessions);
+    const allowMfaPending =
+      this.reflector.getAllAndOverride<boolean>(ALLOW_MFA_PENDING_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true;
+    await assertSession(principal, this.sessions, { requireMfa: !allowMfaPending });
     request.principal = principal;
     return true;
   }

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { INTERNAL_MIGRATED_PATHS } from './support/internal-cutover';
 
 const ROOT = path.resolve(process.cwd(), '..');
 const AUTH_DIR = path.resolve(process.cwd(), 'apps/cliente/src/auth');
@@ -15,13 +16,23 @@ function authSources(): string {
 
 describe('auth-flows — invariantes de sessão e fronteira (RF-10/NFR-01/NFR-02)', () => {
   it('whenScryptAndRefreshInspected_thenFrozenParametersRemain', () => {
-    const hasher = readFileSync(path.join(AUTH_DIR, 'password-hasher.ts'), 'utf8');
+    // Q-02: a fonte única do hasher e do hash de refresh é libs/security; o
+    // app cliente mantém só a fachada e a persistência (sem duplicar formato).
+    const hasher = readFileSync(
+      path.resolve(process.cwd(), 'libs/security/src/password-hasher.ts'),
+      'utf8',
+    );
     expect(hasher).toContain('const LN = 17');
     expect(hasher).toContain('const R = 8');
     expect(hasher).toContain('const P = 1');
     expect(hasher).toContain('256 * 1024 * 1024');
+    const refreshPrimitives = readFileSync(
+      path.resolve(process.cwd(), 'libs/security/src/refresh-token.ts'),
+      'utf8',
+    );
+    expect(refreshPrimitives).toContain("createHash('sha256')");
     const refresh = readFileSync(path.join(AUTH_DIR, 'refresh-service.ts'), 'utf8');
-    expect(refresh).toContain("createHash('sha256')");
+    expect(refresh).toContain('@security/refresh-token');
     expect(refresh).toContain('revokeFamily');
     expect(refresh).toContain('revokeAllFamiliesForSub');
   });
@@ -64,13 +75,13 @@ describe('auth-flows — invariantes de sessão e fronteira (RF-10/NFR-01/NFR-02
       encoding: 'utf8',
     });
     const lines = diff.split('\n').map((line) => line.trim()).filter(Boolean);
-    // Única exceção autorizada: spec de regressão do guard interno ajustada
-    // para a ponte Nest (orquestrador 2026-12-06); código de internal/** segue congelado.
+    // Cutover declarado da fatia control-plane-auth-nest (RF-10/RF-11): só os
+    // paths da allow-list explícita de `internal/**` podem mudar; qualquer
+    // outro path de internal continua proibido (asserção preservada).
+    const internalCutover = new Set<string>(INTERNAL_MIGRATED_PATHS);
     expect(
       lines.some(
-        (line) =>
-          line.startsWith('frontend/src/internal/') &&
-          line !== 'frontend/src/internal/guard/password-change-reverification.spec.tsx',
+        (line) => line.startsWith('frontend/src/internal/') && !internalCutover.has(line),
       ),
     ).toBe(false);
     expect(lines.some((line) => /migrations\/00[1-9]_|migrations\/010_/.test(line))).toBe(false);

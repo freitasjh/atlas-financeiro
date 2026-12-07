@@ -86,13 +86,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (75 entradas + 6 saídas auth + 28 HTTP Nest)', () => {
+describe('AUTH-13 — inventário de dívida honesto (72 entradas + 6 saídas auth + 28 HTTP Nest)', () => {
   it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(75);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(75);
+    expect(manifest.files).toHaveLength(72);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(72);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);

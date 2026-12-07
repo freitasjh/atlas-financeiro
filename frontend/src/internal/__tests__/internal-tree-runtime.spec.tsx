@@ -11,7 +11,7 @@ import { RouterProvider, createMemoryRouter } from "react-router-dom"
 const h = vi.hoisted(() => {
   const verifyWire = vi.fn(async () => ({
     status: 200,
-    body: { is_operator: true, aal: "aal2", user_id: "u-1" },
+    body: { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" },
     failure: null,
   }))
   const sessionKey = vi.fn(async () => ({ userId: "u-1", aalKey: "aal2" as const }))

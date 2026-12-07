@@ -1,9 +1,10 @@
 /**
  * Guard do control plane `/internal/*` — decisão pura (SPEC §3–§4).
  *
- * A Edge `verify-operator` é a única fonte do veredito: nenhuma função deste
- * arquivo faz I/O, lê `profiles.role` ou decide por claim. `aalKey` participa
- * apenas da chave de cache, nunca de autorização.
+ * O control-plane é a única fonte do veredito (`GET /auth/session`): nenhuma
+ * função deste arquivo faz I/O, lê `profiles.role` ou decide por claim.
+ * `mfa` é a autoridade (Q-01) e `aalKey` participa apenas da chave de cache,
+ * nunca de autorização.
  */
 
 export const OPERATOR_GATE_STATES = [
@@ -105,6 +106,43 @@ export function verdictFromEdge(
 
 export function isGateState(value: string): value is OperatorGateState {
   return (OPERATOR_GATE_STATES as readonly string[]).includes(value)
+}
+
+/** Papel canônico do operador (RF-07): `super_admin`, nunca `superadmin`. */
+export const OPERATOR_ALLOWED_ROLES = ["super_admin"] as const
+
+/**
+ * Veredito de `GET /auth/session` (control-plane). `mfa` é a autoridade:
+ * `mfa:false` ⇒ `mfa-required` mesmo com `aal2` forjado no payload; papel
+ * fora da allowlist ⇒ `denied`; 401 ⇒ `unauthenticated`.
+ */
+export function verdictFromOperatorSession(
+  status: number | null,
+  body: unknown,
+  failure: GateFailure | null = null,
+): EdgeVerdict {
+  if (failure !== null) return errorVerdict(failure)
+  if (status === null) return errorVerdict("network")
+  if (status === 401) return { state: "unauthenticated", failure: null, userId: null }
+  if (status === 403) return { state: "denied", failure: null, userId: null }
+
+  if (status === 200) {
+    const record = asRecord(body)
+    if (record === null) return errorVerdict()
+    if (typeof record.id !== "string" || record.id.length === 0) return errorVerdict()
+    if (typeof record.role !== "string") return errorVerdict()
+    if (typeof record.mfa !== "boolean") return errorVerdict()
+    if (record.aal !== "aal1" && record.aal !== "aal2") return errorVerdict()
+    if (!(OPERATOR_ALLOWED_ROLES as readonly string[]).includes(record.role)) {
+      return { state: "denied", failure: null, userId: null }
+    }
+    if (record.mfa !== true || record.aal !== "aal2") {
+      return { state: "mfa-required", failure: null, userId: null }
+    }
+    return { state: "operator", failure: null, userId: record.id }
+  }
+
+  return errorVerdict()
 }
 
 export function gateStateFromLabel(label: string): OperatorGateDecision | null {

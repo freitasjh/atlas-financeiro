@@ -1,9 +1,17 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import {
+  decideRefreshTransition,
+  generateOpaqueRefresh,
+  hashRefreshToken,
+  type RefreshFailureReason,
+} from '@security/refresh-token';
 import { withClienteAppRole } from './cliente-app-role';
 import type { SecurityLogger } from './security-logger';
 
-export type RefreshFailureReason = 'invalid' | 'expired' | 'reuse' | 'family-revoked';
+export type { RefreshFailureReason };
+export { generateOpaqueRefresh, hashRefreshToken };
+
 
 export class RefreshError extends Error {
   readonly status = 401 as const;
@@ -24,14 +32,6 @@ export interface IssuedRefresh {
 }
 
 type RotationOutcome = { error: RefreshFailureReason } | { issued: IssuedRefresh };
-
-export function hashRefreshToken(opaque: string): string {
-  return createHash('sha256').update(opaque).digest('hex');
-}
-
-export function generateOpaqueRefresh(): string {
-  return randomBytes(32).toString('base64url');
-}
 
 /** Rotação atômica: ativo→usado; reuso de usado revoga a família inteira. */
 export class RefreshService {
@@ -76,13 +76,19 @@ export class RefreshService {
         [tokenHash],
       );
       const row = found.rows[0];
-      if (row === undefined) return { error: 'invalid' as const };
-      if (row.estado === 'usado' || row.estado === 'revogado') {
-        await revokeFamily(client, row.family_id);
-        return { error: row.estado === 'usado' ? ('reuse' as const) : ('family-revoked' as const) };
-      }
-      if (new Date(row.expira_em).getTime() <= Date.now()) {
-        return { error: 'expired' as const };
+      const transition = decideRefreshTransition({
+        found: row !== undefined,
+        estado: row?.estado,
+        expired:
+          row === undefined
+            ? false
+            : new Date(row.expira_em).getTime() <= Date.now(),
+      });
+      if (transition !== 'rotate') {
+        if (transition === 'reuse' || transition === 'family-revoked') {
+          await revokeFamily(client, row.family_id);
+        }
+        return { error: transition };
       }
 
       const rotated = await client.query(

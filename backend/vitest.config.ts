@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, 'libs/shared-contracts/src'),
+      '@security': path.resolve(__dirname, 'libs/security/src'),
     },
   },
   test: {

@@ -16,7 +16,8 @@
     "declaration": false,
     "baseUrl": ".",
     "paths": {
-      "@shared/*": ["libs/shared-contracts/src/*"]
+      "@shared/*": ["libs/shared-contracts/src/*"],
+      "@security/*": ["libs/security/src/*"]
     },
     "types": ["node"]
   },

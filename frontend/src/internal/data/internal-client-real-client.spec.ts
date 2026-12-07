@@ -14,14 +14,19 @@ import {
 } from "@/internal/guard/use-internal-operator"
 
 let spy: ReturnType<typeof vi.spyOn> | null = null
+let sessionSpy: ReturnType<typeof vi.spyOn> | null = null
 
 beforeEach(() => {
+  // Sessão legada presente: o caminho de RPC admin existe (dívida fora da fatia).
+  sessionSpy = vi
+    .spyOn(supabase.auth, "getSession")
+    .mockResolvedValue({ data: { session: { access_token: "legacy" } } } as never)
   useInternalOperator.getState().reset()
   configureOperatorRuntime({
     sessionKey: async () => ({ userId: "u-1", aalKey: "aal2" }),
     verify: async () => ({
       status: 200,
-      body: { is_operator: true, aal: "aal2", user_id: "u-1" },
+      body: { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" },
       failure: null,
     }),
   })
@@ -30,6 +35,8 @@ beforeEach(() => {
 afterEach(() => {
   spy?.mockRestore()
   spy = null
+  sessionSpy?.mockRestore()
+  sessionSpy = null
 })
 
 describe("whenRealClientIsUsed_thenRpcRunsWithoutTypeError", () => {

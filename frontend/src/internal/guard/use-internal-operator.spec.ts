@@ -10,7 +10,7 @@ import {
 
 const OPERATOR_WIRE: OperatorWireResult = {
   status: 200,
-  body: { is_operator: true, aal: "aal2", user_id: "u-1" },
+  body: { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" },
   failure: null,
 }
 
@@ -55,23 +55,35 @@ describe("whenVerificationRuns_thenStateFollowsTheEdge", () => {
   })
 
   it.each<[string, OperatorWireResult, OperatorGateState]>([
-    ["401", { status: 401, body: { is_operator: false }, failure: null }, "unauthenticated"],
+    ["401", { status: 401, body: {}, failure: null }, "unauthenticated"],
     [
-      "403 first-access",
-      { status: 403, body: { is_operator: false, error: "first-access" }, failure: null },
-      "first-access",
-    ],
-    [
-      "403 mfa-required",
-      { status: 403, body: { is_operator: false, error: "mfa-required" }, failure: null },
+      "200 mfa pendente",
+      {
+        status: 200,
+        body: { id: "u-1", role: "super_admin", mfa: false, aal: "aal1" },
+        failure: null,
+      },
       "mfa-required",
     ],
     [
-      "403 operator-inactive",
-      { status: 403, body: { is_operator: false, error: "operator-inactive" }, failure: null },
+      "200 aal2 forjado com mfa=false",
+      {
+        status: 200,
+        body: { id: "u-1", role: "super_admin", mfa: false, aal: "aal2" },
+        failure: null,
+      },
+      "mfa-required",
+    ],
+    [
+      "200 papel não permitido",
+      {
+        status: 200,
+        body: { id: "u-1", role: "admin", mfa: true, aal: "aal2" },
+        failure: null,
+      },
       "denied",
     ],
-    ["403 genérico", { status: 403, body: { is_operator: false }, failure: null }, "denied"],
+    ["403", { status: 403, body: {}, failure: null }, "denied"],
     ["timeout", { status: null, body: null, failure: "timeout" }, "error"],
   ])("desfecho %s ⇒ %s", async (_label, wire, expected) => {
     configureOperatorRuntime({ sessionKey: async () => SESSION, verify: async () => wire })
@@ -84,6 +96,17 @@ describe("whenVerificationRuns_thenStateFollowsTheEdge", () => {
     const state = await useInternalOperator.getState().verify({ force: true })
     expect(state).toBe("error")
     expect(useInternalOperator.getState().lastFailure).toBe("server")
+  })
+
+  it("sem sessão em memória ⇒ unauthenticated sem request ao servidor", async () => {
+    const verify = vi.fn(async () => OPERATOR_WIRE)
+    configureOperatorRuntime({
+      sessionKey: async () => ({ userId: null, aalKey: null }),
+      verify,
+    })
+    const state = await useInternalOperator.getState().verify({ force: true })
+    expect(state).toBe("unauthenticated")
+    expect(verify).not.toHaveBeenCalled()
   })
 })
 
@@ -179,7 +202,7 @@ describe("whenAGenerationIsStale_thenTheOldResponseIsDiscarded", () => {
       sessionKey: async () => SESSION,
       verify: async () => ({
         status: 200,
-        body: { is_operator: true, aal: "aal2", user_id: "u-2" },
+        body: { id: "u-2", role: "super_admin", mfa: true, aal: "aal2" },
         failure: null,
       }),
     })
@@ -198,7 +221,7 @@ describe("whenInvalidated_thenOneRevalidationRuns", () => {
   it("rótulo de gate mapeia o estado e dispara uma única revalidação", async () => {
     const verify = vi.fn(async () => ({
       status: 403,
-      body: { is_operator: false, error: "mfa-required" },
+      body: {},
       failure: null,
     }))
     configureOperatorRuntime({ sessionKey: async () => SESSION, verify })

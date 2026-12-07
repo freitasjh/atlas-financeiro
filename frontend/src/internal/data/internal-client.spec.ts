@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
+const { rpc, getSession } = vi.hoisted(() => ({ rpc: vi.fn(), getSession: vi.fn() }))
 
-vi.mock("@/lib/supabase", () => ({ supabase: { rpc } }))
+vi.mock("@/lib/supabase", () => ({ supabase: { rpc, auth: { getSession } } }))
 
 import {
   INTERNAL_READ_RPCS,
   INTERNAL_WRITE_RPCS,
   InternalGateDeniedError,
+  InternalLegacySessionError,
   InternalRpcNotAllowedError,
   mapInternalGateError,
   readInternalRpc,
@@ -23,7 +24,7 @@ import {
 
 const OPERATOR_WIRE: OperatorWireResult = {
   status: 200,
-  body: { is_operator: true, aal: "aal2", user_id: "u-1" },
+  body: { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" },
   failure: null,
 }
 
@@ -40,6 +41,11 @@ function configureOperator(wire: OperatorWireResult, verifySpy = vi.fn(async () 
   })
   return verifySpy
 }
+
+beforeEach(() => {
+  // Sessão legada de dados presente: o caminho de RPC admin segue vivo.
+  getSession.mockResolvedValue({ data: { session: { access_token: "legacy" } } })
+})
 
 describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
   beforeEach(() => {
@@ -71,6 +77,14 @@ describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
       writeInternalRpc("admin_grant_super_admin" as never),
     ).rejects.toBeInstanceOf(InternalRpcNotAllowedError)
 
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it("sem sessão legada ⇒ erro nomeado, sem request 401 garantido", async () => {
+    getSession.mockResolvedValueOnce({ data: { session: null } })
+    await expect(readInternalRpc("admin_count_tenants")).rejects.toBeInstanceOf(
+      InternalLegacySessionError,
+    )
     expect(rpc).not.toHaveBeenCalled()
   })
 })
@@ -126,12 +140,15 @@ describe("whenRpcReturnsGateError_thenLabelIsMapped", () => {
     expect(mapInternalGateError(null)).toBeNull()
   })
 
-  it("leitura com rótulo de gate ⇒ erro tipado e store invalidado", async () => {
+  it("leitura com rótulo de gate ⇒ erro tipado sem derrubar a sessão do operador", async () => {
     configureOperator(OPERATOR_WIRE)
+    await useInternalOperator.getState().verify({ force: true })
     rpc.mockResolvedValue({ data: null, error: { message: "mfa-required" } })
     const failure = await readInternalRpc("admin_count_tenants").catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(InternalGateDeniedError)
     expect((failure as InternalGateDeniedError).state).toBe("mfa-required")
+    // A RPC é Supabase (dívida); o veredito do operador é do control-plane.
+    expect(useInternalOperator.getState().state).toBe("operator")
   })
 
   it("erro de negócio continua sendo o erro original", async () => {

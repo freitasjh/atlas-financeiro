@@ -13,6 +13,7 @@ import {
   authFlowsSupabaseCalls,
   missingAuthFlowsSubstitutes,
 } from './support/auth-flows-governance';
+import { INTERNAL_MIGRATED_PATHS } from './support/internal-cutover';
 
 /**
  * RF-08 — legado protegido: só os paths da allow-list da migração podem mudar
@@ -87,6 +88,7 @@ const ALLOWED_MIGRATION_PATHS = [
   ...OFX_MIGRATED_PATHS,
   ...BUDGETS_MIGRATED_PATHS,
   ...AUTH_FLOWS_MIGRATED_PATHS,
+  ...INTERNAL_MIGRATED_PATHS,
 ];
 const LEGACY_TX_HTTP = path.join(
   ROOT,

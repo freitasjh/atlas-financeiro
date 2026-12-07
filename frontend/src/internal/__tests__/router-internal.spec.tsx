@@ -11,6 +11,7 @@ const {
   readInternalSession,
   getInternalAccessToken,
   subscribeInternalAuthState,
+  verifyInternalOperator,
   getSession,
 } = vi.hoisted(() => ({
   readInternalRpc: vi.fn(),
@@ -20,6 +21,7 @@ const {
   readInternalSession: vi.fn(async () => ({ userId: null, aalKey: null })),
   getInternalAccessToken: vi.fn(async () => null),
   subscribeInternalAuthState: vi.fn(() => () => {}),
+  verifyInternalOperator: vi.fn(async () => ({ status: 401, body: null, failure: null })),
   getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
 }))
 
@@ -45,6 +47,7 @@ vi.mock("@/internal/data/internal-client", () => ({
   readInternalSession,
   getInternalAccessToken,
   subscribeInternalAuthState,
+  verifyInternalOperator,
 }))
 
 import "@/i18n"

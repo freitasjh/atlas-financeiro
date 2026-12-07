@@ -1,40 +1,60 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Principal } from './token-verifier';
 
-/** A2: revogação e MFA explícitos. Adapter em memória = skeleton (sem DB). */
+/**
+ * A2/AUTH-08: revogação e MFA explícitos, assíncronos e DB-backed.
+ * O estado vive no schema control_plane; restart não perde revogação.
+ */
 export interface SessionStore {
-  isRevoked(jti: string | undefined): boolean;
-  revoke(jti: string): void;
-  hasMfa(sub: string): boolean;
-  enrollMfa(sub: string): void;
+  isRevoked(sub: string, jti: string | undefined): Promise<boolean>;
+  revoke(sub: string, jti: string, motivo?: string): Promise<void>;
+  /** Prova de MFA da SESSÃO (família do access `jti`), nunca só fator existente. */
+  hasMfa(sub: string, jti?: string): Promise<boolean>;
+  isActive(sub: string): Promise<boolean>;
 }
 
 export const SESSION_STORE = 'SESSION_STORE';
-export const MFA_REQUIRED_ROLES = ['superadmin'] as const;
+export const MFA_REQUIRED_ROLES = ['super_admin'] as const;
 
-export function createInMemorySessionStore(): SessionStore {
+/** Somente para testes: em produção a fábrica recusa o boot. */
+export function createInMemorySessionStore(): SessionStore & { enrollMfa(sub: string): void } {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('store de sessão em memória proibido em produção');
+  }
   const revoked = new Set<string>();
   const enrolled = new Set<string>();
   return {
-    isRevoked: (jti) => (jti ? revoked.has(jti) : false),
-    revoke: (jti) => {
+    isRevoked: async (_sub, jti) => (jti ? revoked.has(jti) : false),
+    revoke: async (_sub, jti) => {
       revoked.add(jti);
     },
-    hasMfa: (sub) => enrolled.has(sub),
+    hasMfa: async (sub) => enrolled.has(sub),
+    isActive: async () => true,
     enrollMfa: (sub) => {
       enrolled.add(sub);
     },
   };
 }
 
-export function assertSession(
+export interface AssertSessionOptions {
+  /** Rotas de bootstrap de MFA/sessão não exigem o segundo fator ainda. */
+  requireMfa?: boolean;
+}
+
+export async function assertSession(
   principal: Principal,
   sessions: SessionStore,
-): void {
-  if (sessions.isRevoked(principal.jti)) {
+  options: AssertSessionOptions = {},
+): Promise<void> {
+  const requireMfa = options.requireMfa ?? true;
+  if (await sessions.isRevoked(principal.sub, principal.jti)) {
     throw new ForbiddenException('sessão revogada');
   }
-  if (principal.mfa === true && !sessions.hasMfa(principal.sub)) {
+  if (!(await sessions.isActive(principal.sub))) {
+    throw new ForbiddenException('sessão inválida');
+  }
+  if (!requireMfa) return;
+  if (principal.mfa === true && !(await sessions.hasMfa(principal.sub, principal.jti))) {
     throw new ForbiddenException('MFA não concluído');
   }
   if (

@@ -1,17 +1,56 @@
 /**
- * Data client do control plane — porta única para o banco (SPEC §9, REQ-26..29).
+ * Data client do control plane.
  *
- * É o **único** importador de `@/lib/supabase` em `src/internal/**` (gate G-02).
- * Leituras e escritas passam por allowlist fechada; toda escrita revalida o
- * veredito de operador antes de tocar a RPC.
+ * Duas fronteiras convivem:
+ * - **Auth/sessão/MFA do operador** → control-plane Nest via `internal-http`
+ *   (contrato v1). Nenhuma chamada de auth do provedor legado neste caminho.
+ * - **RPCs admin** → Supabase (fora desta fatia, pinado como dívida) e
+ *   **recuperação** → `mfa-recovery-supabase.ts` (RF-11).
+ *
+ * A fachada exportada é estável: páginas e store continuam consumindo os
+ * mesmos nomes.
  */
 
 import { supabase } from "@/lib/supabase"
-import { gateStateFromLabel, type OperatorGateDecision } from "@/internal/guard/operator-gate"
+import {
+  gateStateFromLabel,
+  VERIFY_CLIENT_TIMEOUT_MS,
+  type GateFailure,
+  type OperatorGateDecision,
+} from "@/internal/guard/operator-gate"
 import { useInternalOperator } from "@/internal/guard/use-internal-operator"
-import { normalizeRecoveryCode, type RecoveryConsumeOutcome } from "./mfa-recovery-codes"
+import {
+  authFlowAckEnvelope,
+  operatorMfaChallengeEnvelope,
+  operatorMfaEnrollEnvelope,
+  operatorMfaFactorsEnvelope,
+  operatorMfaVerifyEnvelope,
+  operatorMfaVerifyRequest,
+  operatorSessionEnvelope,
+} from "@/contract/v1"
+import {
+  clearInternalTokens,
+  currentInternalTokens,
+  internalFetch,
+  internalJson,
+  INTERNAL_AUTH_ROUTES,
+  loginInternalOperator,
+  refreshInternalTokens,
+  subscribeInternalAuthState,
+} from "./internal-http"
+import {
+  consumeRecoveryCode,
+  hasSupabaseSession,
+  readSessionIdFromAccessToken,
+} from "./mfa-recovery-supabase"
+import {
+  readAalFromAccessToken,
+  readSubFromAccessToken,
+} from "./internal-token"
 
-export { normalizeRecoveryCode }
+export { normalizeRecoveryCode } from "./mfa-recovery-codes"
+export { consumeRecoveryCode, readSessionIdFromAccessToken }
+export { readAalFromAccessToken }
 
 export const INTERNAL_READ_RPCS = [
   "admin_list_tenants",
@@ -57,6 +96,19 @@ export class InternalGateDeniedError extends Error {
   }
 }
 
+/**
+ * RPC admin ainda depende da sessão legada de dados (fora desta fatia). Sem
+ * ela, o request seria 401 garantido: falha nomeada antes da rede.
+ */
+export class InternalLegacySessionError extends Error {
+  readonly code = "internal-legacy-session-required"
+
+  constructor(readonly rpcName: string) {
+    super(`internal-legacy-session-required: ${rpcName}`)
+    this.name = "InternalLegacySessionError"
+  }
+}
+
 interface RpcErrorLike {
   message?: unknown
   details?: unknown
@@ -97,6 +149,9 @@ interface RpcClient {
 }
 
 async function callRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
+  // RPCs admin continuam no Supabase (dívida fora desta fatia) e exigem a
+  // sessão legada; sem ela, não dispara request condenado a 401.
+  if (!(await hasSupabaseSession())) throw new InternalLegacySessionError(name)
   // Chamada **no objeto**: destacar o método (`const rpc = supabase.rpc`) perde
   // o `this` e o cliente lança `TypeError` antes de qualquer fetch (H3 P0).
   const client = supabase as unknown as RpcClient
@@ -104,7 +159,8 @@ async function callRpc(name: string, args: Record<string, unknown>): Promise<unk
   if (error !== null && error !== undefined) {
     const mapped = mapInternalGateError(error)
     if (mapped !== null) {
-      useInternalOperator.getState().invalidate(mapped)
+      // A sessão de dados (Supabase) não decide mais a sessão do operador
+      // (control-plane): erro de RPC vira erro da tela, sem invalidar o gate.
       throw new InternalGateDeniedError(mapped)
     }
     throw error instanceof Error ? error : new Error("internal-rpc-failed")
@@ -132,77 +188,58 @@ export async function writeInternalRpc<T = unknown>(
   return (await callRpc(name, args)) as T
 }
 
-// ============ 2. Sessão e auth do operador (GoTrue) ============
-// Fica neste arquivo porque ele é o **único** importador de `@/lib/supabase`
-// em `src/internal/**` (REQ-26). Nenhuma leitura de tabela acontece aqui.
+// ============ 2. Sessão e auth do operador (control-plane) ============
+// Access e refresh só em memória (`internal-http`); nada persistido.
 
 export interface InternalSessionSnapshot {
   userId: string | null
   aalKey: "aal1" | "aal2" | null
 }
 
-/** `aal` vem do payload do JWT de sessão — só compõe a chave de cache (REQ-10). */
-export function readAalFromAccessToken(token: string): "aal1" | "aal2" | null {
-  const payload = token.split(".")[1]
-  if (payload === undefined || payload.length === 0) return null
-  try {
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/")
-    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")
-    const decoded = JSON.parse(atob(padded)) as { aal?: unknown }
-    if (decoded.aal === "aal2") return "aal2"
-    if (decoded.aal === "aal1") return "aal1"
-    return null
-  } catch {
-    return null
-  }
-}
-
+/**
+ * Snapshot da sessão **em memória** para a chave de cache do gate
+ * (`userId:aalKey`). Não faz rede: sem token, devolve nulos.
+ */
 export async function readInternalSession(): Promise<InternalSessionSnapshot> {
-  const { data } = await supabase.auth.getSession()
-  const session = data.session
-  if (session === null) return { userId: null, aalKey: null }
+  const tokens = currentInternalTokens()
+  if (tokens === null) return { userId: null, aalKey: null }
   return {
-    userId: session.user.id,
-    aalKey: readAalFromAccessToken(session.access_token),
+    userId: readSubFromAccessToken(tokens.access),
+    aalKey: readAalFromAccessToken(tokens.access),
   }
 }
 
 export async function getInternalAccessToken(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
+  return currentInternalTokens()?.access ?? null
 }
 
 export async function signInInternalOperator(
   email: string,
   password: string,
 ): Promise<{ ok: boolean }> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
-  return { ok: error === null }
+  const result = await loginInternalOperator(email, password)
+  return { ok: result.ok }
 }
 
 export async function signOutInternalOperator(): Promise<void> {
-  await supabase.auth.signOut()
+  const tokens = currentInternalTokens()
+  try {
+    if (tokens !== null) {
+      // Best-effort: revoga família+jti no servidor; 401 persistente já limpa.
+      await internalFetch(INTERNAL_AUTH_ROUTES.logout, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ refreshToken: tokens.refresh }),
+      })
+    }
+  } catch {
+    // sem rede a sessão local é encerrada mesmo assim.
+  } finally {
+    clearInternalTokens()
+  }
 }
 
-/** Eventos de auth que mudam a chave de sessão e exigem novo veredito. */
-const INTERNAL_AUTH_EVENTS: ReadonlySet<string> = new Set([
-  "SIGNED_IN",
-  "SIGNED_OUT",
-  "TOKEN_REFRESHED",
-  "USER_UPDATED",
-])
-
-/**
- * Assina `onAuthStateChange` e chama `onChange` nos eventos que mudam a sessão.
- * O chamador deve deferir o trabalho (fora do callback do Supabase) para não
- * disputar o lock interno do GoTrue.
- */
-export function subscribeInternalAuthState(onChange: () => void): () => void {
-  const { data } = supabase.auth.onAuthStateChange((event) => {
-    if (INTERNAL_AUTH_EVENTS.has(event)) onChange()
-  })
-  return () => data.subscription.unsubscribe()
-}
+export { subscribeInternalAuthState }
 
 export interface InternalMfaFactor {
   id: string
@@ -211,20 +248,21 @@ export interface InternalMfaFactor {
 }
 
 export async function listInternalMfaFactors(): Promise<InternalMfaFactor[]> {
-  const { data, error } = await supabase.auth.mfa.listFactors()
-  if (error !== null) throw new Error("internal-mfa-list-failed")
-  const totp = data?.totp ?? []
-  return totp.map((factor) => ({
+  const result = await internalJson(operatorMfaFactorsEnvelope, INTERNAL_AUTH_ROUTES.mfaFactors, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+  })
+  if (!result.ok) throw new Error("internal-mfa-list-failed")
+  return result.data.data.map((factor) => ({
     id: factor.id,
     status: factor.status,
-    friendlyName: factor.friendly_name ?? null,
+    friendlyName: factor.friendlyName,
   }))
 }
 
 /**
- * Nome determinístico do fator TOTP do control plane. GoTrue recusa enroll com
- * `friendly_name` vazio (422 `mfa_factor_name_conflict`), então o nome nunca é
- * omitido — ver regra `regras/projetos/mfa-enroll-idempotente`.
+ * Nome determinístico do fator TOTP do operador. O backend decide o nome do
+ * fator; a constante permanece para consumidores/testes da fachada.
  */
 export const INTERNAL_TOTP_FRIENDLY_NAME = "Atlas Internal" as const
 
@@ -238,13 +276,17 @@ export class InternalMfaEnrollConflictError extends Error {
 }
 
 export async function unenrollInternalMfaFactor(factorId: string): Promise<void> {
-  const { error } = await supabase.auth.mfa.unenroll({ factorId })
-  if (error !== null && error !== undefined) throw new Error("internal-mfa-unenroll-failed")
+  const result = await internalJson(authFlowAckEnvelope, INTERNAL_AUTH_ROUTES.mfaUnenroll, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ factorId }),
+  })
+  if (!result.ok) throw new Error("internal-mfa-unenroll-failed")
 }
 
 /**
- * Descarta apenas fatores TOTP `unverified`. Fator `verified` exige aal2 no
- * GoTrue e nunca deve ser removido por limpeza de bootstrap.
+ * Descarta apenas fatores TOTP `unverified`. Fator `verified` exige o segundo
+ * fator e nunca deve ser removido por limpeza de bootstrap.
  */
 export async function unenrollUnverifiedInternalTotpFactors(
   factors?: readonly InternalMfaFactor[],
@@ -270,44 +312,30 @@ export interface InternalTotpEnrollment {
   uri: string
 }
 
-interface FactorNameConflictLike {
-  code?: unknown
-  message?: unknown
-}
-
-function isFactorNameConflict(error: unknown): boolean {
-  if (error instanceof InternalMfaEnrollConflictError) return true
-  if (typeof error !== "object" || error === null) return false
-  const record = error as FactorNameConflictLike
-  if (record.code === "mfa_factor_name_conflict") return true
-  return typeof record.message === "string" && record.message.includes("mfa_factor_name_conflict")
-}
-
 async function requestInternalTotpEnrollment(): Promise<InternalTotpEnrollment> {
-  const { data, error } = await supabase.auth.mfa.enroll({
-    factorType: "totp",
-    friendlyName: INTERNAL_TOTP_FRIENDLY_NAME,
+  const result = await internalJson(operatorMfaEnrollEnvelope, INTERNAL_AUTH_ROUTES.mfaEnroll, {
+    method: "POST",
+    headers: { Accept: "application/json" },
   })
-  if (error !== null && error !== undefined) {
-    if (isFactorNameConflict(error)) throw new InternalMfaEnrollConflictError()
-    throw error instanceof Error ? error : new Error("internal-mfa-enroll-failed")
+  if (!result.ok) {
+    // 409 = já existe fator (verificado ou corrida com o list do bootstrap).
+    if (result.status === 409) throw new InternalMfaEnrollConflictError()
+    throw new Error("internal-mfa-enroll-failed")
   }
-  if (data === null || data === undefined) throw new Error("internal-mfa-enroll-failed")
-  return { factorId: data.id, secret: data.totp.secret, uri: data.totp.uri }
+  return result.data.data
 }
 
 async function runInternalTotpEnrollment(): Promise<InternalTotpEnrollment> {
-  // GoTrue devolve `{ error }`; mocks/transport podem rejeitar. Ambos os
-  // formatos passam pelo mesmo detector, com no máximo 2 tentativas.
+  // Enroll é idempotente no backend (reusa unverified). Um 409 residual é
+  // tratado com no máximo 2 tentativas: limpar pendências e repetir 1x.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt === 1) {
-      // Fator criado entre o list do bootstrap e o POST: limpa e repete 1x.
       await unenrollUnverifiedInternalTotpFactors()
     }
     try {
       return await requestInternalTotpEnrollment()
     } catch (error) {
-      if (!isFactorNameConflict(error)) throw error
+      if (!(error instanceof InternalMfaEnrollConflictError)) throw error
     }
   }
   throw new InternalMfaEnrollConflictError()
@@ -317,8 +345,8 @@ let pendingInternalTotpEnrollment: Promise<InternalTotpEnrollment> | null = null
 
 /**
  * Singleflight: StrictMode (e qualquer chamador concorrente) compartilha o
- * mesmo POST /factors. Promessa é liberada no settle, antes do `.catch` do
- * chamador, de modo que o retry explícito sempre cria uma nova tentativa.
+ * mesmo POST. Promessa é liberada no settle, antes do `.catch` do chamador,
+ * de modo que o retry explícito sempre cria uma nova tentativa.
  */
 export function enrollInternalTotp(): Promise<InternalTotpEnrollment> {
   if (pendingInternalTotpEnrollment !== null) return pendingInternalTotpEnrollment
@@ -332,111 +360,116 @@ export function enrollInternalTotp(): Promise<InternalTotpEnrollment> {
 }
 
 export async function challengeInternalMfa(factorId: string): Promise<string> {
-  const { data, error } = await supabase.auth.mfa.challenge({ factorId })
-  if (error !== null || data === null) throw new Error("internal-mfa-challenge-failed")
-  return data.id
+  const result = await internalJson(
+    operatorMfaChallengeEnvelope,
+    INTERNAL_AUTH_ROUTES.mfaChallenge,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ factorId }),
+    },
+  )
+  if (!result.ok) throw new Error("internal-mfa-challenge-failed")
+  return result.data.data.challengeId
+}
+
+export type InternalRefreshOutcome = "ok" | "pending" | "expired"
+
+export interface InternalMfaVerifyResult {
+  ok: boolean
+  /** Estado do access pós-verify. Ausente em `ok:false`; `ok` por compat. */
+  refresh?: InternalRefreshOutcome
+}
+
+/**
+ * Renova o access após verify com **1 retry** em falha transitória. `pending`
+ * = fator verificado mas access ainda aal1 (a tela não pode liberar o shell);
+ * `expired` = refresh recusado, sessão limpa e login obrigatório.
+ */
+export async function refreshInternalAccess(): Promise<InternalRefreshOutcome> {
+  const first = await refreshInternalTokens()
+  if (first === "ok") return "ok"
+  if (first === "login-required") return "expired"
+  const retry = await refreshInternalTokens()
+  if (retry === "ok") return "ok"
+  return retry === "login-required" ? "expired" : "pending"
 }
 
 export async function verifyInternalMfa(input: {
   factorId: string
   challengeId: string
   code: string
-}): Promise<{ ok: boolean }> {
-  const { error } = await supabase.auth.mfa.verify({
-    factorId: input.factorId,
-    challengeId: input.challengeId,
-    code: input.code,
+}): Promise<InternalMfaVerifyResult> {
+  const body = operatorMfaVerifyRequest.safeParse(input)
+  if (!body.success) return { ok: false }
+  const result = await internalJson(operatorMfaVerifyEnvelope, INTERNAL_AUTH_ROUTES.mfaVerify, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body.data),
   })
-  return { ok: error === null }
+  if (!result.ok) return { ok: false }
+  // O access em memória ainda carrega aal1: o refresh reemite com o `mfa` do
+  // estado em DB (Q-01). O outcome é devolvido para a tela decidir: `pending`
+  // mantém a tela e força novo refresh; `expired` volta ao login.
+  return { ok: true, refresh: await refreshInternalAccess() }
 }
 
-// ============ 3. Códigos de recuperação (ADR-001, fallback aal1) ============
-// Único importador de `@/lib/supabase` da árvore (gate G-02). O consumo usa o
-// JWT aal1 corrente; a promoção a aal2 é confirmada SOMENTE depois do refresh.
+export interface OperatorWireResult {
+  status: number | null
+  body: unknown
+  failure: GateFailure | null
+}
 
-/** `session_id` do JWT — chave do grant one-shot (ADR §3.3, risco R1). */
-export function readSessionIdFromAccessToken(token: string): string | null {
-  const payload = token.split(".")[1]
-  if (payload === undefined || payload.length === 0) return null
+function parseJson(text: string): unknown {
+  if (text.length === 0) return null
   try {
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/")
-    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")
-    const decoded = JSON.parse(atob(padded)) as { session_id?: unknown }
-    return typeof decoded.session_id === "string" && decoded.session_id.length > 0
-      ? decoded.session_id
-      : null
+    return JSON.parse(text) as unknown
   } catch {
     return null
   }
 }
 
-interface ConsumeRpcRecord {
-  ok?: unknown
-  remaining?: unknown
-  error?: unknown
-  attempts_remaining?: unknown
-  retry_after_seconds?: unknown
-}
-
-function consumeFailure(record: ConsumeRpcRecord): RecoveryConsumeOutcome {
-  const label = typeof record.error === "string" && record.error.length > 0
-    ? record.error
-    : "mfa-recovery-code-invalid"
-  const outcome: {
-    ok: false
-    error: string
-    attempts_remaining?: number
-    retry_after_seconds?: number
-  } = { ok: false, error: label }
-  if (typeof record.attempts_remaining === "number") {
-    outcome.attempts_remaining = record.attempts_remaining
+/**
+ * `GET /auth/session` para o veredito do gate. Devolve o fio cru
+ * (status/body/failure) — a decisão continua pura em `operator-gate.ts`.
+ */
+async function requestOperatorSession(): Promise<OperatorWireResult> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), VERIFY_CLIENT_TIMEOUT_MS)
+  try {
+    const response = await internalFetch(INTERNAL_AUTH_ROUTES.session, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    })
+    const raw = parseJson(await response.text())
+    const parsed = operatorSessionEnvelope.safeParse(raw)
+    return {
+      status: response.status,
+      // O gate decide sobre a sessão, não sobre o envelope.
+      body: parsed.success ? parsed.data.data : raw,
+      failure: null,
+    }
+  } catch {
+    return {
+      status: null,
+      body: null,
+      failure: controller.signal.aborted ? "timeout" : "network",
+    }
+  } finally {
+    clearTimeout(timer)
   }
-  if (typeof record.retry_after_seconds === "number") {
-    outcome.retry_after_seconds = record.retry_after_seconds
-  }
-  return outcome
 }
 
 /**
- * Consome um código e renova a sessão. `ok:true` exige `aal==='aal2'` no token
- * renovado — sem isso, rótulo `mfa-recovery-aal-promotion-failed` e nenhuma
- * liberação de `/internal` (ADR §3.2, RF-05/RF-13).
+ * 403 pode ser MFA pendente com access aal1 (guard exige `mfa` para
+ * `super_admin`): 1 refresh + 1 retry antes de deixar o gate negar. 403 de
+ * papel ou sessão revogada continua 403 e vira `denied`.
  */
-export async function consumeRecoveryCode(code: string): Promise<RecoveryConsumeOutcome> {
-  const token = await getInternalAccessToken()
-  const sessionId = token === null ? null : readSessionIdFromAccessToken(token)
-  if (sessionId === null) return { ok: false, error: "mfa-recovery-session-mismatch" }
-
-  const { data, error } = await supabase.rpc("mfa_recovery_consume", {
-    p_code: normalizeRecoveryCode(code),
-    p_session_id: sessionId,
-  })
-  if (error !== null && error !== undefined) {
-    const message = (error as { message?: unknown }).message
-    return {
-      ok: false,
-      error: typeof message === "string" && message.length > 0
-        ? message
-        : "mfa-recovery-code-invalid",
-    }
-  }
-  if (typeof data !== "object" || data === null) {
-    return { ok: false, error: "mfa-recovery-code-invalid" }
-  }
-  const record = data as ConsumeRpcRecord
-  if (record.ok !== true || typeof record.remaining !== "number") return consumeFailure(record)
-
-  try {
-    const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession()
-    if (refreshError !== null && refreshError !== undefined) {
-      return { ok: false, error: "mfa-recovery-aal-promotion-failed" }
-    }
-    const accessToken = refreshed?.session?.access_token ?? null
-    if (accessToken === null || readAalFromAccessToken(accessToken) !== "aal2") {
-      return { ok: false, error: "mfa-recovery-aal-promotion-failed" }
-    }
-    return { ok: true, remaining: record.remaining }
-  } catch {
-    return { ok: false, error: "mfa-recovery-aal-promotion-failed" }
-  }
+export async function verifyInternalOperator(): Promise<OperatorWireResult> {
+  const first = await requestOperatorSession()
+  if (first.status !== 403) return first
+  const refreshed = await refreshInternalTokens()
+  if (refreshed !== "ok") return first
+  return requestOperatorSession()
 }

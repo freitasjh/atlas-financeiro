@@ -4,6 +4,7 @@ import {
   INITIAL_MFA_LOCKOUT,
   MFA_LOCKOUT_MS,
   MFA_LOCKOUT_THRESHOLD,
+  OPERATOR_ALLOWED_ROLES,
   OPERATOR_CACHE_TTL_MS,
   OPERATOR_GATE_STATES,
   VERIFY_CLIENT_TIMEOUT_MS,
@@ -14,6 +15,7 @@ import {
   registerMfaFailure,
   registerMfaSuccess,
   verdictFromEdge,
+  verdictFromOperatorSession,
 } from "./operator-gate"
 
 const OPERATOR_BODY = { is_operator: true, aal: "aal2", user_id: "u-1" } as const
@@ -204,5 +206,64 @@ describe("whenGateLabelArrives_thenItMapsToState", () => {
       "denied",
       "error",
     ])
+  })
+})
+
+describe("whenControlPlaneSessionResponds_thenMfaIsTheAuthority", () => {
+  const SESSION = { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" } as const
+
+  it("papel canônico é super_admin", () => {
+    expect(OPERATOR_ALLOWED_ROLES).toEqual(["super_admin"])
+  })
+
+  it("200 com mfa/aal2/super_admin ⇒ operator", () => {
+    expect(verdictFromOperatorSession(200, SESSION)).toEqual({
+      state: "operator",
+      failure: null,
+      userId: "u-1",
+    })
+  })
+
+  it("401 ⇒ unauthenticated; 403 ⇒ denied", () => {
+    expect(verdictFromOperatorSession(401, {}).state).toBe("unauthenticated")
+    expect(verdictFromOperatorSession(403, {}).state).toBe("denied")
+  })
+
+  it("mfa=false ⇒ mfa-required mesmo com aal2 no corpo", () => {
+    expect(verdictFromOperatorSession(200, { ...SESSION, mfa: false, aal: "aal2" }).state).toBe(
+      "mfa-required",
+    )
+    expect(verdictFromOperatorSession(200, { ...SESSION, mfa: false, aal: "aal1" }).state).toBe(
+      "mfa-required",
+    )
+  })
+
+  it("mfa=true com aal1 ⇒ mfa-required (não promove por claim isolada)", () => {
+    expect(verdictFromOperatorSession(200, { ...SESSION, aal: "aal1" }).state).toBe("mfa-required")
+  })
+
+  it("papel fora da allowlist ⇒ denied", () => {
+    expect(verdictFromOperatorSession(200, { ...SESSION, role: "admin" }).state).toBe("denied")
+  })
+
+  it("corpo incompleto ⇒ error, nunca operator", () => {
+    for (const body of [
+      null,
+      {},
+      { ...SESSION, id: "" },
+      { ...SESSION, role: 1 },
+      { ...SESSION, mfa: "true" },
+      { ...SESSION, aal: "aal3" },
+    ]) {
+      expect(verdictFromOperatorSession(200, body).state).toBe("error")
+    }
+  })
+
+  it("falha de transporte vira error nomeado", () => {
+    expect(verdictFromOperatorSession(null, null, "timeout")).toEqual({
+      state: "error",
+      failure: "timeout",
+      userId: null,
+    })
   })
 })

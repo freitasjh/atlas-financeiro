@@ -96,7 +96,7 @@ describe("whenHealthIsMeasured_thenItIsClientObservedNotFabricated", () => {
       sessionKey: async () => ({ userId: "u-1", aalKey: "aal2" }),
       verify: async () => ({
         status: 200,
-        body: { is_operator: true, aal: "aal2", user_id: "u-1" },
+        body: { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" },
         failure: null,
       }),
     })

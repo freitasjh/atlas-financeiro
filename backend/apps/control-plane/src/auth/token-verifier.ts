@@ -1,69 +1,61 @@
-import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
-
-export type JwtAlgorithm = 'ES256' | 'RS256' | 'HS256';
-
-export interface JwtConfig {
-  algorithm: JwtAlgorithm;
-  issuer: string;
-  audience: string;
-  privateKey?: string;
-  secret?: string;
-  context?: 'cliente' | 'control-plane';
-}
+import { deriveAal, type Aal } from '@security/session-claims';
+import {
+  AUTH_CONTEXT,
+  publicKeyOf,
+  type JwtKeyring,
+} from './jwt-keyring';
 
 export interface Principal {
   sub: string;
   role: string;
   context: 'cliente' | 'control-plane';
   jti?: string;
+  /** Autoridade de MFA (Q-01). */
   mfa: boolean;
+  /** Derivado de `mfa`; nunca lido como autoridade do payload. */
+  aal: Aal;
 }
 
-/** S1: RS256/ES256 preferido; HS256 só com segredo >= 256 bits. `none` nunca. */
-export function validateJwtConfig(config: JwtConfig): void {
-  if (!config.issuer || !config.audience) {
+/** Header `kid` obrigatório: token sem `kid` ou com `kid` desconhecido ⇒ erro genérico. */
+export function readKid(token: string): string | undefined {
+  const header = token.split('.')[0];
+  if (header === undefined || header.length === 0) return undefined;
+  try {
+    const decoded = JSON.parse(Buffer.from(header, 'base64url').toString('utf8')) as {
+      kid?: unknown;
+    };
+    return typeof decoded.kid === 'string' && decoded.kid.length > 0 ? decoded.kid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function validateJwtKeyring(keyring: JwtKeyring): void {
+  if (!keyring.issuer || !keyring.audience) {
     throw new Error('issuer e audience são obrigatórios');
   }
-  if (config.algorithm === 'HS256') {
-    const secret = config.secret ?? '';
-    if (Buffer.byteLength(secret, 'utf8') < 32) {
-      throw new Error('segredo HS256 deve ter pelo menos 256 bits');
-    }
-    return;
-  }
-  if (!config.privateKey) {
-    throw new Error('chave privada obrigatória para assinatura assimétrica');
-  }
-  try {
-    createPrivateKey(config.privateKey);
-  } catch {
-    throw new Error('chave privada inválida');
+  if (!keyring.keys.has(keyring.activeKid)) {
+    throw new Error('chave JWT ativa ausente no mapa');
   }
 }
 
-export function verifyToken(token: string, config: JwtConfig): Principal {
-  validateJwtConfig(config);
+export function verifyToken(token: string, keyring: JwtKeyring): Principal {
+  validateJwtKeyring(keyring);
+  const kid = readKid(token);
+  if (kid === undefined || !keyring.keys.has(kid)) {
+    throw new Error('token inválido');
+  }
 
-  const verifyOptions: {
-    algorithms: JwtAlgorithm[];
-    issuer: string;
-    audience: string;
-    clockTolerance: number;
-  } = {
-    algorithms: [config.algorithm],
-    issuer: config.issuer,
-    audience: config.audience,
-    clockTolerance: 0,
-  };
-
-  const service =
-    config.algorithm === 'HS256'
-      ? new JwtService({ secret: config.secret, verifyOptions })
-      : new JwtService({
-          publicKey: createPublicKey(config.privateKey as string),
-          verifyOptions,
-        });
+  const service = new JwtService({
+    publicKey: publicKeyOf(keyring, kid),
+    verifyOptions: {
+      algorithms: ['ES256'],
+      issuer: keyring.issuer,
+      audience: keyring.audience,
+      clockTolerance: 0,
+    },
+  });
 
   let payload: Record<string, unknown>;
   try {
@@ -75,14 +67,18 @@ export function verifyToken(token: string, config: JwtConfig): Principal {
   if (typeof payload.sub !== 'string' || typeof payload.role !== 'string') {
     throw new Error('claims obrigatórias ausentes');
   }
+  // Defesa em profundidade: iss/aud primários já foram checados no verify.
+  if (payload.context !== AUTH_CONTEXT) {
+    throw new Error('token inválido');
+  }
 
+  const mfa = payload.mfa === true;
   return {
     sub: payload.sub,
     role: payload.role,
-    context:
-      config.context ??
-      (config.audience.includes('control-plane') ? 'control-plane' : 'cliente'),
+    context: AUTH_CONTEXT,
     jti: typeof payload.jti === 'string' ? payload.jti : undefined,
-    mfa: payload.mfa === true,
+    mfa,
+    aal: deriveAal(mfa),
   };
 }

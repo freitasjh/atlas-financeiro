@@ -5,11 +5,10 @@
  *   1. `window.focus` e `visibilitychange → visible` — forçados quando passou
  *      mais de `FOCUS_REVALIDATE_MIN_INTERVAL_MS` desde o último veredito **ou**
  *      o estado não é `operator`.
- *   2. `onAuthStateChange` (`SIGNED_IN`/`SIGNED_OUT`/`TOKEN_REFRESHED`/
- *      `USER_UPDATED`) ⇒ `reset()` + `verify()`.
+ *   2. Evento local de auth (`login`/`logout`) ⇒ `reset()` + `verify()`.
  *   3. TTL expirado em navegação/nova montagem ⇒ `verify({ force: true })`.
  *
- * Navegar com veredito quente (dentro do TTL) **não** chama a Edge.
+ * Navegar com veredito quente (dentro do TTL) **não** chama a sessão.
  */
 
 import { useEffect } from "react"
@@ -74,7 +73,7 @@ export function useOperatorRevalidation(): void {
   }, [location.pathname])
 
   // Troca de sessão: reset + verify. O trabalho é deferido para fora do
-  // callback do Supabase (evita disputar o lock do GoTrue).
+  // callback do cliente HTTP (não bloqueia o listener).
   useEffect(
     () =>
       subscribeOperatorAuth(() => {

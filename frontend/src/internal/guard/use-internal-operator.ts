@@ -4,7 +4,7 @@ import {
   gateStateFromLabel,
   isFresh,
   isGateState,
-  verdictFromEdge,
+  verdictFromOperatorSession,
   type GateFailure,
   type OperatorGateState,
   type SessionKey,
@@ -19,7 +19,7 @@ export interface OperatorWireResult {
 
 /**
  * Dependências do store: o serviço HTTP e a chave da sessão são injetados pela
- * árvore interna (E8). O store não fala com `supabase` diretamente.
+ * árvore interna (E8). O store não fala com o cliente de dados diretamente.
  *
  * `subscribeAuth` é opcional: quando presente, a árvore assina
  * `onAuthStateChange` para forçar `reset()` + `verify()` em troca de sessão.
@@ -43,7 +43,7 @@ export function setOperatorClock(next: () => number): void {
 }
 
 /**
- * Assina a troca de sessão do Supabase (via runtime). Sem runtime ou sem
+ * Assina a troca de sessão do control-plane (via runtime). Sem runtime ou sem
  * `subscribeAuth`, devolve um `unsubscribe` inerte — nunca lança.
  */
 export function subscribeOperatorAuth(onChange: () => void): () => void {
@@ -102,6 +102,19 @@ export const useInternalOperator = create<InternalOperatorStore>()((set, get) =>
       if (generation !== get().generation) return get().state
     }
 
+    // Sem sessão em memória (login nunca feito, F5 ou logout), a sessão do
+    // servidor só responderia 401: o estado é `unauthenticated` sem request.
+    if (session.userId === null) {
+      set({
+        state: "unauthenticated",
+        userId: null,
+        aalKey: null,
+        checkedAt: clock(),
+        lastFailure: null,
+      })
+      return "unauthenticated"
+    }
+
     let wire: OperatorWireResult
     try {
       wire = await runtime.verify()
@@ -110,7 +123,7 @@ export const useInternalOperator = create<InternalOperatorStore>()((set, get) =>
     }
     if (generation !== get().generation) return get().state
 
-    const verdict = verdictFromEdge(wire.status, wire.body, wire.failure)
+    const verdict = verdictFromOperatorSession(wire.status, wire.body, wire.failure)
     if (
       verdict.state === "operator" &&
       session.userId !== null &&
