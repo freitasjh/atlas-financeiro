@@ -7,7 +7,7 @@
  */
 
 import { resolveSupabaseConfig } from "@/lib/supabase-env"
-import { getInternalAccessToken } from "./internal-client"
+import { getSupabaseAccessToken } from "./mfa-recovery-supabase"
 import type { RecoveryCodesList, RecoveryStatus } from "./mfa-recovery-codes"
 
 export const RECOVERY_CODES_FUNCTION_PATH = "/functions/v1/mfa-recovery-codes"
@@ -147,5 +147,5 @@ const RECOVERY_CONFIG = resolveSupabaseConfig({
 export const recoveryCodesService: RecoveryCodesService = createRecoveryCodesService({
   baseUrl: RECOVERY_CONFIG.url,
   anonKey: RECOVERY_CONFIG.anonKey,
-  getAccessToken: getInternalAccessToken,
+  getAccessToken: getSupabaseAccessToken,
 })

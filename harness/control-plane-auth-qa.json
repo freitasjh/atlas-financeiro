@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "demand": "control-plane-auth-nest-qa-AF-8",
+  "agent": "qa-engineer",
+  "phase": "Testing",
+  "gitSha": "e6e2adb863357336990e0a95951781bbb247846c",
+  "commands": [
+    {
+      "cmd": "cd backend && npm run test:run",
+      "exitCode": 0,
+      "durationMs": 22620,
+      "stdoutHash": "sha256:dce41933281c86367198de383d8a43ed9e19a7438d2b1151e24af114e556ba29"
+    },
+    {
+      "cmd": "cd backend && npm run test:gate",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:3f46ec3ca674b7b68a70082ff91418e50741c4613059dd1def43215750c00102"
+    },
+    {
+      "cmd": "cd backend && npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:de3cfd13040f27f1b14796bbcb9365a723e0ec69444667ea1490f660810d7b42"
+    },
+    {
+      "cmd": "cd backend && npm run build",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:d99129ace2bc17763f8cdcefecebff7f355d0486e37e9efaed59432db86f0cdb"
+    },
+    {
+      "cmd": "npm run test:run",
+      "exitCode": 0,
+      "durationMs": 79120,
+      "stdoutHash": "sha256:5048b6d13ff50b51dcbc543b2e75cdf8fb494f679ea25611a59027c2cf114188"
+    },
+    {
+      "cmd": "npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:add9f54e689e8441c68bade26a35246f0199fe868577e07a34c1ce1e3a6079b0"
+    },
+    {
+      "cmd": "npm run check:internal",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:238e424535601a48607ae80de9dc7445fd1b72d6eeed7c7b46b13b6be83d0a86"
+    }
+  ],
+  "counts": {
+    "unit": { "passed": 933, "failed": 0, "skipped": 2 },
+    "it": { "passed": 33, "failed": 0, "skipped": 0 },
+    "frontend": { "passed": 1917, "failed": 0, "skipped": 0 }
+  },
+  "e2e": {
+    "label": "prova local E1 — chrome-devtools em dev, nao E2; re-check CORS sem proxy",
+    "environment": "frontend :5173 com VITE_CONTROL_PLANE_URL=http://localhost:3002 e vite.config.ts padrao (sem harness/qa-cp8-vite.config.ts); control-plane :3002 com enableCors(corsOptions())",
+    "cors_recheck": {
+      "preflight": "OPTIONS /auth/login com Origin http://localhost:5173 => 204; access-control-allow-origin: http://localhost:5173; access-control-allow-credentials: true",
+      "responses": "POST /auth/login 200, GET /auth/session 200/304, POST /auth/refresh 401 apos logout — todos com ACAO exato e ACAC true",
+      "console": "0 mensagem 'blocked by CORS policy' / 'Failed to fetch'; console 0 ERROR/WARN em pagina limpa",
+      "cookies": "sem cookie de sessao por design (access/refresh em memoria; internal-http usa credentials:'omit'); CORS credentials:true nao introduziu bloqueio nem Set-Cookie inesperado",
+      "producao": "corsOrigins() usa somente CONTROL_PLANE_CORS_ORIGINS em NODE_ENV=production e filtra '*'; allowlist dev explicita localhost/127.0.0.1:5173"
+    },
+    "fluxo": [
+      "login => /auth/login 200 e /auth/session 200 com mfa:false, aal:'aal1'",
+      "TOTP verify 200 + refresh 200 + session 200 com mfa:true, aal:'aal2'",
+      "logout 200; refresh manual com token antigo => 401 operator-refresh-family-revoked (com ACAO/ACAC)",
+      "pagina limpa: 0 401/403/500; 375 sw=375 e 1280 sw=1280"
+    ],
+    "veredito_parcial": "READY_FOR_P5"
+  },
+  "frontend_evidence": {
+    "stories": ["re-check CORS control-plane-auth-nest e cadeia aal1->TOTP->aal2->logout sem proxy"],
+    "screenshots": [
+      "harness/cp-cors-01-aal2-375.png",
+      "harness/cp-cors-02-aal2-1280.png",
+      "harness/cp-qa8-01-aal1-challenge-1280.png",
+      "harness/cp-qa8-02-enroll-recovery-warning-aal2-1280.png",
+      "harness/cp-qa8-03-aal2-shell-1280.png",
+      "harness/cp-qa8-04-aal2-shell-375.png"
+    ],
+    "a11y": { "violations": 0 }
+  },
+  "evaluation": {
+    "telas": "ok: 375/1280 sem overflow; console limpo; sem bloqueio CORS",
+    "negocio": "ok: cadeia completa aal1->aal2->logout/revogacao sem proxy; achado MEDIO de CORS fechado",
+    "logica": "ok: allowlist dev explicita e producao somente por env; golden D-07 BLOQUEADO e E2 aberto; nenhuma frase de isolamento em producao",
+    "perf": "n-a"
+  },
+  "brainStore": ["sessoes/atlas-financeiro/2026-12-06-control-plane-auth-nest-qa-r2"],
+  "cleanup": {
+    "ports": ["5173"],
+    "note": "operador descartavel qa8cors@atlas.test removido; frontend :5173 encerrado por PID; control-plane :3002 preservado; proxy de harness qa-cp8-vite.config.ts removido; abas chrome-devtools navegadas para about:blank",
+    "operators_removed": true
+  },
+  "selfReported": true
+}

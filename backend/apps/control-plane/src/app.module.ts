@@ -4,12 +4,14 @@ import { AuthModule } from './auth/auth.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { OperatorAuthModule } from './operator-auth/operator-auth.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ ignoreEnvFile: true }),
     DatabaseModule,
     AuthModule,
+    OperatorAuthModule,
     HealthModule,
     ContractsModule,
   ],

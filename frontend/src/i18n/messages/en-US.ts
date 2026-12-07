@@ -2134,6 +2134,8 @@ const enUS = {
       lockedCountdown: 'Locked. Try again in {{seconds}}s.',
       unavailable: 'Could not start the verification. Reload and try again.',
       retry: 'Reload and try again',
+      sessionRefreshPending: 'Code confirmed, but the session has not been renewed yet. Try again.',
+      retryRefresh: 'Try again',
       recovery: {
         enrollTitle: 'Save your recovery codes',
         enrollHint:

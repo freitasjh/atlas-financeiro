@@ -10,6 +10,7 @@ const {
   unenrollUnverifiedInternalTotpFactors,
   challengeInternalMfa,
   verifyInternalMfa,
+  refreshInternalAccess,
   consumeRecoveryCode,
   recoveryCodesService,
 } = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ const {
   unenrollUnverifiedInternalTotpFactors: vi.fn(),
   challengeInternalMfa: vi.fn(),
   verifyInternalMfa: vi.fn(),
+  refreshInternalAccess: vi.fn(),
   consumeRecoveryCode: vi.fn(),
   recoveryCodesService: {
     generate: vi.fn(),
@@ -32,10 +34,14 @@ vi.mock("@/internal/data/internal-client", () => ({
   unenrollUnverifiedInternalTotpFactors,
   challengeInternalMfa,
   verifyInternalMfa,
+  refreshInternalAccess,
   consumeRecoveryCode,
 }))
 
 vi.mock("@/internal/data/mfa-recovery-codes.service", () => ({ recoveryCodesService }))
+
+const { toastWarning } = vi.hoisted(() => ({ toastWarning: vi.fn() }))
+vi.mock("sonner", () => ({ toast: { warning: toastWarning } }))
 
 const RECOVERY_CODES = Array.from(
   { length: 10 },
@@ -55,6 +61,7 @@ function renderPage() {
       <Routes>
         <Route path="/internal/mfa" element={<InternalMfaPage />} />
         <Route path="/internal" element={<div data-testid="home" />} />
+        <Route path="/internal/login" element={<div data-testid="login" />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -91,7 +98,9 @@ beforeEach(() => {
   unenrollUnverifiedInternalTotpFactors.mockReset()
   challengeInternalMfa.mockReset()
   verifyInternalMfa.mockReset()
+  refreshInternalAccess.mockReset()
   consumeRecoveryCode.mockReset()
+  toastWarning.mockReset()
   recoveryCodesService.generate.mockReset()
   recoveryCodesService.status.mockReset()
   recoveryCodesService.regenerate.mockReset()
@@ -106,6 +115,7 @@ beforeEach(() => {
   unenrollUnverifiedInternalTotpFactors.mockResolvedValue(undefined)
   challengeInternalMfa.mockResolvedValue("ch-1")
   verifyInternalMfa.mockResolvedValue({ ok: false })
+  refreshInternalAccess.mockResolvedValue("ok")
 
   useInternalOperator.setState({
     state: "mfa-required",
@@ -266,22 +276,32 @@ describe("whenCodeIsCorrect_thenSessionResetsAndEntersHome", () => {
     expect(await screen.findByTestId("home")).toBeTruthy()
   })
 
-  it("fator verificado navega direto, sem lista nova", async () => {
+  it("fator verificado ainda exige TOTP da sessão, sem lista nova", async () => {
     listInternalMfaFactors.mockResolvedValue([
       { id: "ok", status: "verified", friendlyName: "Atlas Internal" },
     ])
-    verifyInternalMfa.mockResolvedValue({ ok: true })
+    verifyInternalMfa.mockResolvedValue({ ok: true, refresh: "ok" })
     renderPage()
     await screen.findByText(/código de 6 dígitos/i)
+
+    // Novo contrato: fator verificado não promove a sessão (login é aal1);
+    // o código TOTP continua obrigatório e nada navega antes dele.
+    expect(screen.queryByTestId("home")).toBeNull()
+    expect(challengeInternalMfa).toHaveBeenCalledWith("ok")
 
     fillCode("654321")
 
     expect(await screen.findByTestId("home")).toBeTruthy()
+    expect(verifyInternalMfa).toHaveBeenCalledWith({
+      factorId: "ok",
+      challengeId: "ch-1",
+      code: "654321",
+    })
     expect(recoveryCodesService.generate).not.toHaveBeenCalled()
   })
 
-  it("falha na geração não libera /internal", async () => {
-    verifyInternalMfa.mockResolvedValue({ ok: true })
+  it("falha na geração não prende o operador: aviso + shell liberado", async () => {
+    verifyInternalMfa.mockResolvedValue({ ok: true, refresh: "ok" })
     recoveryCodesService.generate.mockResolvedValue({
       ok: false,
       error: "mfa-recovery-active-set-conflict",
@@ -292,8 +312,55 @@ describe("whenCodeIsCorrect_thenSessionResetsAndEntersHome", () => {
 
     fillCode("654321")
 
-    expect(await screen.findByRole("alert")).toBeTruthy()
+    // O fator já foi verificado: o serviço de recuperação (dívida de RF-11)
+    // não pode bloquear a entrada. Aviso nomeado + navegação.
+    expect(await screen.findByTestId("home")).toBeTruthy()
+    expect(toastWarning).toHaveBeenCalledWith(
+      "Não foi possível gerar seus códigos de recuperação. Recarregue e tente novamente.",
+    )
+  })
+
+  it("refresh pendente mantém a tela e libera só após o retry", async () => {
+    listInternalMfaFactors.mockResolvedValue([
+      { id: "ok", status: "verified", friendlyName: "Atlas Internal" },
+    ])
+    verifyInternalMfa.mockResolvedValue({ ok: true, refresh: "pending" })
+    refreshInternalAccess.mockResolvedValue("ok")
+    renderPage()
+    await screen.findByText(/código de 6 dígitos/i)
+
+    fillCode("654321")
+
+    expect(await screen.findByText(/sessão ainda não foi renovada/i)).toBeTruthy()
     expect(screen.queryByTestId("home")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: /tentar novamente/i }))
+
+    expect(await screen.findByTestId("home")).toBeTruthy()
+    expect(refreshInternalAccess).toHaveBeenCalledTimes(1)
+  })
+
+  it("refresh pendente que falha de novo permanece na tela", async () => {
+    verifyInternalMfa.mockResolvedValue({ ok: true, refresh: "pending" })
+    refreshInternalAccess.mockResolvedValue("pending")
+    renderPage()
+    await screen.findByLabelText(/chave manual/i)
+
+    fillCode("654321")
+    fireEvent.click(await screen.findByRole("button", { name: /tentar novamente/i }))
+
+    expect(await screen.findByText(/sessão ainda não foi renovada/i)).toBeTruthy()
+    expect(screen.queryByTestId("home")).toBeNull()
+  })
+
+  it("refresh expirado após verify volta ao login", async () => {
+    verifyInternalMfa.mockResolvedValue({ ok: true, refresh: "expired" })
+    renderPage()
+    await screen.findByLabelText(/chave manual/i)
+
+    fillCode("654321")
+
+    expect(await screen.findByTestId("login")).toBeTruthy()
   })
 })
 

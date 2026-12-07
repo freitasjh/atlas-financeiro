@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Res } from '@nestjs/common';
-import { AUTH_CONTEXT } from '../auth/jwt-config';
+import { AUTH_CONTEXT } from '../auth/jwt-keyring';
 import { CONTROL_PLANE_DB, type NamedDatabase } from '../database/database.tokens';
 
 @Controller('health')

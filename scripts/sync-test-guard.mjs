@@ -36,7 +36,11 @@ const { default: pg } = await import(path.join(root, 'backend/node_modules/pg/li
 const { Client } = pg;
 
 const dir = path.join(root, 'backend/migrations');
-const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+// 012 vive no schema control_plane; o guard abaixo é do banco do cliente.
+const CONTROL_PLANE_MIGRATIONS = new Set(['012_control_plane_auth.sql']);
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith('.sql') && !CONTROL_PLANE_MIGRATIONS.has(f))
+  .sort();
 if (files.length === 0) { console.error(`[guard-sync] nenhuma migration em ${dir}`); process.exit(1); }
 
 const client = new Client({ connectionString: url });

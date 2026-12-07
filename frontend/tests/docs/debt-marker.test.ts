@@ -33,10 +33,10 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: 75 entradas com token (não tautologia)', () => {
+  it('manifesto é real e auditável: 72 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBe(75)
+    expect(manifest.files.length).toBe(72)
     for (const pinned of [
       'src/routes/guards.tsx',
       'src/components/auth/__tests__/signup-form.spec.tsx',

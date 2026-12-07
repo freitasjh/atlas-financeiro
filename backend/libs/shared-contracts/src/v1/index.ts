@@ -868,3 +868,95 @@ export type PasswordSetRequest = z.infer<typeof passwordSetRequest>;
 export type PasswordChangeRequest = z.infer<typeof passwordChangeRequest>;
 export type AuthFlowAckEnvelope = z.infer<typeof authFlowAckEnvelope>;
 export type AuthFlowErrorEnvelope = z.infer<typeof authFlowErrorEnvelope>;
+
+// CONTROL-PLANE (ADR control-plane-auth-nest, D-06): acréscimo ADITIVO ao v1.
+// Nenhum schema acima é editado. O dono NUNCA vem do request: `user_id`, `sub`,
+// `tenant_id`, `role`, `mfa` e `aal` caem no `strictObject` (400 nomeando o
+// campo). `mfa` é a autoridade do backend; `aal` é DERIVADO na emissão
+// (`aal2` se mfa, senão `aal1`) e existe só para a chave de cache do gate.
+export const controlPlaneCheckResponse = z.strictObject({
+  authorized: z.literal(true),
+  context: z.literal('control-plane'),
+  role: z.string().min(1),
+});
+
+// Senha legada pode ser curta: a política 15..64 vale na criação/troca, não na
+// verificação do login (o hasher decide).
+export const operatorLoginRequest = z.strictObject({
+  email: z.email(),
+  password: z.string().min(1),
+});
+
+// Sessão do operador sem PII: id, papel e estado de MFA/aal derivado.
+export const operatorSessionResponse = z.strictObject({
+  id: z.string().min(1),
+  role: z.string().min(1),
+  mfa: z.boolean(),
+  aal: z.enum(['aal1', 'aal2']),
+});
+
+export const operatorSessionEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: operatorSessionResponse,
+});
+
+export const operatorMfaFactor = z.strictObject({
+  id: z.uuid(),
+  status: z.enum(['verified', 'unverified']),
+  friendlyName: z.string().min(1).nullable(),
+});
+
+export const operatorMfaFactorsEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(operatorMfaFactor),
+});
+
+// O segredo só aparece no enroll; challenge/verify/unenroll nunca o devolvem.
+export const operatorMfaEnrollEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    factorId: z.uuid(),
+    secret: z.string().min(1),
+    uri: z.string().min(1),
+  }),
+});
+
+export const operatorMfaChallengeRequest = z.strictObject({
+  factorId: z.uuid(),
+});
+
+export const operatorMfaChallengeEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({ challengeId: z.uuid() }),
+});
+
+export const operatorMfaVerifyRequest = z.strictObject({
+  factorId: z.uuid(),
+  challengeId: z.uuid(),
+  code: z.string().regex(/^\d{6}$/, 'code: 6 dígitos numéricos'),
+});
+
+export const operatorMfaVerifyEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.strictObject({
+    verified: z.literal(true),
+    aal: z.literal('aal2'),
+  }),
+});
+
+export const operatorMfaUnenrollRequest = z.strictObject({
+  factorId: z.uuid(),
+});
+
+export type ControlPlaneCheckResponse = z.infer<typeof controlPlaneCheckResponse>;
+export type OperatorLoginRequest = z.infer<typeof operatorLoginRequest>;
+export type OperatorSessionResponse = z.infer<typeof operatorSessionResponse>;
+export type OperatorSessionEnvelope = z.infer<typeof operatorSessionEnvelope>;
+export type OperatorMfaFactor = z.infer<typeof operatorMfaFactor>;
+export type OperatorMfaFactorsEnvelope = z.infer<typeof operatorMfaFactorsEnvelope>;
+export type OperatorMfaEnrollEnvelope = z.infer<typeof operatorMfaEnrollEnvelope>;
+export type OperatorMfaChallengeRequest = z.infer<typeof operatorMfaChallengeRequest>;
+export type OperatorMfaChallengeEnvelope = z.infer<typeof operatorMfaChallengeEnvelope>;
+export type OperatorMfaVerifyRequest = z.infer<typeof operatorMfaVerifyRequest>;
+export type OperatorMfaVerifyEnvelope = z.infer<typeof operatorMfaVerifyEnvelope>;
+export type OperatorMfaUnenrollRequest = z.infer<typeof operatorMfaUnenrollRequest>;

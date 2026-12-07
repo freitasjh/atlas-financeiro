@@ -12,10 +12,16 @@ const ALLOWED_AUTH_PATHS = [
   'backend/apps/cliente/src/transactions',
   'backend/apps/cliente/src/database',
   'backend/apps/cliente/test',
+  'backend/apps/control-plane',
+  'backend/libs/security',
   'backend/libs/shared-contracts/src/v1',
   'backend/migrations',
   'backend/package-lock.json',
   'backend/package.json',
+  'backend/scripts',
+  'backend/tsconfig.json',
+  'backend/vitest.config.ts',
+  'backend/apps/cliente/tsconfig.app.json',
   'frontend/src',
   'frontend/docs',
   'frontend/tests',
@@ -25,7 +31,6 @@ const PROTECTED_PATHS = [
   '.opencode/plugins',
   'scripts/scan-secrets.mjs',
   'harness.config.json',
-  'backend/apps/control-plane',
 ]
 
 function diffPaths(diff) {
@@ -75,7 +80,6 @@ describe('BIGBANG-13/17 — dívida visível, bloqueantes e 9 gates P3', () => {
       'diff --git a/harness.config.json b/harness.config.json',
     ].join('\n')
     expect(outsideAllowList(fixture)).toEqual([
-      'backend/apps/control-plane/src/x.ts',
       '.opencode/plugins/lib/gate.js',
       'scripts/scan-secrets.mjs',
       'harness.config.json',

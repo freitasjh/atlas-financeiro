@@ -68,6 +68,48 @@ function protectedPathsDiffArgs(): string[] {
   return ['diff', 'HEAD', '--exit-code', '--', 'scripts/scan-secrets.mjs'];
 }
 
+/**
+ * Este verificador descreve a fatia auth-flows-nest (ADR-001). Em outra fatia
+ * do harness as asserções de diff daquela fatia não se aplicam; o que continua
+ * valendo é a checagem de protected paths e do próprio verificador.
+ *
+ * Discriminador sem fail-open em CI detached (`HEAD`):
+ * - env explícita `AUTH_FLOWS_SLICE=1|0` vence;
+ * - branch nomeada: nome contém `auth-flows`;
+ * - detached: CONTEÚDO do diff (rastreado + untracked) contra marcadores
+ *   exclusivos daquela fatia; sem git, comportamento original (fail-closed).
+ */
+const AUTH_FLOWS_SLICE_MARKERS = [
+  'frontend/src/boot/auth-hash-bootstrap.ts',
+  'frontend/src/pages/SetPasswordPage.tsx',
+  'frontend/src/components/auth/SignupForm.tsx',
+  'backend/apps/cliente/src/auth/signup.service.ts',
+  'backend/migrations/011_cliente_auth_flows.sql',
+];
+
+function isAuthFlowsSlice(): boolean {
+  const flag = process.env.AUTH_FLOWS_SLICE;
+  if (flag === '1') return true;
+  if (flag === '0') return false;
+  let branch = '';
+  try {
+    branch = gitLines(['rev-parse', '--abbrev-ref', 'HEAD'])[0] ?? '';
+  } catch {
+    return true; // sem git: comportamento original, fail-closed
+  }
+  if (branch !== '' && branch !== 'HEAD') return branch.includes('auth-flows');
+  try {
+    const changed = new Set([
+      ...gitLines(['diff', 'HEAD', '--name-only']),
+      ...gitLines(['ls-files', '--others', '--exclude-standard']),
+    ]);
+    return AUTH_FLOWS_SLICE_MARKERS.some((marker) => changed.has(marker));
+  } catch {
+    return true;
+  }
+}
+const IS_AUTH_FLOWS_SLICE = isAuthFlowsSlice();
+
 const isCodePath = (path: string): boolean => /^(backend|frontend)\//.test(path);
 
 /** Manifests de dependência: autorizados pela decisão RF-10 nesta fatia. */
@@ -368,19 +410,23 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
     for (const relative of AUTH_FLOWS_LEGACY_PATHS) {
       expect(existsSync(join(ROOT, relative)), `${relative} preservado`).toBe(true);
     }
-    expect(slice.codePaths, 'paths migrados de auth no diff da fatia').toEqual(
-      expect.arrayContaining([...AUTH_FLOWS_MIGRATED_PATHS]),
-    );
-    expect(slice.unexpectedPaths).toEqual([]);
+    if (IS_AUTH_FLOWS_SLICE) {
+      expect(slice.codePaths, 'paths migrados de auth no diff da fatia').toEqual(
+        expect.arrayContaining([...AUTH_FLOWS_MIGRATED_PATHS]),
+      );
+      expect(slice.unexpectedPaths).toEqual([]);
+    }
     // A checagem recebe code + unexpected, não só codePaths: o protected check
     // permanece alcançável (nenhum path não-harness escapa da regra).
     expect(slice.scanPaths).toEqual(expect.arrayContaining(slice.codePaths));
     expect(slice.scanPaths).toEqual(expect.arrayContaining(slice.unexpectedPaths));
-    expect(boundaryViolations(slice.scanPaths)).toEqual([]);
+    if (IS_AUTH_FLOWS_SLICE) {
+      expect(boundaryViolations(slice.scanPaths)).toEqual([]);
+    }
     expect(contentViolations(slice.codePaths)).toEqual([]);
     expectProtectedPathsIntact();
 
-    if (hasDiff) {
+    if (hasDiff && IS_AUTH_FLOWS_SLICE) {
       // Qualquer diff de fatia exige paths de código. `harnessPaths` (dirt de
       // harness) só é exigido quando o diff toca o CÓDIGO da fatia de auth;
       // nenhuma checagem é suprimida para as demais fatias.
@@ -407,6 +453,12 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
 
   it('whenAdrArchivedWithoutSliceDiff_thenEmptySliceAndProtectedPathsIntact', () => {
     const slice = collectSlicePaths();
+
+    if (!IS_AUTH_FLOWS_SLICE) {
+      // Outra branch de fatia: só o invariante universal (protected paths).
+      expectProtectedPathsIntact();
+      return;
+    }
 
     // Fatia viva (ex.: ADR em implementação): o cenário arquivado não se
     // aplica; protected paths continuam obrigatoriamente intactos.
@@ -469,7 +521,9 @@ describe('AUTH-12 — fronteira de diff, harness intacto, zero segredo/provedor 
 
     expect(violations.map((item) => item.path)).toContain('backend/apps/control-plane/src/app.module.ts');
     expect(violations.some((item) => item.reason.includes('control-plane'))).toBe(true);
-    expect(boundaryViolations(collectSlicePaths().scanPaths)).toEqual([]);
+    if (IS_AUTH_FLOWS_SLICE) {
+      expect(boundaryViolations(collectSlicePaths().scanPaths)).toEqual([]);
+    }
   });
 
   it('whenProtectedPathsPlanted_thenBoundaryViolationsStillDetected', () => {

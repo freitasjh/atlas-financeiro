@@ -2144,6 +2144,9 @@ const ptBR = {
       lockedCountdown: 'Bloqueado. Tente novamente em {{seconds}}s.',
       unavailable: 'Não foi possível iniciar a verificação. Recarregue e tente novamente.',
       retry: 'Recarregar e tentar novamente',
+      sessionRefreshPending:
+        'Código confirmado, mas a sessão ainda não foi renovada. Tente novamente.',
+      retryRefresh: 'Tentar novamente',
       recovery: {
         enrollTitle: 'Salve seus códigos de recuperação',
         enrollHint:

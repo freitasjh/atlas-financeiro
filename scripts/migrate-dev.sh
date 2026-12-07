@@ -37,8 +37,18 @@ apply() {
 
 for migration in "$ROOT"/backend/migrations/*.sql; do
   name="$(basename "$migration")"
+  # 012 é do control-plane: schema/role próprios, nunca no banco do cliente.
+  if [[ "$name" == "012_control_plane_auth.sql" ]]; then
+    continue
+  fi
   apply "$migration" "$CLIENTE_DATABASE_URL" "$name"
 done
+
+if [[ -n "${CONTROL_PLANE_DATABASE_URL:-}" ]]; then
+  apply "$ROOT/backend/migrations/012_control_plane_auth.sql" "$CONTROL_PLANE_DATABASE_URL" "012_control_plane_auth.sql (control-plane)"
+else
+  echo "[migrate] AVISO: CONTROL_PLANE_DATABASE_URL ausente; 012_control_plane_auth.sql não aplicada."
+fi
 
 echo "[migrate] migrations aplicadas."
 

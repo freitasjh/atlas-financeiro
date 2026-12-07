@@ -8,10 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
  *
  * O cliente fake abaixo só funciona se o `this` estiver ligado ao objeto.
  */
-const { restRpc } = vi.hoisted(() => ({ restRpc: vi.fn() }))
+const { restRpc, getSession } = vi.hoisted(() => ({ restRpc: vi.fn(), getSession: vi.fn() }))
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
+    auth: { getSession },
     rest: { rpc: restRpc },
     rpc(
       this: { rest: { rpc: typeof restRpc } },
@@ -32,12 +33,13 @@ import {
 describe("whenRpcIsInvoked_thenThisStaysBoundToTheClientObject", () => {
   beforeEach(() => {
     restRpc.mockReset()
+    getSession.mockResolvedValue({ data: { session: { access_token: "legacy" } } })
     useInternalOperator.getState().reset()
     configureOperatorRuntime({
       sessionKey: async () => ({ userId: "u-1", aalKey: "aal2" }),
       verify: async () => ({
         status: 200,
-        body: { is_operator: true, aal: "aal2", user_id: "u-1" },
+        body: { id: "u-1", role: "super_admin", mfa: true, aal: "aal2" },
         failure: null,
       }),
     })
