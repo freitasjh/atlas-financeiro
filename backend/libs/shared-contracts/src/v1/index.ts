@@ -960,3 +960,215 @@ export type OperatorMfaChallengeEnvelope = z.infer<typeof operatorMfaChallengeEn
 export type OperatorMfaVerifyRequest = z.infer<typeof operatorMfaVerifyRequest>;
 export type OperatorMfaVerifyEnvelope = z.infer<typeof operatorMfaVerifyEnvelope>;
 export type OperatorMfaUnenrollRequest = z.infer<typeof operatorMfaUnenrollRequest>;
+
+// CONTROL-PLANE ADMIN READS (ADR-001 reads-borda, RF-02): acréscimo ADITIVO.
+// 13 pares request/response `strictObject` sob envelope `{version:'v1', data}`;
+// o miolo preserva a forma vigente (array/objeto/escalar). O dono nunca vem do
+// request: campo extra (incl. `user_id`, `sub`, `tenant_id` de dono, `role`,
+// `mfa`, `aal`) é rejeitado nomeando o campo. `limit`/`offset` chegam como
+// string na query e são coagidos a inteiro SEM faixa: o clamp 1..100 / >=0 é
+// do servidor (use case), nunca rejeição. Billing sem chaves de provedor
+// externo. Datas `YYYY-MM-DD` (dia 01 após truncamento mensal).
+const adminReadDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const adminReadUuid = z.uuid();
+const adminReadInt = z.coerce.number().int();
+
+export const adminListTenantsQuery = z.strictObject({
+  search: z.string().optional(),
+  status: z.string().optional(),
+  sort: z.string().optional(),
+  dir: z.string().optional(),
+  limit: adminReadInt.optional(),
+  offset: adminReadInt.optional(),
+});
+
+export const adminCountTenantsQuery = z.strictObject({
+  search: z.string().optional(),
+  status: z.string().optional(),
+});
+
+export const adminListAuditQuery = z.strictObject({
+  tenant: adminReadUuid.optional(),
+  action: z.string().optional(),
+  limit: adminReadInt.optional(),
+  offset: adminReadInt.optional(),
+});
+
+export const adminListTenantSwitchesQuery = z.strictObject({
+  tenant: adminReadUuid.optional(),
+  limit: adminReadInt.optional(),
+  offset: adminReadInt.optional(),
+});
+
+export const adminUsageSeriesQuery = z.strictObject({
+  from: adminReadDate.optional(),
+  to: adminReadDate.optional(),
+  tenant: adminReadUuid.optional(),
+});
+
+export const adminMrrSummaryQuery = z.strictObject({
+  competencia: adminReadDate.optional(),
+});
+
+export const adminListPendingInvitesQuery = z.strictObject({
+  limit: adminReadInt.optional(),
+  offset: adminReadInt.optional(),
+});
+
+export const adminTenantListRow = z.strictObject({
+  id: adminReadUuid,
+  kind: z.string(),
+  cpf: z.string().nullable(),
+  cnpj: z.string().nullable(),
+  razao_social: z.string(),
+  nome_fantasia: z.string().nullable(),
+  plan_id: z.string(),
+  subscription_status: z.string(),
+  created_at: z.string(),
+  owner_user_id: adminReadUuid,
+});
+
+export const adminTenantRow = z.strictObject({
+  id: adminReadUuid,
+  kind: z.string(),
+  document: z.string().nullable(),
+  razao_social: z.string(),
+  nome_fantasia: z.string().nullable(),
+  plan_id: z.string(),
+  subscription_status: z.string(),
+  created_at: z.string(),
+});
+
+export const adminMemberRow = z.strictObject({
+  user_id: adminReadUuid,
+  role: z.string(),
+  created_at: z.string(),
+});
+
+export const adminAuditRow = z.strictObject({
+  id: adminReadUuid,
+  actor_id: adminReadUuid.nullable(),
+  target_id: adminReadUuid.nullable(),
+  tenant_id: adminReadUuid.nullable(),
+  action: z.string(),
+  from_value: z.string().nullable(),
+  to_value: z.string().nullable(),
+  reason: z.string().nullable(),
+  at: z.string(),
+});
+
+export const adminTenantBillingSubscription = z.strictObject({
+  plan_slug: z.string(),
+  status: z.string(),
+  trial_ends_at: z.string().nullable(),
+  billing_day: z.number().int().nullable(),
+  period_start: z.string().nullable(),
+  period_end: z.string().nullable(),
+  past_due_since: z.string().nullable(),
+  pending_plan_slug: z.string().nullable(),
+  pending_plan_at: z.string().nullable(),
+  cancel_at_period_end: z.boolean().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const adminTenantBillingInvoice = z.strictObject({
+  id: adminReadUuid,
+  competencia: z.string(),
+  period_start: z.string().nullable(),
+  period_end: z.string().nullable(),
+  due_date: z.string().nullable(),
+  amount_cents: z.number().int(),
+  status: z.string(),
+  paid_at: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export const adminTenantBilling = z.strictObject({
+  subscription: adminTenantBillingSubscription.nullable(),
+  invoices: z.strictObject({
+    items: z.array(adminTenantBillingInvoice),
+    total: z.number().int(),
+  }),
+  usage: z.null(),
+});
+
+export const adminTenantUsageRow = z.strictObject({
+  resource: z.string(),
+  used: z.number().int(),
+  limit_max: z.number().int().nullable(),
+});
+
+export const adminTenantSwitchRow = z.strictObject({
+  actor_id: adminReadUuid.nullable(),
+  from_tenant_id: adminReadUuid.nullable(),
+  to_tenant_id: adminReadUuid.nullable(),
+  switched_at: z.string(),
+  source: z.string(),
+});
+
+export const adminUsageSeriesRow = z.strictObject({
+  competencia: z.string(),
+  tenant_id: adminReadUuid,
+  events: z.number().int(),
+});
+
+export const adminMrrSummary = z.strictObject({
+  competencia: z.string(),
+  mrr_cents: z.number().int(),
+  active_count: z.number().int(),
+  past_due_count: z.number().int(),
+  overdue_cents: z.number().int(),
+  overdue_count: z.number().int(),
+});
+
+export const adminPendingInviteRow = z.strictObject({
+  invited_user_id: adminReadUuid,
+  requested_at: z.string(),
+  age_hours: z.number().int(),
+  state: z.string(),
+});
+
+export const adminTenantOnboardingRow = z.strictObject({
+  tenant_id: adminReadUuid,
+  state: z.string(),
+  missing: z.array(z.string()).nullable(),
+});
+
+const adminReadEnvelope = <T extends z.ZodTypeAny>(data: T) =>
+  z.strictObject({ version: z.literal('v1'), data });
+
+export const adminListTenantsEnvelope = adminReadEnvelope(z.array(adminTenantListRow));
+export const adminCountTenantsEnvelope = adminReadEnvelope(z.number().int());
+export const adminGetTenantEnvelope = adminReadEnvelope(z.array(adminTenantRow));
+export const adminListMembersEnvelope = adminReadEnvelope(z.array(adminMemberRow));
+export const adminListAuditEnvelope = adminReadEnvelope(z.array(adminAuditRow));
+export const adminGetTenantBillingEnvelope = adminReadEnvelope(adminTenantBilling);
+export const adminTenantUsageEnvelope = adminReadEnvelope(z.array(adminTenantUsageRow));
+export const adminListTenantSwitchesEnvelope = adminReadEnvelope(z.array(adminTenantSwitchRow));
+export const adminUsageSeriesEnvelope = adminReadEnvelope(z.array(adminUsageSeriesRow));
+export const adminMrrSummaryEnvelope = adminReadEnvelope(adminMrrSummary);
+export const adminListPendingInvitesEnvelope = adminReadEnvelope(z.array(adminPendingInviteRow));
+export const adminTenantOnboardingStateEnvelope = adminReadEnvelope(z.array(adminTenantOnboardingRow));
+export const adminInviteQuotaEnvelope = adminReadEnvelope(z.number().int());
+
+export type AdminListTenantsQuery = z.infer<typeof adminListTenantsQuery>;
+export type AdminCountTenantsQuery = z.infer<typeof adminCountTenantsQuery>;
+export type AdminListAuditQuery = z.infer<typeof adminListAuditQuery>;
+export type AdminListTenantSwitchesQuery = z.infer<typeof adminListTenantSwitchesQuery>;
+export type AdminUsageSeriesQuery = z.infer<typeof adminUsageSeriesQuery>;
+export type AdminMrrSummaryQuery = z.infer<typeof adminMrrSummaryQuery>;
+export type AdminListPendingInvitesQuery = z.infer<typeof adminListPendingInvitesQuery>;
+export type AdminTenantListRow = z.infer<typeof adminTenantListRow>;
+export type AdminTenantRow = z.infer<typeof adminTenantRow>;
+export type AdminMemberRow = z.infer<typeof adminMemberRow>;
+export type AdminAuditRow = z.infer<typeof adminAuditRow>;
+export type AdminTenantBillingSubscription = z.infer<typeof adminTenantBillingSubscription>;
+export type AdminTenantBillingInvoice = z.infer<typeof adminTenantBillingInvoice>;
+export type AdminTenantBilling = z.infer<typeof adminTenantBilling>;
+export type AdminTenantUsageRow = z.infer<typeof adminTenantUsageRow>;
+export type AdminTenantSwitchRow = z.infer<typeof adminTenantSwitchRow>;
+export type AdminUsageSeriesRow = z.infer<typeof adminUsageSeriesRow>;
+export type AdminMrrSummary = z.infer<typeof adminMrrSummary>;
+export type AdminPendingInviteRow = z.infer<typeof adminPendingInviteRow>;
+export type AdminTenantOnboardingRow = z.infer<typeof adminTenantOnboardingRow>;

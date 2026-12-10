@@ -68,7 +68,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     expect(doc().includes('confinado a frontend/src/**')).toBe(false)
   })
 
-  it('httpMigratedToNest: 28 paths existem, sem token e fora do manifesto', () => {
+  it('httpMigratedToNest: 29 paths existem, sem token e fora do manifesto', () => {
     const raw = JSON.parse(readFileSync(frontendPath(DEBT_MANIFEST_PATH), 'utf8')) as {
       files: string[]
       httpMigratedToNest?: { path: string; motivo: string }[]
@@ -103,6 +103,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
       'src/pages/SetPasswordPage.tsx',
       'src/pages/__tests__/public-signup.spec.tsx',
       'src/pages/__tests__/set-password-page-reload-fallback.spec.tsx',
+      'src/internal/data/internal-reads.http.ts',
     ])
     const token = 'supa' + 'base'
     for (const entry of migrated) {
