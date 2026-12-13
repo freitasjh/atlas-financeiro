@@ -20,6 +20,8 @@ const API_BASE =
   (import.meta.env.VITE_CONTROL_PLANE_URL as string | undefined)?.replace(/\/$/, "") ??
   (import.meta.env.DEV ? "http://localhost:3002" : "")
 
+export const INTERNAL_API_BASE = API_BASE
+
 /** Rotas do operador no control-plane (contrato v1 aditivo). */
 export const INTERNAL_AUTH_ROUTES = {
   login: `${API_BASE}/auth/login`,

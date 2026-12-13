@@ -2,11 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
- * Regressão do H3 (P0): `readInternalRpc`/`writeInternalRpc` devem invocar
- * `.rpc` **no objeto** do cliente. Destacar o método (`const rpc = client.rpc`)
- * perde o `this` e lança `TypeError` antes de qualquer fetch.
+ * Regressão do H3 (P0): `writeInternalRpc` deve invocar `.rpc` **no objeto**
+ * do cliente. Destacar o método (`const rpc = client.rpc`) perde o `this` e
+ * lança `TypeError` antes de qualquer fetch.
  *
  * O cliente fake abaixo só funciona se o `this` estiver ligado ao objeto.
+ * Leituras (RF-10) não passam mais pelo `.rpc`: vão via HTTP v1.
  */
 const { restRpc, getSession } = vi.hoisted(() => ({ restRpc: vi.fn(), getSession: vi.fn() }))
 
@@ -45,11 +46,25 @@ describe("whenRpcIsInvoked_thenThisStaysBoundToTheClientObject", () => {
     })
   })
 
-  it("leitura executa .rpc sem perder o this", async () => {
-    restRpc.mockResolvedValue({ data: { mrr_cents: 1000 }, error: null })
-
-    await expect(readInternalRpc("admin_mrr_summary")).resolves.toEqual({ mrr_cents: 1000 })
-    expect(restRpc).toHaveBeenCalledWith("admin_mrr_summary", {})
+  it("leitura vai via HTTP v1 e nunca toca o .rpc legado", async () => {
+    const data = {
+      competencia: "2026-01-01", mrr_cents: 1000, active_count: 1,
+      past_due_count: 0, overdue_cents: 0, overdue_count: 0,
+    }
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ version: "v1", data }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    try {
+      await expect(readInternalRpc("admin_mrr_summary")).resolves.toEqual(data)
+      const [path] = fetchMock.mock.calls[0] as unknown as [string]
+      expect(path.endsWith("/admin/reads/mrr-summary")).toBe(true)
+      expect(restRpc).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it("escrita executa .rpc sem perder o this", async () => {

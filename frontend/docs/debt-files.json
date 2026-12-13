@@ -219,6 +219,10 @@
     {
       "path": "src/pages/__tests__/set-password-page-reload-fallback.spec.tsx",
       "motivo": "auth-flows-nest: borda Nest via fetchWithAuth, 0 chamada de auth remota; token só em memória."
+    },
+    {
+      "path": "src/internal/data/internal-reads.http.ts",
+      "motivo": "control-plane-admin-reads-nest RF-10: 13 leituras via GET /admin/reads/* (envelope v1); substituta nomeada de G-02 = spec internal-reads-http (0 rpc nas leituras). internal-client.ts segue pinado só pelas 4 escritas legadas."
     }
   ]
 }

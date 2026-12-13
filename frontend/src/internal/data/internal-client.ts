@@ -1,10 +1,13 @@
 /**
  * Data client do control plane.
  *
- * Duas fronteiras convivem:
+ * Três fronteiras convivem:
  * - **Auth/sessão/MFA do operador** → control-plane Nest via `internal-http`
  *   (contrato v1). Nenhuma chamada de auth do provedor legado neste caminho.
- * - **RPCs admin** → Supabase (fora desta fatia, pinado como dívida) e
+ * - **13 leituras admin** → control-plane Nest via `internal-reads.http`
+ *   (GET `/admin/reads/*`, envelope v1; ADR-001 reads-borda RF-10). A fachada
+ *   `readInternalRpc`/`INTERNAL_READ_RPCS` permanece estável para as páginas.
+ * - **4 escritas admin** → legado pinado como dívida nesta fatia; e
  *   **recuperação** → `mfa-recovery-supabase.ts` (RF-11).
  *
  * A fachada exportada é estável: páginas e store continuam consumindo os
@@ -47,6 +50,9 @@ import {
   readAalFromAccessToken,
   readSubFromAccessToken,
 } from "./internal-token"
+import { InternalAdminReadError, readInternalHttp } from "./internal-reads.http"
+
+export { InternalAdminReadError }
 
 export { normalizeRecoveryCode } from "./mfa-recovery-codes"
 export { consumeRecoveryCode, readSessionIdFromAccessToken }
@@ -97,8 +103,9 @@ export class InternalGateDeniedError extends Error {
 }
 
 /**
- * RPC admin ainda depende da sessão legada de dados (fora desta fatia). Sem
- * ela, o request seria 401 garantido: falha nomeada antes da rede.
+ * Escrita admin ainda depende da sessão legada de dados (fora desta fatia,
+ * RF-10 escopo 3). Sem ela, o request seria 401 garantido: falha nomeada
+ * antes da rede.
  */
 export class InternalLegacySessionError extends Error {
   readonly code = "internal-legacy-session-required"
@@ -149,8 +156,9 @@ interface RpcClient {
 }
 
 async function callRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
-  // RPCs admin continuam no Supabase (dívida fora desta fatia) e exigem a
-  // sessão legada; sem ela, não dispara request condenado a 401.
+  // Escritas admin continuam no legado (pinadas nesta fatia) e exigem a
+  // sessão legada; sem ela, não dispara request condenado a 401. Leituras
+  // nunca passam por aqui (ver `readInternalRpc`).
   if (!(await hasSupabaseSession())) throw new InternalLegacySessionError(name)
   // Chamada **no objeto**: destacar o método (`const rpc = supabase.rpc`) perde
   // o `this` e o cliente lança `TypeError` antes de qualquer fetch (H3 P0).
@@ -168,12 +176,27 @@ async function callRpc(name: string, args: Record<string, unknown>): Promise<unk
   return data
 }
 
+/**
+ * Leitura admin via HTTP v1 do control-plane (0 `supabase.rpc` neste caminho).
+ * Os 401/403 nomeados do guard viram `InternalGateDeniedError` como antes;
+ * demais erros nomeados (404/400/500) sobem tipados sem corpo cru — a tela
+ * os mapeia para o estado de erro atual, sem eco de PII.
+ */
 export async function readInternalRpc<T = unknown>(
   name: InternalReadRpc,
   args: Record<string, unknown> = {},
 ): Promise<T> {
   assertAllowed(name, INTERNAL_READ_RPCS)
-  return (await callRpc(name, args)) as T
+  try {
+    return await readInternalHttp<T>(name, args)
+  } catch (error) {
+    if (error instanceof InternalAdminReadError) {
+      if (error.code === "operator-mfa-required") throw new InternalGateDeniedError("mfa-required")
+      if (error.code === "operator-not-admin") throw new InternalGateDeniedError("denied")
+      if (error.code === "operator-unauthenticated") throw new InternalGateDeniedError("unauthenticated")
+    }
+    throw error
+  }
 }
 
 export async function writeInternalRpc<T = unknown>(
