@@ -10,7 +10,6 @@ import {
   INTERNAL_WRITE_RPCS,
   InternalAdminReadError,
   InternalGateDeniedError,
-  InternalLegacySessionError,
   InternalRpcNotAllowedError,
   mapInternalGateError,
   readInternalRpc,
@@ -80,7 +79,9 @@ describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
     expect(INTERNAL_READ_RPCS).toContain("admin_list_tenants")
     expect(INTERNAL_READ_RPCS).toContain("admin_mrr_summary")
     expect(INTERNAL_READ_RPCS).not.toContain("admin_grant_super_admin")
-    expect(INTERNAL_WRITE_RPCS).toContain("admin_override_subscription")
+    // Cutover RF-11: allowlist legada de escrita vazia; quem decide a lista
+    // passa a ser o mapa HTTP (substituta nomeada, spec internal-writes-http).
+    expect(INTERNAL_WRITE_RPCS).toEqual([])
     expect(INTERNAL_WRITE_RPCS).not.toContain("admin_grant_super_admin")
   })
 
@@ -118,48 +119,62 @@ describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it("escrita sem sessão legada ⇒ erro nomeado, sem request 401 garantido", async () => {
+  it("escrita sem sessão legada resolve via HTTP v1 (cutover RF-11)", async () => {
     configureOperator(OPERATOR_WIRE)
     getSession.mockResolvedValue({ data: { session: null } })
-    await expect(writeInternalRpc("admin_cancel_invite", { p_target: "c-1" })).rejects.toBeInstanceOf(
-      InternalLegacySessionError,
-    )
+    fetchMock.mockResolvedValue(json({ version: "v1", data: true }))
+    await expect(writeInternalRpc("admin_cancel_invite", { p_target: OWNER_ID })).resolves.toBe(true)
     expect(rpc).not.toHaveBeenCalled()
+    const [path] = fetchMock.mock.calls[0] as [string]
+    expect(path.endsWith("/admin/writes/invite-cancellations")).toBe(true)
   })
 })
 
 describe("whenWriteRuns_thenItRequiresOperatorVerdict", () => {
   beforeEach(() => {
     rpc.mockReset()
+    stubReadsFetch()
     useInternalOperator.getState().reset()
     setOperatorClock(() => 1_000)
     configureOperatorRuntime(null)
   })
 
-  it("veredito ≠ operator ⇒ throw e .rpc nunca é chamado", async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("veredito ≠ operator ⇒ throw, HTTP nunca é chamado, .rpc nunca é chamado", async () => {
     configureOperator(DENIED_WIRE)
     await expect(
-      writeInternalRpc("admin_cancel_invite", { p_target: "convite-1" }),
+      writeInternalRpc("admin_cancel_invite", { p_target: OWNER_ID }),
     ).rejects.toBeInstanceOf(InternalGateDeniedError)
     expect(rpc).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
     expect(useInternalOperator.getState().state).toBe("denied")
   })
 
-  it("veredito operator ⇒ escrita chega ao banco", async () => {
+  it("veredito operator ⇒ escrita vai ao HTTP v1 com corpo traduzido", async () => {
     configureOperator(OPERATOR_WIRE)
-    rpc.mockResolvedValue({ data: true, error: null })
-    const result = await writeInternalRpc("admin_override_subscription", { p_tenant: "t-1" })
-    expect(result).toBe(true)
-    expect(rpc).toHaveBeenCalledWith("admin_override_subscription", { p_tenant: "t-1" })
+    const data = { outcome: "applied", reason: null, plan_slug: "pro", status: "active", invoice_id: null }
+    fetchMock.mockResolvedValue(json({ version: "v1", data }))
+    const result = await writeInternalRpc("admin_override_subscription", {
+      p_tenant: TENANT_ID, p_plan: "pro", p_reason: "upgrade comercial",
+    })
+    expect(result).toEqual(data)
+    expect(rpc).not.toHaveBeenCalled()
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(path.endsWith(`/admin/writes/tenants/${TENANT_ID}/subscription-override`)).toBe(true)
+    expect(JSON.parse(String(init.body))).toEqual({ plan: "pro", reason: "upgrade comercial" })
   })
 
   it("escrita sempre revalida, mesmo com cache quente", async () => {
     const verifySpy = configureOperator(OPERATOR_WIRE)
-    rpc.mockResolvedValue({ data: null, error: null })
+    fetchMock.mockImplementation(async () => json({ version: "v1", data: "onboarding-complete" }))
 
-    await writeInternalRpc("admin_repair_tenant_onboarding", { p_tenant: "t-1" })
-    await writeInternalRpc("admin_repair_tenant_onboarding", { p_tenant: "t-1" })
+    await writeInternalRpc("admin_repair_tenant_onboarding", { p_tenant: TENANT_ID })
+    await writeInternalRpc("admin_repair_tenant_onboarding", { p_tenant: TENANT_ID })
     expect(verifySpy).toHaveBeenCalledTimes(2)
+    expect(rpc).not.toHaveBeenCalled()
   })
 })
 

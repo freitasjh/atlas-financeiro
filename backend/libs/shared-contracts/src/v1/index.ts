@@ -1172,3 +1172,56 @@ export type AdminUsageSeriesRow = z.infer<typeof adminUsageSeriesRow>;
 export type AdminMrrSummary = z.infer<typeof adminMrrSummary>;
 export type AdminPendingInviteRow = z.infer<typeof adminPendingInviteRow>;
 export type AdminTenantOnboardingRow = z.infer<typeof adminTenantOnboardingRow>;
+
+// CONTROL-PLANE ADMIN WRITES (ADR-001 writes-borda, RF-04): acréscimo ADITIVO.
+// 4 pares request/response `strictObject` sob envelope `{version:'v1', data}`;
+// o miolo preserva a forma legada de cada escrita (objeto do override com
+// `rejected` como outcome de negócio em sucesso, mínimo tipado do register
+// cujo legado é `void`, booleano do cancel, string de estado do repair).
+// Dono nunca vem do request: campo extra (incl. `user_id`, `sub`, `tenant_id`
+// de dono, `role`, `p_actor`, `p_competencia`, `p_contract_version`) é
+// rejeitado nomeando o campo. Tenant-alvo entra na rota; convidado entra
+// como `targetUserId` no cancel — nenhum dos dois é o ator.
+export const adminSubscriptionOverrideRequest = z.strictObject({
+  plan: z.string().optional(),
+  status: z.string().optional(),
+  reason: z.string(),
+});
+
+export const adminSubscriptionOverrideResult = z.strictObject({
+  outcome: z.string(),
+  reason: z.string().nullable(),
+  plan_slug: z.string().nullable(),
+  status: z.string().nullable(),
+  invoice_id: adminReadUuid.nullable(),
+});
+
+export const adminQuotaOverrideRequest = z.strictObject({
+  resourceType: z.string(),
+  reason: z.string(),
+});
+
+export const adminQuotaOverrideResult = z.strictObject({
+  registered: z.literal(true),
+});
+
+export const adminInviteCancellationRequest = z.strictObject({
+  targetUserId: adminReadUuid,
+});
+
+export const adminOnboardingRepairRequest = z.strictObject({});
+
+const adminWriteEnvelope = <T extends z.ZodTypeAny>(data: T) =>
+  z.strictObject({ version: z.literal('v1'), data });
+
+export const adminSubscriptionOverrideEnvelope = adminWriteEnvelope(adminSubscriptionOverrideResult);
+export const adminQuotaOverrideEnvelope = adminWriteEnvelope(adminQuotaOverrideResult);
+export const adminInviteCancellationEnvelope = adminWriteEnvelope(z.boolean());
+export const adminOnboardingRepairEnvelope = adminWriteEnvelope(z.string());
+
+export type AdminSubscriptionOverrideRequest = z.infer<typeof adminSubscriptionOverrideRequest>;
+export type AdminSubscriptionOverrideResult = z.infer<typeof adminSubscriptionOverrideResult>;
+export type AdminQuotaOverrideRequest = z.infer<typeof adminQuotaOverrideRequest>;
+export type AdminQuotaOverrideResult = z.infer<typeof adminQuotaOverrideResult>;
+export type AdminInviteCancellationRequest = z.infer<typeof adminInviteCancellationRequest>;
+export type AdminOnboardingRepairRequest = z.infer<typeof adminOnboardingRepairRequest>;

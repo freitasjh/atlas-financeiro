@@ -2,10 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
- * Prova com o cliente **real** (sem rede): a escrita chama `.rpc` no objeto,
- * então o `this` interno do supabase-js continua ligado. Com o método destacado
- * (`const rpc = supabase.rpc`) este teste lançava `TypeError` antes do fetch.
- * Leituras (RF-10) vão via HTTP v1, sem tocar o cliente legado.
+ * Prova com o cliente **real** (sem rede): leituras (RF-10) e escritas (RF-11)
+ * vão via HTTP v1 e nunca tocam o método legado — o regresso do H3 foi
+ * resolvido por remoção do caminho, não por correção de ligação.
  */
 import { supabase } from "@/lib/supabase"
 import { readInternalRpc, writeInternalRpc } from "./internal-client"
@@ -61,12 +60,22 @@ describe("whenRealClientIsUsed_thenRpcRunsWithoutTypeError", () => {
     }
   })
 
-  it("escrita no cliente real resolve o payload", async () => {
-    spy = vi.spyOn(supabase, "rpc").mockResolvedValue({ data: true, error: null } as never)
-
-    await expect(
-      writeInternalRpc("admin_cancel_invite", { p_invite: "i-1" }),
-    ).resolves.toBe(true)
-    expect(spy).toHaveBeenCalledWith("admin_cancel_invite", { p_invite: "i-1" })
+  it("escrita no cliente real resolve via HTTP v1 sem tocar o legado", async () => {
+    spy = vi.spyOn(supabase, "rpc")
+    const target = "22222222-2222-4222-8222-222222222222"
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ version: "v1", data: true }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    try {
+      await expect(
+        writeInternalRpc("admin_cancel_invite", { p_target: target }),
+      ).resolves.toBe(true)
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

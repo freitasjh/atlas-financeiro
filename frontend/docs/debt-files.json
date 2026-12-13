@@ -222,7 +222,11 @@
     },
     {
       "path": "src/internal/data/internal-reads.http.ts",
-      "motivo": "control-plane-admin-reads-nest RF-10: 13 leituras via GET /admin/reads/* (envelope v1); substituta nomeada de G-02 = spec internal-reads-http (0 rpc nas leituras). internal-client.ts segue pinado só pelas 4 escritas legadas."
+      "motivo": "control-plane-admin-reads-nest RF-10: 13 leituras via GET /admin/reads/* (envelope v1); substituta nomeada de G-02 = spec internal-reads-http (0 rpc nas leituras). internal-client.ts segue pinado só pela recuperação legada."
+    },
+    {
+      "path": "src/internal/data/internal-writes.http.ts",
+      "motivo": "control-plane-admin-writes-nest RF-11: 4 escritas via POST /admin/writes/* (envelope v1); substituta nomeada de G-02 = spec internal-writes-http (0 rpc nas escritas, allowlist legada INTERNAL_WRITE_RPCS vazia). internal-client.ts segue pinado só pela recuperação legada."
     }
   ]
 }
