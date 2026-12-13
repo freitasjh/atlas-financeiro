@@ -71,6 +71,8 @@ const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/pages/__tests__/set-password-page-reload-fallback.spec.tsx',
   // control-plane-admin-reads-nest RF-10: 13 leituras via HTTP v1; internal-client.ts segue pinado pelas 4 escritas.
   'src/internal/data/internal-reads.http.ts',
+  // control-plane-admin-writes-nest RF-11: 4 escritas via HTTP v1; internal-client.ts segue pinado só pela recuperação legada.
+  'src/internal/data/internal-writes.http.ts',
 ];
 
 /** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
@@ -88,7 +90,7 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (72 entradas + 6 saídas auth + 29 HTTP Nest)', () => {
+describe('AUTH-13 — inventário de dívida honesto (72 entradas + 6 saídas auth + 30 HTTP Nest)', () => {
   it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 

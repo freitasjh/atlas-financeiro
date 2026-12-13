@@ -7,14 +7,17 @@
  * - **13 leituras admin** → control-plane Nest via `internal-reads.http`
  *   (GET `/admin/reads/*`, envelope v1; ADR-001 reads-borda RF-10). A fachada
  *   `readInternalRpc`/`INTERNAL_READ_RPCS` permanece estável para as páginas.
- * - **4 escritas admin** → legado pinado como dívida nesta fatia; e
- *   **recuperação** → `mfa-recovery-supabase.ts` (RF-11).
+ * - **4 escritas admin** → control-plane Nest via `internal-writes.http`
+ *   (POST `/admin/writes/*`, envelope v1; ADR-001 writes-borda RF-11). A
+ *   fachada `writeInternalRpc` permanece estável; a allowlist legada de
+ *   escrita está vazia e a substituta nomeada é o mapa HTTP
+ *   `INTERNAL_WRITE_HTTP_ROUTES` (guardada por `internal-writes-http.spec.ts`).
+ * - **Recuperação** → `mfa-recovery-supabase.ts` (pinada como dívida).
  *
  * A fachada exportada é estável: páginas e store continuam consumindo os
  * mesmos nomes.
  */
 
-import { supabase } from "@/lib/supabase"
 import {
   gateStateFromLabel,
   VERIFY_CLIENT_TIMEOUT_MS,
@@ -43,7 +46,6 @@ import {
 } from "./internal-http"
 import {
   consumeRecoveryCode,
-  hasSupabaseSession,
   readSessionIdFromAccessToken,
 } from "./mfa-recovery-supabase"
 import {
@@ -51,8 +53,13 @@ import {
   readSubFromAccessToken,
 } from "./internal-token"
 import { InternalAdminReadError, readInternalHttp } from "./internal-reads.http"
+import {
+  INTERNAL_WRITE_HTTP_ROUTES,
+  InternalAdminWriteError,
+  writeInternalHttp,
+} from "./internal-writes.http"
 
-export { InternalAdminReadError }
+export { InternalAdminReadError, InternalAdminWriteError }
 
 export { normalizeRecoveryCode } from "./mfa-recovery-codes"
 export { consumeRecoveryCode, readSessionIdFromAccessToken }
@@ -74,15 +81,16 @@ export const INTERNAL_READ_RPCS = [
   "admin_invite_quota",
 ] as const
 
-export const INTERNAL_WRITE_RPCS = [
-  "admin_override_subscription",
-  "admin_register_override",
-  "admin_cancel_invite",
-  "admin_repair_tenant_onboarding",
-] as const
+/**
+ * Allowlist legada de RPC de escrita: **vazia** após o cutover das 4 escritas
+ * para HTTP v1 (RF-11). A substituta nomeada é `INTERNAL_WRITE_HTTP_ROUTES`
+ * (mapa nome legado → rota em `internal-writes.http.ts`), guardada pela spec
+ * `internal-writes-http.spec.ts` — nunca reabrir esta lista para o legado.
+ */
+export const INTERNAL_WRITE_RPCS = [] as const
 
 export type InternalReadRpc = (typeof INTERNAL_READ_RPCS)[number]
-export type InternalWriteRpc = (typeof INTERNAL_WRITE_RPCS)[number]
+export type InternalWriteRpc = keyof typeof INTERNAL_WRITE_HTTP_ROUTES
 
 export class InternalRpcNotAllowedError extends Error {
   readonly code = "internal-rpc-not-allowed"
@@ -99,20 +107,6 @@ export class InternalGateDeniedError extends Error {
   constructor(readonly state: string) {
     super(`internal-gate-denied: ${state}`)
     this.name = "InternalGateDeniedError"
-  }
-}
-
-/**
- * Escrita admin ainda depende da sessão legada de dados (fora desta fatia,
- * RF-10 escopo 3). Sem ela, o request seria 401 garantido: falha nomeada
- * antes da rede.
- */
-export class InternalLegacySessionError extends Error {
-  readonly code = "internal-legacy-session-required"
-
-  constructor(readonly rpcName: string) {
-    super(`internal-legacy-session-required: ${rpcName}`)
-    this.name = "InternalLegacySessionError"
   }
 }
 
@@ -145,37 +139,6 @@ function assertAllowed(name: string, allowlist: readonly string[]): void {
   if (!allowlist.includes(name)) throw new InternalRpcNotAllowedError(name)
 }
 
-type RpcCaller = (
-  fn: string,
-  params?: Record<string, unknown>,
-) => Promise<{ data: unknown; error: unknown }>
-
-/** Só a superfície `rpc` é usada; o objeto existe para preservar o `this`. */
-interface RpcClient {
-  rpc: RpcCaller
-}
-
-async function callRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
-  // Escritas admin continuam no legado (pinadas nesta fatia) e exigem a
-  // sessão legada; sem ela, não dispara request condenado a 401. Leituras
-  // nunca passam por aqui (ver `readInternalRpc`).
-  if (!(await hasSupabaseSession())) throw new InternalLegacySessionError(name)
-  // Chamada **no objeto**: destacar o método (`const rpc = supabase.rpc`) perde
-  // o `this` e o cliente lança `TypeError` antes de qualquer fetch (H3 P0).
-  const client = supabase as unknown as RpcClient
-  const { data, error } = await client.rpc(name, args)
-  if (error !== null && error !== undefined) {
-    const mapped = mapInternalGateError(error)
-    if (mapped !== null) {
-      // A sessão de dados (Supabase) não decide mais a sessão do operador
-      // (control-plane): erro de RPC vira erro da tela, sem invalidar o gate.
-      throw new InternalGateDeniedError(mapped)
-    }
-    throw error instanceof Error ? error : new Error("internal-rpc-failed")
-  }
-  return data
-}
-
 /**
  * Leitura admin via HTTP v1 do control-plane (0 `supabase.rpc` neste caminho).
  * Os 401/403 nomeados do guard viram `InternalGateDeniedError` como antes;
@@ -199,16 +162,35 @@ export async function readInternalRpc<T = unknown>(
   }
 }
 
+/**
+ * Escrita admin via HTTP v1 do control-plane (0 chamadas ao cliente legado
+ * neste caminho). Mesma fachada de antes: as páginas leem `outcome`
+ * (`rejected` continua sucesso em 200, sem fechar o modal), o booleano do
+ * cancel (`false` segue invisível na tela, como hoje) e a string do repair.
+ * Os 401/403 nomeados do guard viram `InternalGateDeniedError` como nas
+ * leituras; demais erros nomeados sobem tipados sem corpo cru. 401 persistente
+ * é tratado dentro do `internalFetch` (1 refresh, depois limpa a sessão) —
+ * nunca há fallback silencioso para o legado.
+ */
 export async function writeInternalRpc<T = unknown>(
   name: InternalWriteRpc,
   args: Record<string, unknown> = {},
 ): Promise<T> {
-  assertAllowed(name, INTERNAL_WRITE_RPCS)
+  assertAllowed(name, Object.keys(INTERNAL_WRITE_HTTP_ROUTES))
   const allowed = await useInternalOperator.getState().requireOperator({ force: true })
   if (!allowed) {
     throw new InternalGateDeniedError(useInternalOperator.getState().state)
   }
-  return (await callRpc(name, args)) as T
+  try {
+    return await writeInternalHttp<T>(name, args)
+  } catch (error) {
+    if (error instanceof InternalAdminWriteError) {
+      if (error.code === "operator-mfa-required") throw new InternalGateDeniedError("mfa-required")
+      if (error.code === "operator-not-admin") throw new InternalGateDeniedError("denied")
+      if (error.code === "operator-unauthenticated") throw new InternalGateDeniedError("unauthenticated")
+    }
+    throw error
+  }
 }
 
 // ============ 2. Sessão e auth do operador (control-plane) ============

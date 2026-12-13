@@ -2,12 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
- * Regressão do H3 (P0): `writeInternalRpc` deve invocar `.rpc` **no objeto**
- * do cliente. Destacar o método (`const rpc = client.rpc`) perde o `this` e
- * lança `TypeError` antes de qualquer fetch.
- *
- * O cliente fake abaixo só funciona se o `this` estiver ligado ao objeto.
- * Leituras (RF-10) não passam mais pelo `.rpc`: vão via HTTP v1.
+ * Regressão do H3 (P0) + cutover RF-11: nem leituras nem escritas passam mais
+ * pelo método legado do cliente — ambos os caminhos vão via HTTP v1. O fake
+ * abaixo só funciona se o `this` estiver ligado ao objeto; a prova atual é que
+ * ele **nunca** é invocado.
  */
 const { restRpc, getSession } = vi.hoisted(() => ({ restRpc: vi.fn(), getSession: vi.fn() }))
 
@@ -67,12 +65,24 @@ describe("whenRpcIsInvoked_thenThisStaysBoundToTheClientObject", () => {
     }
   })
 
-  it("escrita executa .rpc sem perder o this", async () => {
-    restRpc.mockResolvedValue({ data: true, error: null })
-
-    await expect(
-      writeInternalRpc("admin_cancel_invite", { p_invite: "i-1" }),
-    ).resolves.toBe(true)
-    expect(restRpc).toHaveBeenCalledWith("admin_cancel_invite", { p_invite: "i-1" })
+  it("escrita vai via HTTP v1 e nunca toca o método legado", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ version: "v1", data: true }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    try {
+      const target = "22222222-2222-4222-8222-222222222222"
+      await expect(
+        writeInternalRpc("admin_cancel_invite", { p_target: target }),
+      ).resolves.toBe(true)
+      const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(path.endsWith("/admin/writes/invite-cancellations")).toBe(true)
+      expect(JSON.parse(String(init.body))).toEqual({ targetUserId: target })
+      expect(restRpc).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
