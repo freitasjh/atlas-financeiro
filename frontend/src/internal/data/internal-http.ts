@@ -34,6 +34,10 @@ export const INTERNAL_AUTH_ROUTES = {
   mfaChallenge: `${API_BASE}/auth/mfa/challenge`,
   mfaVerify: `${API_BASE}/auth/mfa/verify`,
   mfaUnenroll: `${API_BASE}/auth/mfa/unenroll`,
+  mfaRecoveryGenerate: `${API_BASE}/auth/mfa/recovery-codes/generate`,
+  mfaRecoveryStatus: `${API_BASE}/auth/mfa/recovery-codes/status`,
+  mfaRecoveryRegenerate: `${API_BASE}/auth/mfa/recovery-codes/regenerate`,
+  mfaRecoveryConsume: `${API_BASE}/auth/mfa/recovery-codes/consume`,
 } as const
 
 export interface InternalTokens {

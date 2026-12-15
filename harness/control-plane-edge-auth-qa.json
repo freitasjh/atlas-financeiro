@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "demand": "control-plane-edge-auth-nest-qa-AF-11",
+  "agent": "qa-engineer",
+  "phase": "Testing",
+  "gitSha": "c1e6473307b07b4d35d936b216c8e602baa5f3d8",
+  "commands": [
+    {
+      "cmd": "cd backend && npm run test:run",
+      "exitCode": 0,
+      "durationMs": 50390,
+      "stdoutHash": "sha256:88b1ca1f63e3e65bdc1b48d086ecbecebe7592c04fee13e662f9da4ee375e73d",
+      "note": "1x isolado"
+    },
+    {
+      "cmd": "cd backend && npm run test:gate",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:0fe7c3aeef5baaf170ec443ad0bb0c03eed044fe3367fcfe5ae5495a4dff604a"
+    },
+    {
+      "cmd": "cd backend && npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:de3cfd13040f27f1b14796bbcb9365a723e0ec69444667ea1490f660810d7b42"
+    },
+    {
+      "cmd": "cd backend && npm run build",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:d99129ace2bc17763f8cdcefecebff7f355d0486e37e9efaed59432db86f0cdb"
+    },
+    {
+      "cmd": "npm run test:run",
+      "exitCode": 0,
+      "durationMs": 231460,
+      "stdoutHash": "sha256:5703dc215e611b1666db2cd66d681adbb616152bd2e5131890584c989f8ccc92"
+    },
+    {
+      "cmd": "npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:add9f54e689e8441c68bade26a35246f0199fe868577e07a34c1ce1e3a6079b0"
+    },
+    {
+      "cmd": "npm run check:internal",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:d9fe33fa98c23126e635ad60d91528ad4d89a522799aed8d6bd7ce3ea8229550"
+    }
+  ],
+  "counts": {
+    "unit": { "passed": 1047, "failed": 0, "skipped": 2 },
+    "it": { "passed": 33, "failed": 0, "skipped": 0 },
+    "frontend": { "passed": 1958, "failed": 0, "skipped": 0 }
+  },
+  "e2e": {
+    "label": "prova local E1 — chrome-devtools em dev, nao E2",
+    "topologia": "control-plane :3002 -> PG local 55322 (catalogo public.* e control_plane.*); DDL 015 aplicada; frontend :5173 com VITE_CONTROL_PLANE_URL=http://localhost:3002; operadores descartaveis removidos",
+    "fluxo": [
+      "login super_admin + enroll TOTP => home aal2; 10 codigos exibidos uma unica vez",
+      "status inicial 10/10 (GET /auth/mfa/recovery-codes/status 200)",
+      "regenerate com confirmacao REVOGAR_CODIGOS_ATUAIS => nova lista de 10 exibida uma vez; status 10/10",
+      "codigo antigo (set revogado) => outcome 200 mfa-recovery-code-invalid, attempts_remaining 4",
+      "codigo novo => outcome 200 {ok:true,remaining:9}; aal antes/depois aal2 (sem re-login e sem trocar tokens manualmente)",
+      "status apos consumo => 9/10, codigo 02 marcado (Usado) na tela",
+      "logout + login aal1 com codigo ja usado => 200 outcome invalido, 'Tentativas restantes: 5', sem acesso ao painel",
+      "operador inactive => login 401 operator-invalid-credentials (caminho de use case; F-01 documenta 403 denied via guard, nao exercitado aqui)",
+      "operador sem papel => /internal/acesso-negado, nenhum dado herdado",
+      "pagina limpa: 0 401/403/500, console 0 ERROR/WARN, 375 sw=375 e 1280 sw=1280"
+    ],
+    "seguranca": "banco guarda so sha256 do codigo normalizado (1 hash com used_at confere com sha256 do codigo consumido); 0 plaintext em log do backend ou coluna; plaintext apenas no 200 de exibicao unica",
+    "probes_negativos": "codigo antigo/used, inactive, sem papel — declarados a parte da pagina limpa",
+    "veredito_parcial": "READY_FOR_P5"
+  },
+  "frontend_evidence": {
+    "stories": ["control-plane-edge-auth-nest: ciclo completo de recovery codes via HTTP v1 e matriz de negacao"],
+    "screenshots": [
+      "harness/ea-qa11-01-status-9of10-1280.png",
+      "harness/ea-qa11-02-used-code-denied-1280.png",
+      "harness/ea-qa11-03-home-clean-375.png",
+      "harness/ea-qa11-04-home-clean-1280.png"
+    ],
+    "a11y": { "violations": 0 }
+  },
+  "evaluation": {
+    "telas": "ok: exibicao unica de 10 codigos, status 9/10 e fallback aal1 com erro nomeado; 375/1280 sem overflow",
+    "negocio": "ok: regenerate revoga set antigo, codigo antigo negado com contador, codigo novo consome e promove familia sem re-login",
+    "logica": "ok: 0 .rpc/functions/v1/supabase em producao internal, verify-operator.service.ts ausente, domain puro, migrations legadas intactas, so hash persistido",
+    "perf": "n-a"
+  },
+  "brainStore": ["sessoes/atlas-financeiro/2026-12-15-control-plane-edge-auth-qa"],
+  "cleanup": {
+    "ports": [],
+    "note": "operadores descartaveis removidos do control_plane.operators; frontend/control-plane encerrados por PID; supabase/.temp/cli-latest restaurado; abas chrome-devtools navegadas para about:blank",
+    "operators_removed": true
+  },
+  "selfReported": true
+}

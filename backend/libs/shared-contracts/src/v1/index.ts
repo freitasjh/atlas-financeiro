@@ -1225,3 +1225,70 @@ export type AdminQuotaOverrideRequest = z.infer<typeof adminQuotaOverrideRequest
 export type AdminQuotaOverrideResult = z.infer<typeof adminQuotaOverrideResult>;
 export type AdminInviteCancellationRequest = z.infer<typeof adminInviteCancellationRequest>;
 export type AdminOnboardingRepairRequest = z.infer<typeof adminOnboardingRepairRequest>;
+
+// CONTROL-PLANE EDGE-AUTH (ADR-001 edge-auth-borda, RF-04): acréscimo ADITIVO.
+// 4 rotas sob auth/mfa/recovery-codes com envelope {version:'v1', data};
+// verify absorvido no /auth/session (sem endpoint novo, schema intocado).
+// Dono nunca vem do request: user_id/sub/owner/role/mfa/aal/p_actor/
+// session_id/sessionId caem no strictObject (400 nomeando o campo).
+// Plaintext só no 200 de generate/regenerate; status é whitelist sem hash.
+const recoveryCodePattern = /^[a-z2-7]{24}$/;
+
+export const operatorRecoveryCodeGenerateRequest = z.strictObject({});
+
+export const operatorRecoveryCodeListResponse = z.strictObject({
+  setId: z.uuid(),
+  codes: z.array(z.string().regex(recoveryCodePattern)).length(10),
+});
+
+export const operatorRecoveryCodeStatusResponse = z.strictObject({
+  total: z.literal(10),
+  remaining: z.number().int().min(0).max(10),
+  low: z.boolean(),
+  codes: z
+    .array(z.strictObject({ id: z.uuid(), usedAt: z.string().nullable() }))
+    .length(10),
+});
+
+// Ausente ou divergente vira 409 nomeado no use case (0 escrita), como no
+// legado; tipo errado cai no strictObject (400 nomeando o campo).
+export const operatorRecoveryCodesRegenerateRequest = z.strictObject({
+  confirmation: z.string().optional(),
+});
+
+export const operatorRecoveryCodeConsumeRequest = z.strictObject({
+  code: z.string().min(1),
+});
+
+export const operatorRecoveryCodeConsumeOutcome = z.discriminatedUnion('ok', [
+  z.strictObject({
+    ok: z.literal(true),
+    remaining: z.number().int().min(0).max(10),
+  }),
+  z.strictObject({
+    ok: z.literal(false),
+    error: z.enum([
+      'mfa-recovery-code-invalid',
+      'mfa-recovery-code-used',
+      'mfa-recovery-locked',
+      'mfa-recovery-no-active-set',
+    ]),
+    attemptsRemaining: z.number().int().min(0).max(5).optional(),
+    retryAfterSeconds: z.number().int().positive().optional(),
+  }),
+]);
+
+const recoveryCodesEnvelope = <T extends z.ZodTypeAny>(data: T) =>
+  z.strictObject({ version: z.literal('v1'), data });
+
+export const operatorRecoveryCodeListEnvelope = recoveryCodesEnvelope(operatorRecoveryCodeListResponse);
+export const operatorRecoveryCodeStatusEnvelope = recoveryCodesEnvelope(operatorRecoveryCodeStatusResponse);
+export const operatorRecoveryCodesRegenerateEnvelope = recoveryCodesEnvelope(operatorRecoveryCodeListResponse);
+export const operatorRecoveryCodeConsumeEnvelope = recoveryCodesEnvelope(operatorRecoveryCodeConsumeOutcome);
+
+export type OperatorRecoveryCodeGenerateRequest = z.infer<typeof operatorRecoveryCodeGenerateRequest>;
+export type OperatorRecoveryCodeListResponse = z.infer<typeof operatorRecoveryCodeListResponse>;
+export type OperatorRecoveryCodeStatusResponse = z.infer<typeof operatorRecoveryCodeStatusResponse>;
+export type OperatorRecoveryCodesRegenerateRequest = z.infer<typeof operatorRecoveryCodesRegenerateRequest>;
+export type OperatorRecoveryCodeConsumeRequest = z.infer<typeof operatorRecoveryCodeConsumeRequest>;
+export type OperatorRecoveryCodeConsumeOutcome = z.infer<typeof operatorRecoveryCodeConsumeOutcome>;

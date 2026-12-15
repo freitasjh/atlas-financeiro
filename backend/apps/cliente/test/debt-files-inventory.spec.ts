@@ -71,12 +71,18 @@ const HTTP_MIGRATED_TO_NEST: readonly string[] = [
   'src/pages/__tests__/set-password-page-reload-fallback.spec.tsx',
   // control-plane-admin-reads-nest RF-10: 13 leituras via HTTP v1; internal-client.ts segue pinado pelas 4 escritas.
   'src/internal/data/internal-reads.http.ts',
-  // control-plane-admin-writes-nest RF-11: 4 escritas via HTTP v1; internal-client.ts segue pinado só pela recuperação legada.
+  // control-plane-admin-writes-nest RF-11: 4 escritas via HTTP v1.
   'src/internal/data/internal-writes.http.ts',
+  // control-plane-edge-auth-nest RF-11: recuperação via HTTP v1 (envelope v1,
+  // sessão do control-plane); internal-client.ts sem acoplamento herdado.
+  'src/internal/data/internal-client.ts',
+  'src/internal/data/mfa-recovery-codes.service.ts',
+  'src/internal/data/mfa-recovery-codes.service.spec.ts',
+  'src/internal/data/__tests__/mfa-recovery-client.spec.ts',
 ];
 
-/** Pontos que seguem dívida: recuperação/senha e serviços de dados. */
-const STILL_DEBT: readonly string[] = ['src/internal/data/internal-client.ts'];
+/** Pontos que seguem dívida: nenhum pin interno restou após o cutover edge-auth. */
+const STILL_DEBT: readonly string[] = [];
 
 function readManifest(): DebtManifest {
   return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as DebtManifest;
@@ -90,13 +96,13 @@ function ownershipErrors(manifest: DebtManifest): string[] {
   return errors;
 }
 
-describe('AUTH-13 — inventário de dívida honesto (72 entradas + 6 saídas auth + 30 HTTP Nest)', () => {
+describe('AUTH-13 — inventário de dívida honesto (66 entradas + 6 saídas auth + 34 HTTP Nest)', () => {
   it('whenInventoryValidated_thenDebtEntriesPreserved', () => {
     const manifest = readManifest();
 
     expect(manifest.marker).toBe(DEBT_MARKER);
-    expect(manifest.files).toHaveLength(72);
-    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(72);
+    expect(manifest.files).toHaveLength(66);
+    expect(new Set(manifest.files).size, 'entradas duplicadas').toBe(66);
 
     for (const rel of manifest.files) {
       const abs = path.join(FRONTEND_ROOT, rel);
