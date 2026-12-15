@@ -1292,3 +1292,32 @@ export type OperatorRecoveryCodeStatusResponse = z.infer<typeof operatorRecovery
 export type OperatorRecoveryCodesRegenerateRequest = z.infer<typeof operatorRecoveryCodesRegenerateRequest>;
 export type OperatorRecoveryCodeConsumeRequest = z.infer<typeof operatorRecoveryCodeConsumeRequest>;
 export type OperatorRecoveryCodeConsumeOutcome = z.infer<typeof operatorRecoveryCodeConsumeOutcome>;
+
+// CONTROL-PLANE ADMIN INVITES (ADR-001 invite-borda, RF-06): acréscimo ADITIVO.
+// POST /admin/writes/invites leva só `email` (nunca dono); resposta preserva
+// a forma legada observável `{userId, state}`. DELETE
+// /admin/writes/invites/:userId não leva corpo; resposta `{ok:true}`.
+// Mapa Q-04 (SPEC §4/§5.3): 429 único `invite-rate-limited` para throttle e
+// cota; vinculado no DELETE é 409 nomeado no módulo (não faz parte do schema).
+export const adminInviteRequest = z.strictObject({
+  email: z.string().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
+});
+
+export const adminInviteResult = z.strictObject({
+  userId: adminReadUuid,
+  state: z.enum(['invited', 'existing']),
+});
+
+export const adminInviteDeletionResult = z.strictObject({
+  ok: z.literal(true),
+});
+
+const adminInviteEnvelopeOf = <T extends z.ZodTypeAny>(data: T) =>
+  z.strictObject({ version: z.literal('v1'), data });
+
+export const adminInviteEnvelope = adminInviteEnvelopeOf(adminInviteResult);
+export const adminInviteDeletionEnvelope = adminInviteEnvelopeOf(adminInviteDeletionResult);
+
+export type AdminInviteRequest = z.infer<typeof adminInviteRequest>;
+export type AdminInviteResult = z.infer<typeof adminInviteResult>;
+export type AdminInviteDeletionResult = z.infer<typeof adminInviteDeletionResult>;

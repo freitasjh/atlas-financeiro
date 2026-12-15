@@ -2013,11 +2013,11 @@ const enUS = {
       inviteAge: 'Age (h)',
       inviteState: 'State',
       inviteActions: 'Actions',
-      inviteCancel: 'Cancel invite',
-      inviteCancelTitle: 'Cancel invite',
+      inviteCancel: 'Delete invite and account',
+      inviteCancelTitle: 'Delete invite and account?',
       inviteCancelConsequence:
-        'The invite leaves the pending queue. The original request stays in the audit trail — it cannot be undone here.',
-      inviteCanceled: 'Invite canceled.',
+        "The invite leaves the pending queue and the invited user's account is deleted. This cannot be undone. The record stays in the audit trail.",
+      inviteCanceled: 'Invite canceled and account deleted.',
     },
     detail: {
       title: 'Tenant detail',

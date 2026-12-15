@@ -301,4 +301,13 @@ export {
   type AdminQuotaOverrideResult,
   type AdminInviteCancellationRequest,
   type AdminOnboardingRepairRequest,
+  // CONTROL-PLANE ADMIN INVITES (ADR-001 invite-borda RF-06): acréscimo aditivo.
+  adminInviteRequest,
+  adminInviteResult,
+  adminInviteEnvelope,
+  adminInviteDeletionResult,
+  adminInviteDeletionEnvelope,
+  type AdminInviteRequest,
+  type AdminInviteResult,
+  type AdminInviteDeletionResult,
 } from '../../../backend/libs/shared-contracts/src/v1'
