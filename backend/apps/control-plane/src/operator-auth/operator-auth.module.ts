@@ -31,6 +31,17 @@ import {
   TOTP_CIPHER,
 } from './adapters/tokens';
 import { OperatorAuthController } from './adapters/http/operator-auth.controller';
+import { RecoveryCodesController } from './recovery-codes/adapters/http/recovery-codes.controller';
+import { PgRecoveryCodeRepository } from './recovery-codes/adapters/pg/recovery-codes.repository';
+import { RECOVERY_CODE_REPOSITORY } from './recovery-codes/adapters/tokens';
+import {
+  ConsumeRecoveryCodeUseCase,
+  GenerateRecoveryCodesUseCase,
+  ReadRecoveryCodeStatusUseCase,
+  RegenerateRecoveryCodesUseCase,
+} from './recovery-codes/application/recovery-codes.usecases';
+import type { RecoveryCodeRepository } from './recovery-codes/domain/ports';
+import { RecoveryCodesFacade } from './recovery-codes/public/recovery-codes.facade';
 import { LoginOperatorUseCase } from './application/login-operator.usecase';
 import { LogoutOperatorUseCase, type AccessRevocationPort } from './application/logout-operator.usecase';
 import {
@@ -57,11 +68,12 @@ import { OperatorAuthFacade } from './public/operator-auth.facade';
 
 @Module({
   imports: [ConfigModule, DatabaseModule, AuthModule],
-  controllers: [OperatorAuthController],
+  controllers: [OperatorAuthController, RecoveryCodesController],
   providers: [
     PgOperatorRepository,
     PgRefreshRepository,
     PgMfaRepository,
+    PgRecoveryCodeRepository,
     TransitionalPasswordVerifier,
     AesGcmTotpCipher,
     SystemClock,
@@ -69,6 +81,18 @@ import { OperatorAuthFacade } from './public/operator-auth.facade';
     { provide: OPERATOR_REPOSITORY, useExisting: PgOperatorRepository },
     { provide: REFRESH_REPOSITORY, useExisting: PgRefreshRepository },
     { provide: MFA_REPOSITORY, useExisting: PgMfaRepository },
+    { provide: RECOVERY_CODE_REPOSITORY, useExisting: PgRecoveryCodeRepository },
+    {
+      provide: RecoveryCodesFacade,
+      inject: [RECOVERY_CODE_REPOSITORY],
+      useFactory: (codes: RecoveryCodeRepository) =>
+        new RecoveryCodesFacade(
+          new GenerateRecoveryCodesUseCase(codes),
+          new ReadRecoveryCodeStatusUseCase(codes),
+          new RegenerateRecoveryCodesUseCase(codes),
+          new ConsumeRecoveryCodeUseCase(codes),
+        ),
+    },
     { provide: PASSWORD_VERIFIER, useExisting: TransitionalPasswordVerifier },
     { provide: TOTP_CIPHER, useExisting: AesGcmTotpCipher },
     { provide: CLOCK, useExisting: SystemClock },

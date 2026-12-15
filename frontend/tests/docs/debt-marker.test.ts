@@ -33,14 +33,13 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: 72 entradas com token (não tautologia)', () => {
+  it('manifesto é real e auditável: 66 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBe(72)
+    expect(manifest.files.length).toBe(66)
     for (const pinned of [
       'src/routes/guards.tsx',
       'src/components/auth/__tests__/signup-form.spec.tsx',
-      'src/internal/data/internal-client.ts',
       'src/modules/accounts/service/accounts.service.ts',
       'src/lib/supabase.ts',
       DEBT_DOC,
@@ -68,7 +67,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     expect(doc().includes('confinado a frontend/src/**')).toBe(false)
   })
 
-  it('httpMigratedToNest: 30 paths existem, sem token e fora do manifesto', () => {
+  it('httpMigratedToNest: 34 paths existem, sem token e fora do manifesto', () => {
     const raw = JSON.parse(readFileSync(frontendPath(DEBT_MANIFEST_PATH), 'utf8')) as {
       files: string[]
       httpMigratedToNest?: { path: string; motivo: string }[]
@@ -105,6 +104,10 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
       'src/pages/__tests__/set-password-page-reload-fallback.spec.tsx',
       'src/internal/data/internal-reads.http.ts',
       'src/internal/data/internal-writes.http.ts',
+      'src/internal/data/internal-client.ts',
+      'src/internal/data/mfa-recovery-codes.service.ts',
+      'src/internal/data/mfa-recovery-codes.service.spec.ts',
+      'src/internal/data/__tests__/mfa-recovery-client.spec.ts',
     ])
     const token = 'supa' + 'base'
     for (const entry of migrated) {

@@ -14,15 +14,9 @@
     "src/components/shadcn/__tests__/shadcn-transactions-boundary.spec.ts",
     "src/components/shadcn/auth/password-strength-meter.tsx",
     "src/internal/__tests__/router-internal.spec.tsx",
-    "src/internal/data/__tests__/mfa-recovery-client.spec.ts",
     "src/internal/data/internal-client-binding.spec.ts",
     "src/internal/data/internal-client-real-client.spec.ts",
     "src/internal/data/internal-client.spec.ts",
-    "src/internal/data/internal-client.ts",
-    "src/internal/data/mfa-recovery-codes.service.spec.ts",
-    "src/internal/data/mfa-recovery-codes.service.ts",
-    "src/internal/data/mfa-recovery-supabase.ts",
-    "src/internal/data/verify-operator.service.spec.ts",
     "src/internal/guard/password-change-reverification.spec.tsx",
     "src/lib/supabase-cookie-storage.ts",
     "src/lib/supabase-env.ts",
@@ -222,11 +216,27 @@
     },
     {
       "path": "src/internal/data/internal-reads.http.ts",
-      "motivo": "control-plane-admin-reads-nest RF-10: 13 leituras via GET /admin/reads/* (envelope v1); substituta nomeada de G-02 = spec internal-reads-http (0 rpc nas leituras). internal-client.ts segue pinado só pela recuperação legada."
+      "motivo": "control-plane-admin-reads-nest RF-10: 13 leituras via GET /admin/reads/* (envelope v1); substituta nomeada de G-02 = spec internal-reads-http (0 rpc nas leituras)."
     },
     {
       "path": "src/internal/data/internal-writes.http.ts",
-      "motivo": "control-plane-admin-writes-nest RF-11: 4 escritas via POST /admin/writes/* (envelope v1); substituta nomeada de G-02 = spec internal-writes-http (0 rpc nas escritas, allowlist legada INTERNAL_WRITE_RPCS vazia). internal-client.ts segue pinado só pela recuperação legada."
+      "motivo": "control-plane-admin-writes-nest RF-11: 4 escritas via POST /admin/writes/* (envelope v1); substituta nomeada de G-02 = spec internal-writes-http (0 rpc nas escritas, allowlist legada INTERNAL_WRITE_RPCS vazia)."
+    },
+    {
+      "path": "src/internal/data/internal-client.ts",
+      "motivo": "control-plane-edge-auth-nest RF-11: recuperação via HTTP v1 em mfa-recovery-codes.service.ts; fachada sem acoplamento herdado."
+    },
+    {
+      "path": "src/internal/data/mfa-recovery-codes.service.ts",
+      "motivo": "control-plane-edge-auth-nest RF-11: generate/status/regenerate/consume via POST/GET auth/mfa/recovery-codes/* (envelope v1); substituta nomeada de verify-operator.service.ts é verifyInternalOperator sobre GET /auth/session."
+    },
+    {
+      "path": "src/internal/data/mfa-recovery-codes.service.spec.ts",
+      "motivo": "control-plane-edge-auth-nest RF-11: spec do client HTTP v1 com fetch stubado e sessão em memória."
+    },
+    {
+      "path": "src/internal/data/__tests__/mfa-recovery-client.spec.ts",
+      "motivo": "control-plane-edge-auth-nest RF-11: spec do consume HTTP com rotate aal2 na mesma sessão."
     }
   ]
 }

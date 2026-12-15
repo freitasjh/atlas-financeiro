@@ -12,7 +12,10 @@
  *   fachada `writeInternalRpc` permanece estável; a allowlist legada de
  *   escrita está vazia e a substituta nomeada é o mapa HTTP
  *   `INTERNAL_WRITE_HTTP_ROUTES` (guardada por `internal-writes-http.spec.ts`).
- * - **Recuperação** → `mfa-recovery-supabase.ts` (pinada como dívida).
+ * - **Recuperação MFA** → `mfa-recovery-codes.service.ts` via HTTP v1
+ *   `auth/mfa/recovery-codes/*` (ADR-001 edge-auth-borda RF-11); a substituta
+ *   nomeada do consume legado é `consumeRecoveryCode` no mesmo arquivo,
+ *   reexportada abaixo.
  *
  * A fachada exportada é estável: páginas e store continuam consumindo os
  * mesmos nomes.
@@ -44,12 +47,10 @@ import {
   refreshInternalTokens,
   subscribeInternalAuthState,
 } from "./internal-http"
-import {
-  consumeRecoveryCode,
-  readSessionIdFromAccessToken,
-} from "./mfa-recovery-supabase"
+import { consumeRecoveryCode } from "./mfa-recovery-codes.service"
 import {
   readAalFromAccessToken,
+  readSessionIdFromAccessToken,
   readSubFromAccessToken,
 } from "./internal-token"
 import { InternalAdminReadError, readInternalHttp } from "./internal-reads.http"
@@ -140,7 +141,7 @@ function assertAllowed(name: string, allowlist: readonly string[]): void {
 }
 
 /**
- * Leitura admin via HTTP v1 do control-plane (0 `supabase.rpc` neste caminho).
+ * Leitura admin via HTTP v1 do control-plane (0 RPC legada neste caminho).
  * Os 401/403 nomeados do guard viram `InternalGateDeniedError` como antes;
  * demais erros nomeados (404/400/500) sobem tipados sem corpo cru — a tela
  * os mapeia para o estado de erro atual, sem eco de PII.
