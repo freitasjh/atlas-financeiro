@@ -82,10 +82,10 @@ export const DEBT_MIGRATED_FROM_INVENTORY: readonly string[] = [
   'src/modules/categories/pages/CategoriesScreen.tsx',
   'src/modules/accounts/hooks/useCategoryNames.ts',
   'src/modules/accounts/hooks/useOfxLookups.ts',
-]
-export const DEBT_DECLARED_OUTSIDE_INVENTORY: readonly string[] = [
+  // RF-07 (fatia 6): rules migrou para GET /rules via contrato v1.
   'src/modules/accounts/hooks/useOfxLegacyRules.ts',
 ]
+export const DEBT_DECLARED_OUTSIDE_INVENTORY: readonly string[] = []
 
 const DEBT_FILES: ReadonlySet<string> = new Set([
   ...debtManifest().files.filter((rel) => !DEBT_MIGRATED_FROM_INVENTORY.includes(rel)),

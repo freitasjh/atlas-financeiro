@@ -10,7 +10,7 @@ import {
   type CreateAccountRequest,
   type UpdateAccountRequest,
 } from '@/contract/v1'
-import { fetchWithAuth } from '@/session/session'
+import { API_BASE, fetchWithAuth } from '@/session/session'
 
 export type AccountRow = Database['public']['Tables']['accounts']['Row']
 
@@ -29,12 +29,8 @@ export interface AccountCreate {
 }
 
 // ADR-001 RF-03 — a promoção migrada fala com o endpoint Nest do app dono.
-// Auth via `fetchWithAuth` (Bearer + 1 retry em 401 + limpeza); `API_BASE`
-// segue espelhado (env → dev :3001 → same-origin) até existir um helper
-// compartilhado fora desta fatia.
-const API_BASE =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
-  (import.meta.env.DEV ? 'http://localhost:3001' : '')
+// Auth via `fetchWithAuth` (Bearer + 1 retry em 401 + limpeza); `API_BASE` é a
+// base única exportada por `session.ts` (env → dev :3001 → same-origin).
 const ACCOUNTS_URL = `${API_BASE}/accounts`
 
 type HttpResponse = Response
@@ -88,8 +84,9 @@ function itemToRow(item: AccountItem): AccountRow {
   } as unknown as AccountRow
 }
 
-// FE-20 — service contas via supabase-js (único client).
-// Nunca escreve current_balance a partir de input: seed = initial (Σ=0) ou recalc.
+// FE-20 — service contas via contrato v1 (fetchWithAuth).
+// Saldo é autoridade do servidor transacional: o cliente nunca calcula nem
+// escreve `current_balance_cents`.
 
 export async function listAccounts(): Promise<AccountRow[]> {
   const response = await sendAccounts('', { method: 'GET' })

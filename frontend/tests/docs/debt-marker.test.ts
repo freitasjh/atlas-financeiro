@@ -61,14 +61,6 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     for (const rel of DEBT_DECLARED_OUTSIDE_INVENTORY) {
       const abs = frontendPath(rel)
       expect(existsSync(abs), `${rel} inexistente`).toBe(true)
-      // useOfxLegacyRules migrou para `GET /rules` nesta fatia (RF-07): segue
-      // pinado no helper até Q-07 decidir o manifesto, mas já não tem acoplamento.
-      if (rel === 'src/modules/accounts/hooks/useOfxLegacyRules.ts') {
-        expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} ainda acoplado`).toBe(
-          false,
-        )
-        continue
-      }
       expect(readFileSync(abs, 'utf8').toLowerCase().includes(token), `${rel} sem acoplamento`).toBe(true)
     }
     expect(doc()).toContain(DEBT_MANIFEST_PATH)
