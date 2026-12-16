@@ -310,4 +310,9 @@ export {
   type AdminInviteRequest,
   type AdminInviteResult,
   type AdminInviteDeletionResult,
+  // RULES (ADR-001 RF-04): acréscimo aditivo.
+  ruleItem,
+  ruleListEnvelope,
+  type RuleItem,
+  type RuleListEnvelope,
 } from '../../../backend/libs/shared-contracts/src/v1'
