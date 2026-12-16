@@ -206,3 +206,43 @@ describe("whenInvitesAreExpanded_thenListHasNoEmailAndQuotaIsShown", () => {
     expect(container.textContent).not.toContain("@")
   })
 })
+
+describe("whenPendingInviteIsCanceled_thenDeleteRouteRunsAndFeedbackShows", () => {
+  it("confirmar no diálogo ⇒ DELETE nomeado via fachada, feedback atual e reload", async () => {
+    mockTenants()
+    writeInternalRpc.mockResolvedValue({ ok: true })
+    renderPage()
+    await screen.findByText("Alfa")
+    fireEvent.click(screen.getByRole("button", { name: /convites pendentes/i }))
+    await screen.findByText(/convites restantes na janela atual/i)
+
+    fireEvent.click(screen.getByRole("button", { name: /excluir convite e conta/i }))
+    const confirmButtons = await screen.findAllByRole("button", { name: /excluir convite e conta/i })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1])
+
+    await waitFor(() =>
+      expect(writeInternalRpc).toHaveBeenCalledWith("admin_delete_invited_user", {
+        p_target: INVITES[0].invited_user_id,
+      }),
+    )
+    expect(await screen.findByText(/convite cancelado e conta excluída/i)).toBeTruthy()
+  })
+
+  it("erro nomeado ⇒ estado atual actions.failed sem eco, sem feedback de sucesso", async () => {
+    mockTenants()
+    writeInternalRpc.mockRejectedValue(new Error("invite-not-pending"))
+    renderPage()
+    await screen.findByText("Alfa")
+    fireEvent.click(screen.getByRole("button", { name: /convites pendentes/i }))
+    await screen.findByText(/convites restantes na janela atual/i)
+
+    fireEvent.click(screen.getByRole("button", { name: /excluir convite e conta/i }))
+    const confirmButtons = await screen.findAllByRole("button", { name: /excluir convite e conta/i })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1])
+
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toContain("Não foi possível concluir a ação")
+    expect(alert.textContent).not.toContain("invite-not-pending")
+    expect(screen.queryByText(/convite cancelado e conta excluída/i)).toBeNull()
+  })
+})

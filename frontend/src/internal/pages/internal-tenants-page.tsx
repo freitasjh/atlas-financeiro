@@ -3,8 +3,9 @@
  *
  * Toolbar `<search>` com busca/status/ordenação, ação primária única, seção
  * recolhível de convites pendentes e tabela com `aria-sort` + documento
- * mascarado. O botão de convidar fica **oculto**: depende da Edge
- * `admin-invite-user` (F2-UI), fora da allowlist desta fatia (O-F4-11).
+ * mascarado. Sem UI de convidar nesta fatia (D-02): o convite existe só no
+ * backend/contrato; o botão de cancelar existente chama o DELETE
+ * cancel+delete (`admin_delete_invited_user`).
  */
 
 import { useEffect, useMemo, useState } from "react"
@@ -108,7 +109,7 @@ export function InternalTenantsPage() {
     setInvitePending(true)
     setInviteError(null)
     try {
-      await writeInternalRpc<boolean>("admin_cancel_invite", { p_target: inviteTarget })
+      await writeInternalRpc<{ ok: true }>("admin_delete_invited_user", { p_target: inviteTarget })
       setFeedback(t("internalAdmin.tenants.inviteCanceled"))
       setInviteTarget(null)
       invites.reload()

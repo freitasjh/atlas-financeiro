@@ -181,7 +181,7 @@ export async function internalFetch(path: string, init: RequestInit = {}): Promi
 
 export type InternalJsonResult<T> =
   | { ok: true; data: T }
-  | { ok: false; status: number; error: string; field?: string }
+  | { ok: false; status: number; error: string; field?: string; retryAfterSeconds?: number }
 
 interface SafeParser<T> {
   safeParse(input: unknown): { success: true; data: T } | { success: false }
@@ -213,7 +213,17 @@ export async function internalJson<T>(
   try {
     const response = await internalFetch(path, init)
     if (!response.ok) {
-      return { ok: false, status: response.status, ...(await readError(response)) }
+      // Retry-After (429 de throttle/cota) é propagado como número; o corpo
+      // do erro continua só rótulo nomeado, nunca ecoado ao chamador.
+      const retryAfter = response.headers.get("Retry-After")
+      const retryAfterSeconds =
+        retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined
+      return {
+        ok: false,
+        status: response.status,
+        ...(await readError(response)),
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+      }
     }
     const parsed = schema.safeParse(await response.json())
     if (!parsed.success) {

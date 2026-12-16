@@ -7,11 +7,14 @@
  * - **13 leituras admin** → control-plane Nest via `internal-reads.http`
  *   (GET `/admin/reads/*`, envelope v1; ADR-001 reads-borda RF-10). A fachada
  *   `readInternalRpc`/`INTERNAL_READ_RPCS` permanece estável para as páginas.
- * - **4 escritas admin** → control-plane Nest via `internal-writes.http`
- *   (POST `/admin/writes/*`, envelope v1; ADR-001 writes-borda RF-11). A
- *   fachada `writeInternalRpc` permanece estável; a allowlist legada de
- *   escrita está vazia e a substituta nomeada é o mapa HTTP
- *   `INTERNAL_WRITE_HTTP_ROUTES` (guardada por `internal-writes-http.spec.ts`).
+ * - **Escritas admin + convites** → control-plane Nest via
+ *   `internal-writes.http` (rotas `/admin/writes/*`, envelope v1; ADR-001
+ *   writes-borda RF-11 e invite-borda RF-12). A fachada `writeInternalRpc`
+ *   permanece estável; a allowlist legada de escrita está vazia e a
+ *   substituta nomeada é o mapa HTTP `INTERNAL_WRITE_HTTP_ROUTES` (guardada
+ *   por `internal-writes-http.spec.ts`/`internal-invite-http.spec.ts`). O
+ *   botão de cancelar convite usa `admin_delete_invited_user` (DELETE
+ *   cancel+delete); `admin_cancel_invite` (só-trilha) segue legado declarado.
  * - **Recuperação MFA** → `mfa-recovery-codes.service.ts` via HTTP v1
  *   `auth/mfa/recovery-codes/*` (ADR-001 edge-auth-borda RF-11); a substituta
  *   nomeada do consume legado é `consumeRecoveryCode` no mesmo arquivo,
@@ -55,12 +58,15 @@ import {
 } from "./internal-token"
 import { InternalAdminReadError, readInternalHttp } from "./internal-reads.http"
 import {
+  deleteInvitedUserInternalHttp,
   INTERNAL_WRITE_HTTP_ROUTES,
   InternalAdminWriteError,
+  inviteUserInternalHttp,
   writeInternalHttp,
 } from "./internal-writes.http"
 
 export { InternalAdminReadError, InternalAdminWriteError }
+export { deleteInvitedUserInternalHttp, inviteUserInternalHttp }
 
 export { normalizeRecoveryCode } from "./mfa-recovery-codes"
 export { consumeRecoveryCode, readSessionIdFromAccessToken }

@@ -2023,11 +2023,11 @@ const ptBR = {
       inviteAge: 'Idade (h)',
       inviteState: 'Estado',
       inviteActions: 'Ações',
-      inviteCancel: 'Cancelar convite',
-      inviteCancelTitle: 'Cancelar convite',
+      inviteCancel: 'Excluir convite e conta',
+      inviteCancelTitle: 'Excluir convite e conta?',
       inviteCancelConsequence:
-        'O convite sai da fila de pendentes. O pedido original permanece na trilha de auditoria — não é possível desfazer por aqui.',
-      inviteCanceled: 'Convite cancelado.',
+        'O convite sai da fila de pendentes e a conta do convidado é excluída. Não é possível desfazer. O registro permanece na trilha de auditoria.',
+      inviteCanceled: 'Convite cancelado e conta excluída.',
     },
     detail: {
       title: 'Detalhe do tenant',

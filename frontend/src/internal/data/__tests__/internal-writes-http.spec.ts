@@ -98,9 +98,11 @@ describe("whenLegacyWriteIsCalled_thenHttpV1PostCarriesTranslatedBodyAndUnwrapsD
     expect(bodyOf(init)).toEqual({})
   })
 
-  it("mapa nomeado cobre exatamente as 4 escritas", () => {
+  it("mapa nomeado cobre as 4 escritas + 2 convites (cancel só-trilha legado declarado)", () => {
     expect(Object.keys(INTERNAL_WRITE_HTTP_ROUTES).sort()).toEqual([
       "admin_cancel_invite",
+      "admin_delete_invited_user",
+      "admin_invite_user",
       "admin_override_subscription",
       "admin_register_override",
       "admin_repair_tenant_onboarding",

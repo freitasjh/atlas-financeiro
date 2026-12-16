@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module';
 import { OperatorAuthModule } from './operator-auth/operator-auth.module';
 import { AdminReadsModule } from './admin-reads/admin-reads.module';
 import { AdminWritesModule } from './admin-writes/admin-writes.module';
+import { AdminInvitesModule } from './admin-invites/admin-invites.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { AdminWritesModule } from './admin-writes/admin-writes.module';
     OperatorAuthModule,
     AdminReadsModule,
     AdminWritesModule,
+    AdminInvitesModule,
     HealthModule,
     ContractsModule,
   ],
