@@ -174,7 +174,7 @@ A tabela de desvios do PRD (`PRD.md:170-176`) ainda diz aprovação pendente em 
 | Q-04 | A topologia PG real confirma `CLIENTE_DATABASE_URL` no PG do Nest em 55432 e o legado Supabase em 55322? `.env.local` não foi lido; nenhum DSN é registrado aqui | engineer + ops | antes de qualquer backfill |
 | Q-05 | D-06: qual baseline de paridade, roteiro de smoke e golden? Sem baseline versionada, golden permanece BLOQUEADO | qa-engineer + humano | antes do fechamento |
 | Q-06 | D-07: release alvo, janela operacional e limite de linguagem sobre E2 (staging local, 0 afirmação de produção) | humano + ops | antes do fechamento |
-| Q-07 | O manifesto `frontend/docs/debt-files.json` e o espelho `frontend/tests/helpers/scan.ts` são atualizados nesta fatia? Manter dívida mentirosa ou ampliar escopo é escolha registrada | frontend-engineer + orquestrador | antes do PR |
+| Q-07 | **Decidida em 2026-12-16 pelo orquestrador**: o manifesto `frontend/docs/debt-files.json` segue a realidade com 43 entradas, sem reverter; a entrada de `useOfxLegacyRules` foi movida para `DEBT_MIGRATED_FROM_INVENTORY`; a regra G-02 órfã de `@/lib/supabase` foi removida. Fonte: brain `regras/projetos/atlas-financeiro/frontend-supabase-removal-q07` | orquestrador (decidida) | 2026-12-16 |
 | Q-08 | Navbar e Footer órfãs: renderizar em algum layout ou remover em decisão futura? A fatia migra o status, mas não há tela para provar | product-manager + humano | antes do fechamento |
 
 ## 12. More Information

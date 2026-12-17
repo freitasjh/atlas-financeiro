@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "demand": "frontend-supabase-removal-nest-qa-AF-13",
+  "agent": "qa-engineer",
+  "phase": "Testing",
+  "gitSha": "9a08c494f758472e029e3f5b3dc33dca62718409",
+  "commands": [
+    {
+      "cmd": "cd backend && npm run test:run",
+      "exitCode": 0,
+      "durationMs": 29810,
+      "stdoutHash": "sha256:e660008b8ce02945899bfe6cf9d4a65381bb40d878fa4e024fef6ea5a581e26e",
+      "note": "1x isolado; 2 rodadas anteriores falharam apenas por .spec/ modificado no working tree (assert de git diff HEAD). Stash temporario dos 2 docs reproduziu o estado do reviewer e foi restaurado depois"
+    },
+    {
+      "cmd": "cd backend && npm run test:gate",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:7102e9bfdea165562c34ea7001bb5589986eb352e0d9d1c2f83fde6649546cb3"
+    },
+    {
+      "cmd": "cd backend && npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:de3cfd13040f27f1b14796bbcb9365a723e0ec69444667ea1490f660810d7b42"
+    },
+    {
+      "cmd": "cd backend && npm run build",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:d99129ace2bc17763f8cdcefecebff7f355d0486e37e9efaed59432db86f0cdb"
+    },
+    {
+      "cmd": "npm run test:run",
+      "exitCode": 0,
+      "durationMs": 98120,
+      "stdoutHash": "sha256:7437a5b52afaffa53b83365c1e3f383d9f6a82978101b2d56f53e1a147ef409e"
+    },
+    {
+      "cmd": "npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:add9f54e689e8441c68bade26a35246f0199fe868577e07a34c1ce1e3a6079b0"
+    },
+    {
+      "cmd": "npm run check:internal",
+      "exitCode": 0,
+      "durationMs": 0,
+      "stdoutHash": "sha256:d9fe33fa98c23126e635ad60d91528ad4d89a522799aed8d6bd7ce3ea8229550"
+    }
+  ],
+  "counts": {
+    "unit": { "passed": 1115, "failed": 0, "skipped": 2 },
+    "it": { "passed": 33, "failed": 0, "skipped": 0 },
+    "frontend": { "passed": 1987, "failed": 0, "skipped": 0 }
+  },
+  "e2e": {
+    "label": "prova local E1 — chrome-devtools em dev, nao E2",
+    "topologia": "CLIENTE_DATABASE_URL lido de .env.local: postgresql://cliente:***@127.0.0.1:55432/cliente (host/porta/user/db evidenciados por psql -h 127.0.0.1 -p 55432 -U cliente -d cliente); backend cliente :3001, frontend Vite :5173; DDL 017 ja aplicada (cliente.rules EXISTS)",
+    "fluxo": [
+      "login demo@atlasfinanceiro.com -> dashboard /#/, papel user permanece no tenant (sem redirect /internal)",
+      "upload harness/fr-qa13-fixture.ofx (MEMO 'MERCADO QA13 REGRA') em /contas/importar => GET /rules 200 com envelope v1, linha auto-categorizada 'Mercado Smoke' na revisao",
+      "Confirmar => 1 importado; saldo da conta 'OFX QA4 1000' medido via API: 326060 -> 202660 centavos",
+      "UI /contas?conta=... mostra R$ 2.026,60 = saldo do servidor; 0 PATCH/POST/DELETE em /accounts durante import e navegacao (sem recalc client-side)",
+      "GET /health publico responde 200 {status:'ok',db:'up',context:'cliente'}; Navbar nao esta montada nas rotas (Q-08), status so por unidade/endpoint",
+      "2o dono admin@atlas.test: /#/ (nao redirecionado), contas distintas e rules=[] (nao vê regra MERCADO nem a conta do demo)",
+      "pagina limpa: 0 401, console 0 ERROR/WARN (1 issue Chrome sem id/name), 375 sw=375 e 1280 sw=1280"
+    ],
+    "probes_negativos": "nenhum 401/403/500 intencional neste smoke; apenas leituras normais",
+    "veredito_parcial": "READY_FOR_P5"
+  },
+  "frontend_evidence": {
+    "stories": ["frontend-supabase-removal-nest: rule via GET /rules, saldo so do servidor, duas contas sem cruzamento"],
+    "screenshots": [
+      "harness/fr-qa13-01-rule-matched-1280.png",
+      "harness/fr-qa13-02-balance-1280.png",
+      "harness/fr-qa13-03-dashboard-375.png",
+      "harness/fr-qa13-04-dashboard-1280.png"
+    ],
+    "a11y": { "violations": 0 }
+  },
+  "evaluation": {
+    "telas": "ok: categorizacao automatica e saldo identico ao servidor na UI; 375/1280 sem overflow",
+    "negocio": "ok: regra por dono, sem escrita de saldo no browser, segundo dono sem dados cruzados",
+    "logica": "ok: 0 @/lib/supabase, 0 lib/supabase*.ts, 0 @supabase/supabase-js em manifestos/imports, 0 auth.uid() no módulo rules, migrations legadas intactas",
+    "perf": "n-a"
+  },
+  "brainStore": ["sessoes/atlas-financeiro/2026-12-16-frontend-supabase-removal-qa"],
+  "cleanup": {
+    "ports": [],
+    "note": "dados descartaveis (fixture OFX em harness, transacao importada) removidos; backend/frontend encerrados por PID; nenhum supabase CLI iniciado nesta fatia; abas chrome-devtools navegadas para about:blank",
+    "operators_removed": false
+  },
+  "selfReported": true
+}
