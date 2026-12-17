@@ -12,7 +12,24 @@ import {
 import { gitDiff, REPO_ROOT } from '../helpers/scan.ts'
 
 // ADR-001 §3/§4: fronteira autorizada; `src/database` cobre tokens/providers nomeados.
+// ADR-001 fatia 6: módulo `rules` migrado para a borda Nest cliente (contrato v1).
+const RULES_MIGRATED_PATHS = [
+  'backend/apps/cliente/src/rules/adapters/http/rules-error.filter.ts',
+  'backend/apps/cliente/src/rules/adapters/http/rules.controller.ts',
+  'backend/apps/cliente/src/rules/adapters/pg/rules.repository.ts',
+  'backend/apps/cliente/src/rules/adapters/pg/rules.schema.ts',
+  'backend/apps/cliente/src/rules/adapters/tokens.ts',
+  'backend/apps/cliente/src/rules/application/list-rules.usecase.ts',
+  'backend/apps/cliente/src/rules/domain/errors.ts',
+  'backend/apps/cliente/src/rules/domain/owner.ts',
+  'backend/apps/cliente/src/rules/domain/ports.ts',
+  'backend/apps/cliente/src/rules/domain/types.ts',
+  'backend/apps/cliente/src/rules/public/index.ts',
+  'backend/apps/cliente/src/rules/public/rules.facade.ts',
+  'backend/apps/cliente/src/rules/rules.module.ts',
+]
 const ALLOWED_AUTH_PATHS = [
+  ...RULES_MIGRATED_PATHS,
   'backend/apps/cliente/src/accounts',
   'backend/apps/cliente/src/app.module.ts',
   'backend/apps/cliente/src/auth',
@@ -93,6 +110,7 @@ describe('BIGBANG-14 — NFR-01: comportamento pinado antes/depois', () => {
   it('allow-list de fronteira: fixture aprova paths ADR-001 e barra os protegidos', () => {
     const fixture = [
       'diff --git a/frontend/tests/auth/x.spec.tsx b/frontend/tests/auth/x.spec.tsx',
+      'diff --git a/backend/apps/cliente/src/rules/rules.module.ts b/backend/apps/cliente/src/rules/rules.module.ts',
       'diff --git a/backend/libs/shared-contracts/src/v1/index.ts b/backend/libs/shared-contracts/src/v1/index.ts',
       'diff --git a/backend/apps/control-plane/src/main.ts b/backend/apps/control-plane/src/main.ts',
       'diff --git a/scripts/build-tokens.mjs b/scripts/build-tokens.mjs',
@@ -100,6 +118,29 @@ describe('BIGBANG-14 — NFR-01: comportamento pinado antes/depois', () => {
     expect(outsideAllowList(fixture)).toEqual([
       'scripts/build-tokens.mjs',
     ])
+  })
+
+  it('módulo rules: paths reais, só GET /rules sob AuthGuard e domínio puro', () => {
+    for (const rel of RULES_MIGRATED_PATHS) {
+      expect(existsSync(join(REPO_ROOT, rel)), `${rel} inexistente`).toBe(true)
+    }
+    const read = (suffix) => {
+      const rel = RULES_MIGRATED_PATHS.find((path) => path.endsWith(suffix))
+      expect(rel, `${suffix} ausente da allow-list`).toBeTruthy()
+      return readFileSync(join(REPO_ROOT, rel), 'utf8')
+    }
+    // Borda Nest do contrato v1: uma única rota de leitura, do dono do token.
+    const controller = read('adapters/http/rules.controller.ts')
+    expect(controller).toContain("@Controller('rules')")
+    expect(controller).toContain('@Get()')
+    expect(controller).toContain('AuthGuard')
+    expect(controller).not.toMatch(/@(Post|Put|Patch|Delete)\(/)
+    // Domínio puro: nenhum framework, driver ou cliente herdado.
+    const legacyClient = ['supa', 'base'].join('')
+    const forbidden = new RegExp(`@nestjs|drizzle|from ['"]pg['"]|${legacyClient}`, 'i')
+    for (const suffix of ['domain/owner.ts', 'domain/ports.ts', 'domain/types.ts', 'domain/errors.ts']) {
+      expect(read(suffix), `${suffix} vaza framework`).not.toMatch(forbidden)
+    }
   })
 
   it('0 rota inventada: wrapper usa exatamente as 5 rotas ADR-001 + fechamento', () => {

@@ -196,11 +196,13 @@ export function ImportOfxPage() {
     }
   }, [phase, parsed, accountId, loadStaging, toggleAll])
 
-  // Regras aplicadas quando o lookup resolve depois do load inicial.
+  // Regras aplicadas quando o lookup resolve depois do load inicial. `rows.length`
+  // entra nas deps: regras podem chegar antes do staging (HTTP) e o efeito
+  // precisa reexecutar quando as linhas aparecem.
   useEffect(() => {
     if (phase === 'review' && rules.length > 0 && rows.length > 0) applyRules(rules)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, rules])
+  }, [phase, rules, rows.length])
 
   // Foco gerenciado na troca de etapa (pula o mount inicial).
   // Volta ao envio foca o seletor de conta (alvo útil); h2.sr-only só fallback.

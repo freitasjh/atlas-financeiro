@@ -26,23 +26,12 @@ vi.mock('@/modules/accounts/service/accounts.service', () => ({
   createAccount: vi.fn(),
   updateAccount: vi.fn(),
   deleteAccount: vi.fn(),
-  recalcAccount: vi.fn(async () => {}),
 }))
 
 vi.mock('@/modules/accounts/service/ofx-import.service', () => ofxServiceMock)
 
-vi.mock('@/lib/supabase', () => ({
-  supabase: {
-    from: (table: string) => {
-      if (table === 'categories' || table === 'rules') {
-        const chain = { select: vi.fn(), order: vi.fn(async () => ({ data: [], error: null })) }
-        chain.select.mockReturnValue(chain)
-        return chain
-      }
-      throw new Error(`unexpected-table:${table}`)
-    },
-  },
-}))
+vi.mock('@/modules/accounts/service/rules.http', () => ({ listRulesHttp: vi.fn(async () => []) }))
+vi.mock('@/modules/categories/service/categories.service', () => ({ listCategories: vi.fn(async () => []) }))
 
 vi.mock('sonner', () => ({ toast: toastMock }))
 

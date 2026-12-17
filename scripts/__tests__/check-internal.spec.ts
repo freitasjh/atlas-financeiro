@@ -64,9 +64,9 @@ describe("whenRpcOrSupabaseLeavesTheDataLayer_thenG02Rejects", () => {
     expect(gatesOf(runChecks({ root }))).toContain("G-02")
   })
 
-  it("@/lib/supabase fora de src/internal/data sai com exit 1 em G-02", () => {
+  it("token legado de ambiente fora de src/internal/data sai com exit 1 em G-02", () => {
     const root = fixture({
-      "frontend/src/internal/pages/evil.ts": 'import { supabase } from "@/lib/supabase"\n',
+      "frontend/src/internal/pages/evil.ts": 'export const anon = import.meta.env.VITE_SUPABASE_ANON_KEY\n',
     })
 
     expect(gatesOf(runChecks({ root }))).toContain("G-02")
@@ -172,10 +172,10 @@ describe("whenTheArtifactKeepsTheMock_thenG10Rejects", () => {
 })
 
 describe("whenOnlyAllowedInternalFilesExist_thenGatePasses", () => {
-  it("cliente de dados com @/lib/supabase e .rpc é permitido", () => {
+  it("cliente de dados com .rpc e token legado é permitido", () => {
     const root = fixture({
       "frontend/src/internal/data/internal-client.ts":
-        'import { supabase } from "@/lib/supabase"\nexport const run = () => supabase.rpc("admin_count_tenants")\n',
+        'export const run = (supabase: { rpc: (n: string) => unknown }) => supabase.rpc("admin_count_tenants")\nexport const legacyEnv = "VITE_SUPABASE_URL"\n',
       "frontend/src/internal/pages/home.ts": "export const title = 'Visão geral'\n",
       "frontend/src/lib/pending-password-setup.ts": "export const flag = pendingPasswordSetup\n",
     })

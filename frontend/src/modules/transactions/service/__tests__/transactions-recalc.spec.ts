@@ -14,8 +14,6 @@ const httpMocks = vi.hoisted(() => ({
   TransactionConflictError: class extends Error {},
 }))
 vi.mock('../transactions.http', () => httpMocks)
-const accMocks = vi.hoisted(() => ({ recalcAccount: vi.fn(), computeAccountBalance: vi.fn() }))
-vi.mock('@/modules/accounts/service/accounts.service', () => accMocks)
 
 const ACC = '11111111-2222-4333-8444-555555555555'
 const row = { id: 'tx-1', account_id: ACC, reconciled: false }
@@ -26,8 +24,6 @@ beforeEach(() => {
   httpMocks.updateTransaction.mockReset()
   httpMocks.deleteTransaction.mockReset()
   httpMocks.setTransactionReconciled.mockReset()
-  accMocks.recalcAccount.mockReset()
-  accMocks.computeAccountBalance.mockReset()
   httpMocks.listTransactions.mockResolvedValue({ rows: [row], count: 1 })
   httpMocks.createTransaction.mockResolvedValue(row)
   httpMocks.updateTransaction.mockResolvedValue(row)
@@ -49,8 +45,6 @@ describe('transactions.service — fachada sobre o client HTTP', () => {
     expect(httpMocks.updateTransaction).toHaveBeenCalledWith('tx-1', { amount_cents: 200 })
     expect(httpMocks.deleteTransaction).toHaveBeenCalledWith('tx-1')
     expect(httpMocks.setTransactionReconciled).toHaveBeenCalledWith('tx-1', true)
-    expect(accMocks.recalcAccount).not.toHaveBeenCalled()
-    expect(accMocks.computeAccountBalance).not.toHaveBeenCalled()
   })
 
   it('propaga erro do client sem engolir', async () => {

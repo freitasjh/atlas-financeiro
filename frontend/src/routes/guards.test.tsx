@@ -3,10 +3,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, cleanup } from "@testing-library/react"
 import { MemoryRouter, Routes, Route } from "react-router-dom"
 
-vi.mock("@/lib/supabase", () => ({
-  supabase: { auth: { getSession: vi.fn(), onAuthStateChange: vi.fn() } },
-}))
-
 import i18n from "@/i18n"
 import { RequireSession } from "@/routes/guards"
 import { useAuthStore } from "@/store/auth-store"

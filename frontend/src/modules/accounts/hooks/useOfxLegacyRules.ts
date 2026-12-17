@@ -1,32 +1,29 @@
-// LEGADO DECLARADO (RF-03): `rules` continua no cliente antigo, isolado fora
-// dos 2 hooks migrados. Dívida nomeada na SPEC — não é isolamento em produção.
-import { supabase } from '@/lib/supabase'
+// Regras de OFX via Nest (`GET /rules`, contrato v1). O dono é do servidor:
+// a resposta já vem filtrada por `Principal.sub`; o browser só mapeia para a
+// forma que o staging puro (`applyRules`) entende.
+import type { RuleItem } from '@/contract/v1'
 import type { RuleLike } from '@/lib/rules/applyRules'
+import { listRulesHttp } from '../service/rules.http'
 
-export interface LegacyRuleRow {
-  keyword: string
-  target_category_id: string | null
-  priority: number
-}
-
-export function toLegacyRules(rows: LegacyRuleRow[]): RuleLike[] {
+/** Mapeia o item v1 para `RuleLike`; ordem determinística (priority, keyword, categoria). */
+export function toLegacyRules(rows: RuleItem[]): RuleLike[] {
   const rules: RuleLike[] = []
   for (const row of rows) {
-    if (!row.keyword || !row.target_category_id) continue
+    if (!row.keyword || !row.targetCategoryId) continue
     rules.push({
       keyword: row.keyword,
-      category_id: row.target_category_id,
+      category_id: row.targetCategoryId,
       priority: row.priority,
     })
   }
-  return rules
+  return rules.sort(
+    (a, b) =>
+      a.priority - b.priority ||
+      a.keyword.localeCompare(b.keyword) ||
+      a.category_id.localeCompare(b.category_id),
+  )
 }
 
 export async function loadLegacyRules(): Promise<RuleLike[]> {
-  const { data, error } = await supabase
-    .from('rules')
-    .select('keyword,target_category_id,priority')
-    .order('priority')
-  if (error || !data) return []
-  return toLegacyRules(data as LegacyRuleRow[])
+  return toLegacyRules(await listRulesHttp())
 }

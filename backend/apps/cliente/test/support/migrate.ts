@@ -29,6 +29,7 @@ const TRANSFER_MIGRATION = path.resolve(
   'migrations/007_cliente_transferencia.sql',
 );
 const CARDS_MIGRATION = path.resolve(process.cwd(), 'migrations/008_cliente_cards.sql');
+const RULES_MIGRATION = path.resolve(process.cwd(), 'migrations/017_cliente_rules.sql');
 
 /** Três arquivos de teste aplicam o mesmo DDL em paralelo; lock de sessão evita corrida. */
 export const CLIENTE_MIGRATION_LOCK_KEY = 881234567;
@@ -44,6 +45,7 @@ export const CLIENTE_ACCOUNTS_FRONTEND_MIGRATION_NAME =
   '006_cliente_accounts_frontend.sql';
 export const CLIENTE_TRANSFER_MIGRATION_NAME = '007_cliente_transferencia.sql';
 export const CLIENTE_CARDS_MIGRATION_NAME = '008_cliente_cards.sql';
+export const CLIENTE_RULES_MIGRATION_NAME = '017_cliente_rules.sql';
 
 /**
  * Tabela de controle do guard de teste. O prefixo `__test_` deixa explícito que
@@ -269,4 +271,13 @@ export async function applyClienteTransferMigration(pool: Pool): Promise<void> {
 export async function applyCardsMigration(pool: Pool): Promise<void> {
   const sql = stripOuterTransaction(readFileSync(CARDS_MIGRATION, 'utf8'));
   await applyGuardedSql(pool, CLIENTE_CARDS_MIGRATION_NAME, sql);
+}
+
+/**
+ * ADR-001 fatia 6 (D-05) — `cliente.rules` (017), aplicada pelas suítes de
+ * regras: `applyClienteMigration` permanece ponto-no-tempo e não a inclui.
+ */
+export async function applyRulesMigration(pool: Pool): Promise<void> {
+  const sql = stripOuterTransaction(readFileSync(RULES_MIGRATION, 'utf8'));
+  await applyGuardedSql(pool, CLIENTE_RULES_MIGRATION_NAME, sql);
 }

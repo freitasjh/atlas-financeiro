@@ -15,16 +15,12 @@ const httpMocks = vi.hoisted(() => ({
   TransactionConflictError: class extends Error {},
 }))
 vi.mock('../transactions.http', () => httpMocks)
-const accMocks = vi.hoisted(() => ({ recalcAccount: vi.fn(), computeAccountBalance: vi.fn() }))
-vi.mock('@/modules/accounts/service/accounts.service', () => accMocks)
 
 const SRC = '11111111-2222-4333-8444-555555555555'
 const DST = '22222222-3333-4333-8444-555555555555'
 
 beforeEach(() => {
   httpMocks.transferInternal.mockReset()
-  accMocks.recalcAccount.mockReset()
-  accMocks.computeAccountBalance.mockReset()
 })
 
 describe('transferência sem rollback no cliente', () => {
@@ -35,7 +31,5 @@ describe('transferência sem rollback no cliente', () => {
     const { executeInternalTransfer } = await import('../transactions.service')
 
     await expect(executeInternalTransfer(SRC, DST, 100, 'x', '2026-11-10')).rejects.toThrow('transaction-conflict')
-    expect(accMocks.recalcAccount).not.toHaveBeenCalled()
-    expect(accMocks.computeAccountBalance).not.toHaveBeenCalled()
   })
 })

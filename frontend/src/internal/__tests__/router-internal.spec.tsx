@@ -12,7 +12,6 @@ const {
   getInternalAccessToken,
   subscribeInternalAuthState,
   verifyInternalOperator,
-  getSession,
 } = vi.hoisted(() => ({
   readInternalRpc: vi.fn(),
   writeInternalRpc: vi.fn(),
@@ -22,21 +21,6 @@ const {
   getInternalAccessToken: vi.fn(async () => null),
   subscribeInternalAuthState: vi.fn(() => () => {}),
   verifyInternalOperator: vi.fn(async () => ({ status: 401, body: null, failure: null })),
-  getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
-}))
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
-    auth: {
-      getSession,
-      onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      })),
-      setSession: vi.fn(),
-      resetPasswordForEmail: vi.fn(),
-      updateUser: vi.fn(),
-    },
-  },
 }))
 
 vi.mock("@/internal/data/internal-client", () => ({
@@ -89,8 +73,6 @@ beforeEach(() => {
   readInternalRpc.mockReset()
   writeInternalRpc.mockReset()
   mockInternalRpc()
-  getSession.mockReset()
-  getSession.mockResolvedValue({ data: { session: null }, error: null })
   useAuthStore.setState({ status: "idle", user: null, error: null, initialized: false })
   useInternalOperator.setState({
     state: "operator",

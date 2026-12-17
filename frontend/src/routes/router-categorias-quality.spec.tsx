@@ -3,27 +3,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import { RouterProvider } from "react-router-dom"
 
-// DEBT-SUPABASE (inventário): o mock de auth permanece; categorias agora vêm
-// da fachada HTTP via fetchWithAuth, com envelope v1.
-const { getSession } = vi.hoisted(() => ({
-  getSession: vi.fn(),
-}))
-
-const getUserMock = vi.hoisted(() => vi.fn())
 const fetchMock = vi.hoisted(() => vi.fn())
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
-    auth: {
-      getSession,
-      getUser: getUserMock,
-      onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      })),
-    },
-    from: vi.fn(),
-  },
-}))
 
 import "@/i18n"
 import { createAppRouter } from "@/router"
@@ -54,8 +34,6 @@ function fetchMocks() {
 
 describe("whenCategoriasDeepLinkLoads_thenValidRendersInvalid404s", () => {
   beforeEach(() => {
-    getSession.mockReset()
-    getUserMock.mockReset()
     cleanup()
     window.location.hash = ""
     vi.stubGlobal("fetch", fetchMock)
@@ -67,9 +45,6 @@ describe("whenCategoriasDeepLinkLoads_thenValidRendersInvalid404s", () => {
       reLoginRequired: false,
     })
     useCategoriesStore.setState({ categories: [], status: "idle", error: null })
-    getSession.mockResolvedValue({
-      data: { session: { user: { id: "u1", email: "a@b.com" } } },
-    })
     fetchMocks()
   })
 

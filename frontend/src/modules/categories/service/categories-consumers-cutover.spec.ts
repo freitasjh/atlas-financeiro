@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest'
 
 const legacy = ['supa', 'base'].join('')
 const categoryQuery = ['from', "('categories')"].join('')
-const rulesQuery = ['from', "('rules')"].join('')
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
 
 function source(relativePath: string): string {
@@ -78,12 +77,14 @@ describe('RF-03 — hooks migrados e helper legado de rules', () => {
     }
   })
 
-  it('rules fica no helper legado nomeado, sem leitura de categories', () => {
+  it('rules vem do GET /rules via helper nomeado, sem leitura de categories', () => {
     const path = 'frontend/src/modules/accounts/hooks/useOfxLegacyRules.ts'
     expect(existsSync(resolve(ROOT, path))).toBe(true)
     const text = source(path).toLowerCase().replace(/\s+/g, '')
-    expect(text.includes(`${legacy}.${rulesQuery}`)).toBe(true)
+    expect(text.includes(legacy)).toBe(false)
     expect(text.includes(`${legacy}.${categoryQuery}`)).toBe(false)
+    expect(source(path)).toContain('listRulesHttp')
+    expect(source('frontend/src/modules/accounts/service/rules.http.ts')).toContain('fetchWithAuth')
     expect(source('frontend/src/modules/accounts/hooks/useOfxLookups.ts')).toContain('loadLegacyRules')
   })
 

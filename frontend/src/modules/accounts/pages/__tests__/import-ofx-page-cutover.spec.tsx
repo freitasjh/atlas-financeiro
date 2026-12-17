@@ -22,7 +22,6 @@ vi.mock('@/modules/accounts/service/accounts.service', () => ({
   createAccount: vi.fn(),
   updateAccount: vi.fn(),
   deleteAccount: vi.fn(),
-  recalcAccount: vi.fn(),
 }))
 vi.mock('@/modules/accounts/service/ofx-import.service', () => ofxServiceMock)
 vi.mock('sonner', () => ({ toast: toastMock }))
