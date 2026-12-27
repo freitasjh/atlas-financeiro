@@ -30,7 +30,8 @@ export const CLIENTE_APP_IDENTITY: AppIdentity = {
   audience: (import.meta.env.VITE_CLIENTE_JWT_AUDIENCE as string | undefined) ?? 'atlas-cliente-api',
 }
 
-const API_BASE =
+/** Base única da API Nest do app cliente (env → dev :3001 → same-origin). */
+export const API_BASE =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
   (import.meta.env.DEV ? 'http://localhost:3001' : '')
 

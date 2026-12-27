@@ -10,9 +10,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { I18nextProvider } from "react-i18next"
 
-const { getSession, updateUser, toastSuccess, verify, getIntent, setPassword } = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  updateUser: vi.fn(),
+const { toastSuccess, verify, getIntent, setPassword } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   verify: vi.fn(),
   getIntent: vi.fn(),
@@ -24,10 +22,6 @@ vi.mock('@/modules/auth/service/auth-flows.http', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/modules/auth/service/auth-flows.http')>()
   return { ...actual, getPasswordIntent: getIntent, postPasswordSet: setPassword }
 })
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: { auth: { getSession, updateUser } },
-}))
 
 vi.mock("sonner", () => ({ toast: { success: toastSuccess } }))
 
@@ -64,11 +58,6 @@ function renderFlow() {
 }
 
 beforeEach(() => {
-  getSession.mockReset().mockResolvedValue({
-    data: { session: { user: { id: "u-1", email: "a@b.com" } } },
-    error: null,
-  })
-  updateUser.mockReset().mockResolvedValue({ data: { user: { id: "u-1" } }, error: null })
   getIntent.mockReset().mockResolvedValue({
     origem: 'convite', estado: 'ativo', expiraEm: '2026-12-06T00:15:00.000Z',
   })

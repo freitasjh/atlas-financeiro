@@ -7,11 +7,6 @@ import { clearSession, setSession } from '@/session/session'
 
 const ACCOUNT_ID = '11111111-2222-4333-8444-555555555555'
 const fetchMock = vi.fn()
-const supabaseFrom = vi.fn()
-
-vi.mock('@/lib/supabase', () => ({
-  supabase: { from: supabaseFrom, auth: { getUser: vi.fn() } },
-}))
 
 function jsonResponse(status: number, body: unknown): Response {
   return { status, ok: status >= 200 && status < 300, json: async () => body } as Response
@@ -20,7 +15,6 @@ function jsonResponse(status: number, body: unknown): Response {
 describe('accounts update — saldo é escritor único do recalc no Nest', () => {
   beforeEach(() => {
     fetchMock.mockReset()
-    supabaseFrom.mockReset()
     setSession('access-token', null)
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -58,6 +52,5 @@ describe('accounts update — saldo é escritor único do recalc no Nest', () =>
     expect(body).toEqual({ name: 'Editada', type: 'checking' })
     expect(JSON.stringify(body)).not.toMatch(/balance/i)
     expect(row.current_balance_cents).toBe(7500)
-    expect(supabaseFrom).not.toHaveBeenCalled()
   })
 })

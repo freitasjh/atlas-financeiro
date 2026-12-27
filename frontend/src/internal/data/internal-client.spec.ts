@@ -1,10 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { rpc, getSession } = vi.hoisted(() => ({ rpc: vi.fn(), getSession: vi.fn() }))
-
-vi.mock("@/lib/supabase", () => ({ supabase: { rpc, auth: { getSession } } }))
-
 import {
   INTERNAL_READ_RPCS,
   INTERNAL_WRITE_RPCS,
@@ -60,14 +56,8 @@ function configureOperator(wire: OperatorWireResult, verifySpy = vi.fn(async () 
   return verifySpy
 }
 
-beforeEach(() => {
-  // Sessão legada de dados presente: o caminho de RPC admin segue vivo.
-  getSession.mockResolvedValue({ data: { session: { access_token: "legacy" } } })
-})
-
 describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
   beforeEach(() => {
-    rpc.mockReset()
     stubReadsFetch()
   })
 
@@ -95,7 +85,6 @@ describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
     expect(data).toEqual([row])
     const [path] = fetchMock.mock.calls[0] as [string]
     expect(path.endsWith("/admin/reads/tenants?limit=20")).toBe(true)
-    expect(rpc).not.toHaveBeenCalled()
   })
 
   it("nome fora da allowlist ⇒ erro de tipo e de runtime, sem chamar .rpc nem fetch", async () => {
@@ -108,23 +97,18 @@ describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
       writeInternalRpc("admin_grant_super_admin" as never),
     ).rejects.toBeInstanceOf(InternalRpcNotAllowedError)
 
-    expect(rpc).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it("leitura sem sessão legada resolve via HTTP (cutover RF-10)", async () => {
-    getSession.mockResolvedValue({ data: { session: null } })
     fetchMock.mockResolvedValue(json({ version: "v1", data: 7 }))
     await expect(readInternalRpc("admin_count_tenants")).resolves.toBe(7)
-    expect(rpc).not.toHaveBeenCalled()
   })
 
   it("escrita sem sessão legada resolve via HTTP v1 (cutover RF-11)", async () => {
     configureOperator(OPERATOR_WIRE)
-    getSession.mockResolvedValue({ data: { session: null } })
     fetchMock.mockResolvedValue(json({ version: "v1", data: true }))
     await expect(writeInternalRpc("admin_cancel_invite", { p_target: OWNER_ID })).resolves.toBe(true)
-    expect(rpc).not.toHaveBeenCalled()
     const [path] = fetchMock.mock.calls[0] as [string]
     expect(path.endsWith("/admin/writes/invite-cancellations")).toBe(true)
   })
@@ -132,7 +116,6 @@ describe("whenRpcNameIsChecked_thenAllowlistIsClosed", () => {
 
 describe("whenWriteRuns_thenItRequiresOperatorVerdict", () => {
   beforeEach(() => {
-    rpc.mockReset()
     stubReadsFetch()
     useInternalOperator.getState().reset()
     setOperatorClock(() => 1_000)
@@ -148,7 +131,6 @@ describe("whenWriteRuns_thenItRequiresOperatorVerdict", () => {
     await expect(
       writeInternalRpc("admin_cancel_invite", { p_target: OWNER_ID }),
     ).rejects.toBeInstanceOf(InternalGateDeniedError)
-    expect(rpc).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(useInternalOperator.getState().state).toBe("denied")
   })
@@ -161,7 +143,6 @@ describe("whenWriteRuns_thenItRequiresOperatorVerdict", () => {
       p_tenant: TENANT_ID, p_plan: "pro", p_reason: "upgrade comercial",
     })
     expect(result).toEqual(data)
-    expect(rpc).not.toHaveBeenCalled()
     const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(path.endsWith(`/admin/writes/tenants/${TENANT_ID}/subscription-override`)).toBe(true)
     expect(JSON.parse(String(init.body))).toEqual({ plan: "pro", reason: "upgrade comercial" })
@@ -174,13 +155,11 @@ describe("whenWriteRuns_thenItRequiresOperatorVerdict", () => {
     await writeInternalRpc("admin_repair_tenant_onboarding", { p_tenant: TENANT_ID })
     await writeInternalRpc("admin_repair_tenant_onboarding", { p_tenant: TENANT_ID })
     expect(verifySpy).toHaveBeenCalledTimes(2)
-    expect(rpc).not.toHaveBeenCalled()
   })
 })
 
 describe("whenRpcReturnsGateError_thenLabelIsMapped", () => {
   beforeEach(() => {
-    rpc.mockReset()
     stubReadsFetch()
     useInternalOperator.getState().reset()
     configureOperatorRuntime(null)
@@ -208,7 +187,6 @@ describe("whenRpcReturnsGateError_thenLabelIsMapped", () => {
     expect((failure as InternalGateDeniedError).state).toBe("mfa-required")
     // O veredito do operador é do control-plane; erro de leitura não o derruba.
     expect(useInternalOperator.getState().state).toBe("operator")
-    expect(rpc).not.toHaveBeenCalled()
   })
 
   it("erro de negócio nomeado sobe tipado, sem corpo cru", async () => {
@@ -218,6 +196,5 @@ describe("whenRpcReturnsGateError_thenLabelIsMapped", () => {
     const failure = await readInternalRpc("admin_list_tenants").catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(InternalAdminReadError)
     expect(failure).toMatchObject({ code: "tenant-sort-invalid", status: 400, field: "sort" })
-    expect(rpc).not.toHaveBeenCalled()
   })
 })

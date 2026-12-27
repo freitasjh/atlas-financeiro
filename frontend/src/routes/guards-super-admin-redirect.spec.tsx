@@ -1,76 +1,42 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { act, cleanup, render, screen } from "@testing-library/react"
-import { MemoryRouter, Route, Routes } from "react-router-dom"
-
-const { from, getSession } = vi.hoisted(() => ({
-  from: vi.fn(),
-  getSession: vi.fn(),
-}))
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
-    auth: {
-      getSession,
-      onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      })),
-    },
-    from,
-  },
-}))
-
-// Boot pendurado de propósito (initSession nunca resolve + timers falsos, sem
-// o timeout de 10 s disparar): o teste controla a transição via `signIn`.
-vi.mock("@/session/session", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/session/session")>()
-  return { ...actual, initSession: vi.fn(() => new Promise(() => {})) }
-})
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom"
 
 import "@/i18n"
 import { RequireSession } from "@/routes/guards"
 import { useAuthStore } from "@/store/auth-store"
 
-type Builder = {
-  select: ReturnType<typeof vi.fn>
-  eq: ReturnType<typeof vi.fn>
-  single: ReturnType<typeof vi.fn>
-  maybeSingle?: ReturnType<typeof vi.fn>
-}
+// RF-01: papel do guard vem só de `user.role` (`/auth/me` no store). Nenhuma
+// consulta assíncrona, nenhum estado de papel reaproveitável entre contas.
 
-function mockRoleQuery(role: string | null, options: { pending?: boolean } = {}): void {
-  const builder: Builder = {
-    select: vi.fn(),
-    eq: vi.fn(),
-    single: vi.fn(),
-  }
-  builder.select.mockReturnValue(builder)
-  builder.eq.mockReturnValue(builder)
-  builder.single.mockImplementation(() => {
-    if (options.pending) return new Promise(() => {})
-    return Promise.resolve({ data: role === null ? null : { role }, error: null })
-  })
-  from.mockImplementation(() => builder)
-}
-
-let tenantRenderCount = 0
-
-function TenantSpy() {
-  tenantRenderCount += 1
+function Tenant() {
   return <div data-testid="tenant" />
+}
+
+function Internal() {
+  const navigate = useNavigate()
+  return (
+    <div>
+      <div data-testid="internal" />
+      <button type="button" onClick={() => navigate("/")}>
+        voltar
+      </button>
+    </div>
+  )
 }
 
 function renderGuard() {
   return render(
     <MemoryRouter initialEntries={["/"]}>
       <Routes>
-        <Route path="/internal" element={<div data-testid="internal" />} />
+        <Route path="/internal" element={<Internal />} />
         <Route path="/login" element={<div data-testid="login" />} />
         <Route
           path="*"
           element={
             <RequireSession>
-              <TenantSpy />
+              <Tenant />
             </RequireSession>
           }
         />
@@ -79,91 +45,72 @@ function renderGuard() {
   )
 }
 
-function startLoading(): void {
-  useAuthStore.setState({ status: "loading", initialized: false, user: null, error: null })
-}
-
 function signIn(user: { id: string; email: string | null; role?: string | null }): void {
   act(() => {
     useAuthStore.setState({ status: "authenticated", initialized: true, user, error: null })
   })
 }
 
-describe("RequireSession — redirect de super_admin para o control plane", () => {
+describe("RequireSession — decisão de papel por /auth/me", () => {
   beforeEach(() => {
-    vi.useFakeTimers()
     cleanup()
-    tenantRenderCount = 0
-    from.mockReset()
-    getSession.mockReset()
-    // Boot pendurado de propósito: o teste controla a transição de sessão via
-    // `signIn`, sem `init()` sobrescrevendo o estado.
-    getSession.mockImplementation(() => new Promise(() => {}))
     document.cookie = "pendingAuthIntent=; Max-Age=0; Path=/"
-    startLoading()
+    useAuthStore.setState({ status: "loading", initialized: false, user: null, error: null })
   })
 
   afterEach(() => {
-    vi.useRealTimers()
+    cleanup()
   })
 
-  it("enquanto o papel não resolve, não renderiza o tenant (sem flash de dashboard)", async () => {
-    mockRoleQuery(null, { pending: true })
+  it("super_admin redireciona para /internal", () => {
     renderGuard()
-
-    signIn({ id: "admin-1", email: "admin@esticagrana.com" })
-
-    // O tenant nunca pode ser commitado enquanto o papel não foi resolvido —
-    // nem por um frame. Na implementação antiga, `roleResolved` initializer
-    // ficava `true` quando `user` era nulo no mount e o guard renderizava o
-    // dashboard antes do efeito buscar `profiles.role`.
-    expect(tenantRenderCount).toBe(0)
-    expect(screen.queryByTestId("tenant")).toBeNull()
-    expect(screen.queryByTestId("internal")).toBeNull()
-    expect(screen.getByRole("status")).toBeTruthy()
-  })
-
-  it("redireciona super_admin para /internal quando o papel resolve", async () => {
-    mockRoleQuery("super_admin")
-    renderGuard()
-
-    signIn({ id: "admin-1", email: "admin@esticagrana.com" })
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(50)
-    })
+    signIn({ id: "admin-1", email: "admin@esticagrana.com", role: "super_admin" })
     expect(screen.getByTestId("internal")).toBeTruthy()
     expect(screen.queryByTestId("tenant")).toBeNull()
   })
 
-  it("mantém usuário comum no tenant", async () => {
-    mockRoleQuery("user")
+  it("user fica no tenant", () => {
     renderGuard()
-
-    signIn({ id: "demo-1", email: "demo@esticagrana.com" })
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(50)
-    })
+    signIn({ id: "demo-1", email: "demo@esticagrana.com", role: "user" })
     expect(screen.getByTestId("tenant")).toBeTruthy()
     expect(screen.queryByTestId("internal")).toBeNull()
   })
 
-  it("redireciona sem consultar profiles quando user.role já é super_admin", () => {
+  it("admin fica no tenant", () => {
     renderGuard()
-
-    signIn({ id: "admin-1", email: null, role: "super_admin" })
-
-    expect(screen.getByTestId("internal")).toBeTruthy()
-    expect(from).not.toHaveBeenCalled()
+    signIn({ id: "op-1", email: "op@esticagrana.com", role: "admin" })
+    expect(screen.getByTestId("tenant")).toBeTruthy()
+    expect(screen.queryByTestId("internal")).toBeNull()
   })
 
-  it("mantém no tenant quando user.role já é user", () => {
+  it("papel ausente fica no tenant, sem skeleton e sem abrir /internal", () => {
+    renderGuard()
+    signIn({ id: "sem-papel", email: null })
+    expect(screen.getByTestId("tenant")).toBeTruthy()
+    expect(screen.queryByTestId("internal")).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  it("troca A -> B -> C na mesma aba nunca reaproveita o papel anterior", () => {
     renderGuard()
 
-    signIn({ id: "demo-1", email: null, role: "user" })
+    // A: super_admin vai ao control plane.
+    signIn({ id: "conta-a", email: null, role: "super_admin" })
+    expect(screen.getByTestId("internal")).toBeTruthy()
 
+    // B: user volta ao tenant sem herdar o redirect de A.
+    signIn({ id: "conta-b", email: null, role: "user" })
+    act(() => screen.getByRole("button", { name: "voltar" }).click())
     expect(screen.getByTestId("tenant")).toBeTruthy()
-    expect(from).not.toHaveBeenCalled()
+    expect(screen.queryByTestId("internal")).toBeNull()
+
+    // C: papel ausente continua no tenant (nunca herda super_admin de A).
+    signIn({ id: "conta-c", email: null, role: null })
+    expect(screen.getByTestId("tenant")).toBeTruthy()
+    expect(screen.queryByTestId("internal")).toBeNull()
+
+    // A de novo: papel atual manda, sem cache da conta anterior.
+    signIn({ id: "conta-a", email: null, role: "super_admin" })
+    expect(screen.getByTestId("internal")).toBeTruthy()
   })
 })

@@ -6,49 +6,13 @@ import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { RouterProvider } from "react-router-dom"
 
-const { getSession } = vi.hoisted(() => ({
-  getSession: vi.fn(),
-}))
-
-const fromMock = vi.hoisted(() => vi.fn())
-const getUserMock = vi.hoisted(() => vi.fn())
 const fetchMock = vi.hoisted(() => vi.fn())
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
-    auth: {
-      getSession,
-      getUser: getUserMock,
-      onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      })),
-    },
-    from: fromMock,
-  },
-}))
 
 import "@/i18n"
 import { createAppRouter } from "@/router"
 import { useAuthStore } from "@/store/auth-store"
 import { useBudgetsStore } from "@/modules/budgets/store/budgets.store"
 import { useCategoriesStore } from "@/modules/categories/store/categories.store"
-
-// Query encadeável genérica: cada método retorna a query; await resolve
-// para objeto sem data/error (listas vazias honestas, sem throw).
-function stubQuery(): Record<string, (...args: unknown[]) => unknown> {
-  const query: Record<string, (...args: unknown[]) => unknown> = {}
-  const methods = ["select", "eq", "order", "gte", "lt", "in"]
-  for (const method of methods) {
-    query[method] = () => query
-  }
-  query.single = () => Promise.resolve({ data: null, error: null })
-  return query
-}
-
-function supabaseMocks() {
-  getUserMock.mockResolvedValue({ data: { user: { id: "u1" } } })
-  fromMock.mockImplementation(() => stubQuery())
-}
 
 // budgets/categories já vêm da borda Nest: envelopes v1 vazios, sem 401.
 function json(body: unknown, status = 200) {
@@ -67,9 +31,6 @@ function fetchMocks() {
 
 describe("whenOrcamentosRouteLoads_thenBudgetsScreenRenders", () => {
   beforeEach(() => {
-    getSession.mockReset()
-    fromMock.mockReset()
-    getUserMock.mockReset()
     cleanup()
     window.location.hash = ""
     vi.stubGlobal("fetch", fetchMock)
@@ -82,10 +43,6 @@ describe("whenOrcamentosRouteLoads_thenBudgetsScreenRenders", () => {
     })
     useBudgetsStore.setState({ budgets: [], spending: new Map(), status: "idle", error: null, month: "" })
     useCategoriesStore.setState({ categories: [], status: "idle", error: null })
-    getSession.mockResolvedValue({
-      data: { session: { user: { id: "u1", email: "a@b.com" } } },
-    })
-    supabaseMocks()
     fetchMocks()
   })
 

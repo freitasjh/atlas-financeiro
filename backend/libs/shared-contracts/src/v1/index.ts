@@ -1321,3 +1321,21 @@ export const adminInviteDeletionEnvelope = adminInviteEnvelopeOf(adminInviteDele
 export type AdminInviteRequest = z.infer<typeof adminInviteRequest>;
 export type AdminInviteResult = z.infer<typeof adminInviteResult>;
 export type AdminInviteDeletionResult = z.infer<typeof adminInviteDeletionResult>;
+
+// RULES (ADR-001 fatia 6 / D-05): acréscimo ADITIVO ao v1. A resposta é a
+// projeção de leitura de `cliente.rules`; o dono NUNCA vem do payload
+// (`userId`/`user_id`/`sub`/`owner`/`role`/`tenant_id` caem no `strictObject`
+// com 400 nomeando o campo). Nenhum schema acima é editado.
+export const ruleItem = z.strictObject({
+  keyword: z.string().trim().min(1).max(120),
+  targetCategoryId: z.uuid(),
+  priority: z.number().int(),
+});
+
+export const ruleListEnvelope = z.strictObject({
+  version: z.literal('v1'),
+  data: z.array(ruleItem),
+});
+
+export type RuleItem = z.infer<typeof ruleItem>;
+export type RuleListEnvelope = z.infer<typeof ruleListEnvelope>;

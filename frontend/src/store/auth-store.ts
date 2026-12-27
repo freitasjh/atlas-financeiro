@@ -11,7 +11,7 @@ export type AuthStatus = "idle" | "loading" | "authenticated" | "unauthenticated
 export interface AuthUser {
   id: string
   email: string | null
-  /** Papel em `public.profiles` (ex.: `user` | `super_admin`). Opcional: preenchido quando disponível. */
+  /** Papel vindo de `/auth/me` (`cliente.credenciais.role`; ex.: `user` | `admin` | `super_admin`). */
   role?: string | null
 }
 

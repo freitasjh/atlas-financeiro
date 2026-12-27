@@ -7,18 +7,13 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, waitFor } from '@testing-library/react'
 
-const sbMocks = vi.hoisted(() => ({ from: vi.fn() }))
 const fetchMock = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/supabase', () => ({
-  supabase: { from: sbMocks.from },
-}))
 
 vi.mock('@/modules/accounts/service/accounts.service', () => ({
   listAccounts: vi.fn(async () => []),
   createAccount: vi.fn(),
   updateAccount: vi.fn(),
   deleteAccount: vi.fn(),
-  recalcAccount: vi.fn(async () => {}),
 }))
 
 const captured = vi.hoisted(() => ({ props: null as unknown as Record<string, unknown> | null }))
@@ -112,7 +107,6 @@ function categoriesFetch(rows: Array<{ id: string; name: string }>) {
 beforeEach(() => {
   cleanup()
   captured.props = null
-  sbMocks.from.mockReset()
   vi.stubGlobal('fetch', fetchMock)
 })
 

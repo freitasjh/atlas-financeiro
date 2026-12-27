@@ -58,7 +58,6 @@ const ONBOARDING_ALLOWLIST = new Set([
 
 const POSTGREST = /\.from\s*\(/
 const RAW_RPC = /\.rpc\s*\(/
-const SUPABASE_IMPORT = /@\/lib\/supabase(?=["'])/
 
 // Inventário único da dívida (mesmo arquivo consumido por frontend/tests/helpers/scan.ts).
 const DEBT_MANIFEST_FILE = 'frontend/docs/debt-files.json'
@@ -278,13 +277,6 @@ export function runChecks({ root = PROJECT_ROOT, requireDist = false } = {}) {
       RAW_RPC,
       'G-02',
       '.rpc( fora do inventário de dívida (frontend/docs/debt-files.json)',
-    ),
-    ...scanLines(
-      root,
-      debtLeaks,
-      SUPABASE_IMPORT,
-      'G-02',
-      '@/lib/supabase fora do inventário de dívida (frontend/docs/debt-files.json)',
     ),
     // G-03 — árvore lazy (router + main).
     ...checkLazyTree(root),

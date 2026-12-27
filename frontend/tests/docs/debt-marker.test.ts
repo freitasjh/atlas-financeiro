@@ -33,15 +33,15 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
     }
   })
 
-  it('manifesto é real e auditável: 66 entradas com token (não tautologia)', () => {
+  it('manifesto é real e auditável: 43 entradas com token (não tautologia)', () => {
     const manifest = debtManifest()
     expect(existsSync(frontendPath(DEBT_MANIFEST_PATH))).toBe(true)
-    expect(manifest.files.length).toBe(66)
+    expect(manifest.files.length).toBe(43)
     for (const pinned of [
-      'src/routes/guards.tsx',
       'src/components/auth/__tests__/signup-form.spec.tsx',
       'src/modules/accounts/service/accounts.service.ts',
-      'src/lib/supabase.ts',
+      'src/components/layout/Navbar.tsx',
+      'src/types/supabase.ts',
       DEBT_DOC,
     ]) {
       expect(manifest.files, `${pinned} ausente do inventário`).toContain(pinned)
@@ -124,7 +124,7 @@ describe('BIGBANG-06 — dívida Supabase localizada, não isolamento', () => {
   it('debtHits acusa leak plantado fora do manifesto e não acusa arquivo pinado', () => {
     const token = 'supa' + 'base'
     const inside: FrontendFile[] = [
-      { abs: '/x/a.ts', rel: 'src/routes/guards.test.tsx', text: `from '${token}'` },
+      { abs: '/x/a.ts', rel: 'src/components/layout/Navbar.tsx', text: `from '${token}'` },
     ]
     const outside: FrontendFile[] = [
       { abs: '/x/b.ts', rel: 'src/modules/acme/leak.ts', text: `import { ${token} } from 'x'` },

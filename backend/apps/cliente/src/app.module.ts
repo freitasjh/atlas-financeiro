@@ -10,6 +10,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { OfxModule } from './ofx/ofx.module';
+import { RulesModule } from './rules/rules.module';
 import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
@@ -24,6 +25,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     DashboardModule,
     TransactionsModule,
     OfxModule,
+    RulesModule,
     HealthModule,
     ContractsModule,
   ],

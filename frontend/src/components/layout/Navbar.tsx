@@ -3,28 +3,28 @@ import { Sun, Moon, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { EsticaGranaLogo } from '@/components/brand/EsticaGranaLogo'
-import { supabase } from '@/lib/supabase'
+import { API_BASE } from '@/session/session'
 
 export function Navbar() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'offline'>('checking')
 
   useEffect(() => {
-    // Checar conexão com Supabase backend
+    let cancelled = false
+    // Status = saúde pública da API Nest (`GET /health`), sem token e sem
+    // consulta a tabela. `response.ok` distingue 200 de 503/erro HTTP.
     async function checkBackend() {
       try {
-        const { error } = await supabase.from('tenants').select('count', { count: 'exact', head: true })
-        // Se responder mesmo com erro de auth/RLS (401/403/PGRST), a infraestrutura está online
-        if (!error || error.code === 'PGRST116' || error.code === '42501' || error.message) {
-          setBackendStatus('connected')
-        } else {
-          setBackendStatus('offline')
-        }
+        const response = await fetch(`${API_BASE}/health`)
+        if (!cancelled) setBackendStatus(response.ok ? 'connected' : 'offline')
       } catch {
-        setBackendStatus('offline')
+        if (!cancelled) setBackendStatus('offline')
       }
     }
-    checkBackend()
+    void checkBackend()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   function toggleTheme() {

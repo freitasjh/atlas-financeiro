@@ -3,19 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { RouterProvider } from "react-router-dom"
 
-const { getSession, getIntent } = vi.hoisted(() => ({ getSession: vi.fn(), getIntent: vi.fn() }))
-
-vi.mock("@/lib/supabase", () => ({
-  supabase: {
-    auth: {
-      getSession,
-      onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
-      setSession: vi.fn(),
-      resetPasswordForEmail: vi.fn(),
-      updateUser: vi.fn(),
-    },
-  },
-}))
+const { getIntent } = vi.hoisted(() => ({ getIntent: vi.fn() }))
 
 vi.mock("@/modules/auth/service/auth-flows.http", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/auth/service/auth-flows.http")>()
@@ -47,8 +35,6 @@ beforeEach(() => {
   cleanup()
   clearAuthIntentProof()
   clearAuthIntentHint()
-  getSession.mockReset()
-  getSession.mockResolvedValue({ data: { session: null }, error: null })
   getIntent.mockReset().mockResolvedValue(null)
   useAuthStore.setState({ status: "idle", user: null, error: null, initialized: false })
   window.location.hash = ""

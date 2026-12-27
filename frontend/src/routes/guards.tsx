@@ -7,16 +7,10 @@ import { RouteSkeleton } from "@/routes/route-skeleton"
 import { hasAuthIntentHint } from "@/lib/auth-intent-session"
 import { getPasswordIntent } from "@/modules/auth/service/auth-flows.http"
 import { useAuthStore } from "@/store/auth-store"
-import { supabase } from "@/lib/supabase"
 
 interface GuardUser {
   id: string
   role?: string | null
-}
-
-interface ResolvedRole {
-  userId: string
-  role: string | null
 }
 
 function useGuardEffect(): void {
@@ -27,71 +21,14 @@ function useGuardEffect(): void {
   }, [initialized, init])
 }
 
-function canQueryProfileRole(): boolean {
-  return typeof (supabase as { from?: unknown }).from === "function"
-}
-
 /**
- * Lê `public.profiles.role` tolerando as formas do builder do Supabase
- * (`.single()`, `.maybeSingle()` ou thenable). Nunca lança: falha de leitura
- * devolve `null` e o guard segue com o comportamento de usuário comum.
+ * Papel efetivo do usuário: sempre o `role` do store, preenchido por
+ * `/auth/me` no boot (fonte única da sessão Nest). Nenhuma consulta
+ * assíncrona de papel: a decisão é síncrona no render, então não existe
+ * janela de "papel pendente" nem reaproveitamento de papel de conta anterior.
  */
-async function loadProfileRole(userId: string): Promise<string | null> {
-  try {
-    const client = supabase as { from?: (table: string) => any }
-    const query = client.from?.("profiles")?.select("role")?.eq("id", userId)
-    if (!query) return null
-
-    let result: any = null
-    if (typeof query.single === "function") {
-      result = await query.single()
-    } else if (typeof query.maybeSingle === "function") {
-      result = await query.maybeSingle()
-    } else if (typeof query.then === "function") {
-      result = await query
-    }
-
-    const data = result?.data ?? result
-    const role = Array.isArray(data) ? data[0]?.role : data?.role
-    return typeof role === "string" ? role : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Papel efetivo do usuário + flag de "ainda resolvendo".
- *
- * O ponto crítico é `pending` ser **derivado no render**, e não guardado num
- * estado que só o efeito atualiza. Se dependêssemos de `setRoleResolved(false)`
- * dentro do efeito, a renderização em que `user` aparece (login) ainda via
- * `roleResolved === true` do initializer com `user === null` e renderizava o
- * tenant por um frame antes da consulta — o super_admin ficava no dashboard.
- *
- * Mantemos o resultado da consulta atrelado ao `userId`: troca de conta nunca
- * reaproveita o papel da sessão anterior.
- */
-function useGuardRole(user: GuardUser | null): { role: string | null | undefined; pending: boolean } {
-  const [fetched, setFetched] = useState<ResolvedRole | null>(null)
-  const canQuery = canQueryProfileRole()
-
-  const storeRole = user?.role
-  const fetchedRole = user && fetched?.userId === user.id ? fetched.role : undefined
-  const role = storeRole !== undefined && storeRole !== null ? storeRole : fetchedRole
-  const pending = !!user && role === undefined && canQuery
-
-  useEffect(() => {
-    if (!user || (user.role !== undefined && user.role !== null) || !canQuery) return
-    let cancelled = false
-    void loadProfileRole(user.id).then((loadedRole) => {
-      if (!cancelled) setFetched({ userId: user.id, role: loadedRole })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [user?.id, user?.role, canQuery])
-
-  return { role, pending }
+function useGuardRole(user: GuardUser | null): string | null {
+  return user?.role ?? null
 }
 
 /**
@@ -151,7 +88,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
   const initialized = useAuthStore((s) => s.initialized)
   const location = useLocation()
   useGuardEffect()
-  const { role, pending: rolePending } = useGuardRole(user)
+  const role = useGuardRole(user)
   const pendingAuthIntent = usePendingAuthIntent(user)
 
   if (!initialized || status === "idle" || status === "loading") {
@@ -171,13 +108,9 @@ export function RequireSession({ children }: { children: ReactNode }) {
     return <Navigate to={`/definir-senha?origem=${pendingAuthIntent}`} replace />
   }
 
-  // Super_admin nunca renderiza o tenant: enquanto o papel não é conhecido,
-  // mostra skeleton; quando resolvido, vai para o control plane. O guard de
-  // `/internal` decide first-access/MFA (Edge verify-operator).
-  if (rolePending) {
-    return <RouteSkeleton />
-  }
-
+  // Super_admin nunca renderiza o tenant: vai para o control plane. O guard de
+  // `/internal` decide first-access/MFA (gate do operador). Papel ausente fica
+  // no tenant e nunca abre `/internal`.
   if (role === "super_admin") {
     return <Navigate to="/internal" replace />
   }
